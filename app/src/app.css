@@ -1,0 +1,30 @@
+/* A plain page until tsom has a layer in rigpai/design. It loads nothing from elsewhere. */
+:root {
+	color-scheme: light dark;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+	color: #1c1c1c;
+	background: #fbfaf7;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		color: #ececec;
+		background: #1b1b1b;
+	}
+}
+
+main {
+	max-width: 36rem;
+	margin: 0 auto;
+	padding: 3rem 1.5rem;
+}
+
+h1 {
+	margin: 0 0 1rem;
+	font-size: 2rem;
+}
+
+code {
+	font-family: ui-monospace, monospace;
+}

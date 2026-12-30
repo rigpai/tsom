@@ -1,0 +1,16 @@
+{
+	// The files that Node runs, not the web view.
+	"compilerOptions": {
+		"target": "es2024",
+		"module": "nodenext",
+		"types": ["node"],
+		"noEmit": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true
+	},
+	"include": ["vite.config.ts"]
+}

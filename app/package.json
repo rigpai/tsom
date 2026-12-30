@@ -1,0 +1,29 @@
+{
+	"name": "tsom-app",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"typecheck": "tsc && tsc -p tsconfig.node.json",
+		"lint": "oxlint --deny-warnings && biome ci .",
+		"format": "biome check --write .",
+		"tauri": "tauri"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "2.13.0",
+		"react": "19.3.1",
+		"react-dom": "19.3.1"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.12",
+		"@tauri-apps/cli": "2.13.1",
+		"@types/node": "24.19.5",
+		"@types/react": "19.3.4",
+		"@types/react-dom": "19.3.0",
+		"@vitejs/plugin-react": "6.4.0",
+		"oxlint": "1.100.0",
+		"typescript": "7.1.2",
+		"vite": "8.4.6"
+	}
+}
