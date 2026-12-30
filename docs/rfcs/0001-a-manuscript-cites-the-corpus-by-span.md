@@ -1,0 +1,352 @@
+# RFC-0001 — A manuscript cites the corpus by span
+
+- **Status:** Draft
+- **Relates to (yidam):** RFC-0034 (local citation), RFC-0045 (derivation check), RFC-0046 (quotation), RFC-0058
+  (signal citations), RFC-0063 (span records), RFC-0099 (what 1.0 promises)
+- **Downstream reference cases:** `allen-county-ohio-affordability-2026` (`platform/`, `ledger/`),
+  `ohio-136th-assembly-hb-96` (`dossier/`), `matt-huffman` (`dossier/`), `allen-county-ohio` (`web/`)
+
+## Summary
+
+tsom is a desktop writing app for prose that rests on a [yidam](https://github.com/goedelsoup/yidam) corpus. It looks
+and works like a word processor, and its writer never needs to know git. A sentence in a manuscript names the node it
+rests on and quotes the node's exact words. tsom turns each such sentence into the record
+that `yidam derive check` reads, so yidam gives the verdict. tsom then does what yidam does not: it keeps the anchors
+attached while prose is moved and renamed, it reports which sentences a change in the corpus breaks, and it renders the
+document with its sources.
+
+tsom computes no verdict of its own. It writes, moves, compiles and renders. yidam checks. A model suggests, and a
+person decides.
+
+## Problem
+
+**The same gate has been built five times.** Four corpora each anchor reader-facing prose to a verbatim span of a node,
+and compute how strong the claim may be. They use five forms that do not agree:
+
+| Where | Form |
+| --- | --- |
+| affordability `platform/*.md` | `<!-- cite: node [tag] -->` followed by a blockquote of the node's words |
+| affordability `ledger/entries/*.yml` | `claims: [{text, cites: [{node, tag, span}]}]` |
+| hb-96 `dossier/*.yml` | `rests_on: [{node, span}]` |
+| matt-huffman `dossier/**/*.md` | `rests_on: [{node, quote}]` in frontmatter |
+| allen-county-ohio | `support!("node", "span")` in Rust, shown by an `AssertionCard` |
+
+**yidam has the gate and not the writing side.** `yidam derive check` resolves a node, finds a span, reads its standing,
+holds it to a declared reach and requires declared refusals to be answered. It reads four keys of a file and never the
+prose. Nothing ties a sentence to its citation. yidam has no order of sections, no page locator, no bibliographic data
+and no rendering. Its own RFCs measured that no corpus had taken up the hand-typed `cites:` form.
+
+**Refactoring stops at `.yidam/`.** `yidam rename` rewrites edges. It does not rewrite prose links, `cites:` entries or
+anything in a manuscript.
+
+**Prose goes stale in silence.** One public artifact ran twenty-six days behind its corpus. An audit of 1,365 statements
+found three false or stale, one of them two hours after it was written.
+
+**The commonest real fault is wording stronger than the source.** Three audit sheets found "overstated" more often than
+a missing citation. No person ruled on them by hand, because finding the passage took too long.
+
+## Proposal
+
+### 1. The manuscript lives beside the corpus
+
+A manuscript is a set of Markdown and YAML files in the repository that holds the corpus, outside `.yidam/corpus/`. Its
+folders are listed in `[object] paths` of `.yidam/config.toml`, so a commit that touches only prose is free of the
+corpus's commit vocabulary. Three corpora reached this rule separately, and yidam's own walkthrough says the same.
+
+A manuscript in another repository cites the corpus as a tonpa dependency. That is a later phase.
+
+### 2. One anchor form, in two places
+
+The writer sees rich text. This section is the file the app writes, which a person can also read and edit by hand.
+
+An anchor is a cite line followed by a blockquote of the node's exact words.
+
+**In the flow**, when the reader should see the corpus's words. This is the plank form, unchanged:
+
+```markdown
+<!-- cite: actor/ohio-general-assembly.yml [inference] -->
+> It is the actor that sets the property tax framework — reduction factors, the homestead
+> exemption, the assessment ratio
+```
+
+**In a footnote**, when the sentence makes the claim in the writer's own words:
+
+```markdown
+The legislature sets the framework, so the largest changes are not local ones.[^framework]
+
+[^framework]: cite: actor/ohio-general-assembly [inference]
+    > It is the actor that sets the property tax framework — reduction factors, the homestead
+    > exemption, the assessment ratio
+```
+
+- The footnote marker ends the sentence it supports. That sentence is the claim.
+- The tag is optional. When written, yidam holds it to the standing the corpus gives the span.
+- A footnote may hold more than one anchor.
+- A footnote definition sits below its paragraph, so it moves with the paragraph.
+- The file is valid Markdown. GitHub shows each footnote with the node's words, with no tool.
+- The label is the manuscript's own name for the anchor. It never enters a yidam identifier.
+
+**Anchors are declared and never inferred.** yidam measured guessed quotations at 26 right out of 237.
+
+### 3. A sentence may cite a source directly
+
+A sentence may rest on a catalog entry without passing through a node.
+
+A bare reference, with an optional locator, uses Pandoc's form:
+
+```markdown
+The plan was adopted in March [@acfr-2025, p. 94].
+```
+
+A quotation uses the footnote form, with `source:` in place of `cite:`:
+
+```markdown
+The district owes $120.6 million within the year.[^due]
+
+[^due]: source: acfr-2025, p. 94
+    > $120,605,000 of it due within the year
+```
+
+- The key is the catalog entry's slug.
+- The locator lives in the manuscript, because a yidam quotation has no locator field.
+- tsom checks that the entry exists and was obtained, by reading yidam's reports.
+- **Checking the quoted words against the source's bytes is yidam's work.** yidam has that predicate for quotation
+  properties on nodes and for nothing else. tsom does not copy it. Section 9 lists the change this needs in yidam. Until
+  it lands, tsom reports a direct quotation as unchecked, as yidam reports `quotation-unchecked`.
+
+### 4. YAML claim documents are a second manuscript format
+
+A YAML document states claims first. tsom reads yidam's own keys:
+
+```yaml
+# one claim
+claim: Eleven of the county's thirteen civil subdivisions lost population between 2020 and 2024.
+cites:
+  - node: period/depopulation
+    tag: verified
+    span: >-
+      Eleven of the county's thirteen civil subdivisions lost population between 2020 and 2024.
+```
+
+```yaml
+# several claims, the ledger's shape
+claims:
+  - text: Fifty-four out of fifty-four.
+    cites:
+      - node: measure/denial-rate-above-appraised-value-lima-2018-2025
+        span: >-
+          Denial Rate on Home-Improvement Applications Asking More Than the House Is Worth
+```
+
+Every other key belongs to the repository: `figure`, `limits`, `not_asserted`, `examined_not_used`, `actor`. A
+destination may require one of them (section 7).
+
+`tsom adopt` rewrites the older forms once: `rests_on` becomes `cites`, `quote` becomes `span`, `assertion` becomes
+`claim`. The plank form in Markdown needs no change.
+
+### 5. Each claim gets its own tier
+
+tsom compiles each anchored sentence, each quoted block and each YAML claim into one derive artifact:
+
+```yaml
+# .tsom/derive/platform/ten-points-phased-to-zero/framework.yml — generated, not committed
+claim: The legislature sets the framework, so the largest changes are not local ones.
+reach: attributed
+cites:
+  - node: actor/ohio-general-assembly
+    tag: inference
+    span: >-
+      It is the actor that sets the property tax framework — reduction factors, the homestead
+      exemption, the assessment ratio
+```
+
+- The build folder is ignored by git. `yidam derive check` reads working-tree files, so it needs no commit.
+- `[derive] paths` in the corpus's config names the build folder. `tsom init` adds that line (section 8).
+- yidam's report gives each artifact a tier and each span a standing. tsom maps them back to a file and a line.
+- One weak sentence no longer blocks its neighbours. The ledger and allen-county-ohio already work one claim at a time.
+- A declared refusal in a cited paragraph must be answered. The answer is written in the footnote, or under `answers:`
+  in YAML.
+
+### 6. Figures use yidam's blocks
+
+A figure in prose is a `REGEN` block that `yidam regen` rewrites and `yidam regen --check` holds:
+
+```markdown
+stable up to <!-- REGEN: yidam signal reach/tailwater delay_max_s -->0.75<!-- /REGEN --> s
+```
+
+tsom adds nothing here. It offers the block in the editor and runs yidam's check.
+
+### 7. A work, and where it goes
+
+`tsom.toml` at the repository's root names each work and each destination:
+
+```toml
+[work.platform]
+files = ["platform/*.md"]
+
+[destination.site]
+reach = "attributed"        # public | attributed | internal, yidam's three
+format = "html"
+requires = ["limits"]       # keys or sections that must be present and not empty
+```
+
+- A work is an ordered list of files. A section is a heading and what is under it.
+- A destination sets the reach its claims are held to, and its output format.
+- A claim weaker than the reach is reported by sentence, from yidam's `derive-beyond-reach`.
+- First formats: Markdown, HTML and a JSON feed. Citation styles and PDF come with papers and testimony.
+- The sources list is generated. tsom follows each cited node to its catalog entries, and adds each direct citation.
+- Full bibliographic data goes in a `csl:` block in a catalog entry's frontmatter. yidam's schema allows extra keys.
+- Typography is applied only at render time. A span matches on everything but whitespace, so curly quotes would break it.
+
+### 8. The app
+
+tsom is a desktop app: a native window (Tauri) around a web interface, with the engine built in. It opens a project and
+shows three things side by side: the documents and their outline, the page, and the evidence for the sentence in hand.
+
+**The page is rich text.** No Markdown is visible. The app keeps the document as a tree, and an anchor is one object in
+that tree that the writer cannot type into. Its quoted words are copied from the node and never reformatted.
+
+**The file stays Markdown.** The app writes section 2's form with one fixed writer, so the same document always gives
+the same bytes and a change to one sentence changes one place in the file. A file written by hand is read, and kept as
+it was wherever the app can do so. What the app cannot show as rich text, it shows as it is and does not rewrite.
+
+**The evidence panel** shows, for the sentence in hand: the node's words, their standing, the source passage, any
+refusal that needs an answer, and whether each destination admits the claim. This is the sentence beside its source on
+one screen, which no audit so far had.
+
+**What the writer can do**
+
+| In the app | Underneath |
+| --- | --- |
+| Cite: search the corpus, pick a passage | Adds an anchor (section 2 or 3) |
+| Accept or dismiss a suggestion | Section 10 |
+| Insert a figure from the corpus | A `REGEN` block (section 6) |
+| See what changed in the sources | The engine's status: sentences that a corpus change breaks or weakens |
+| Repair a broken anchor | Shows the old words and the node's paragraph now, and proposes a new passage |
+| Drag a section, split or join documents | Moves text with its anchors |
+| Rename a concept | Runs `yidam rename`, then rewrites every anchor in every work |
+| Preview and publish to a destination | Section 7, and a record of what went out with the corpus commit |
+
+- **A broken anchor is never repaired without a person.** yidam's prelude says the repair is never to re-quote.
+- **The app never writes a node.** Changing the corpus is its keeper's work, in yidam's own tools.
+- The app's own checks cover only form: a marker with no definition, a definition with no marker. It marks a sentence
+  that carries a figure and no anchor as information, never as a failure.
+
+**The engine also runs without a window.** `tsom check` is the same engine as a command, so a repository's CI can hold a
+manuscript to the same gate. `tsom init`, run once by the corpus's keeper, adds `tsom.toml` and the `[object]` and
+`[derive]` lines. `tsom adopt` rewrites the older citation forms once.
+
+### 9. How tsom uses yidam
+
+- tsom runs the corpus's pinned `yidam` as a subprocess, with `--format json` and `--root`.
+- It looks for the binary in the repository's `.yidam/bin`, then an explicit setting, then `PATH`, then mise shims.
+- **If it finds none, it fetches the release the corpus pins**, and checks its published checksum. A writer who avoids
+  git cannot install yidam. This departs from yidam's rule for editors, "never bundle, download or build one". It keeps
+  that rule's purpose: the corpus's pin still decides which yidam speaks. It needs yidam's owner to agree.
+- It reads `format_version` first. On an unknown major version it says so and gives no verdict.
+- It takes no dependency on yidam's Rust crates. RFC-0099 leaves them outside the 1.0 promise.
+- It ignores unknown report fields, and treats an unknown value as unknown.
+
+**What this asks of yidam.** One change, filed there as its own RFC: a derive artifact may hold a quotation of a catalog
+entry (`of`, `span`, the optional `sha256`), checked by the predicate that checks a quotation property. Open with it: the
+standing such a quotation gives, and whether a locator is recorded.
+
+### 10. A model suggests, a person accepts
+
+When the writer finishes a sentence that makes a claim, the app searches the corpus with `yidam retrieve`. A model reads
+the sentence and the candidate passages, and proposes the passage that supports it.
+
+- **Nothing is anchored until the writer accepts.** Every anchor is still declared by a person.
+- **The model warns when the wording is stronger than the passage**, and offers a softer sentence. This is the fault the
+  audits found most often.
+- The model never decides a standing or a tier. yidam does.
+- A suggestion sends the sentence and the candidate passages to the model's provider. A project can turn suggestions
+  off, and paths listed in `.yidam/private-paths` are never sent.
+- **The first release uses the writer's own API key**, kept in the system's keychain and never in a file or the
+  repository. rigpai runs no servers for it.
+- With no model, the writer still cites by search and pick.
+
+### 11. A project without git words
+
+A project is a repository that holds a corpus and its manuscripts. The app clones it, and the writer never sees a git
+word.
+
+| The writer sees | Underneath |
+| --- | --- |
+| Open a project | Sign in to GitHub, clone |
+| Saved | A commit on the writer's own draft branch |
+| Versions | The history of that branch |
+| Get the latest sources | Fetch and merge the main branch, then the engine's status |
+| Send for review | Push, and open a pull request |
+| Published | The pull request was merged |
+
+- The app commits only manuscript files. Those paths are in `[object] paths`, so the corpus's commit vocabulary does
+  not apply to them.
+- When two people changed the same paragraph, the app shows both and the writer chooses. It never shows conflict marks.
+- A writer with a checkout of their own can open the folder directly and keep using git.
+
+## What this does not touch
+
+- The corpus's model, its classes, its checks and its commit vocabulary.
+- Editing the corpus. tsom reads nodes and never writes one.
+- Several people typing in one document at once. Review goes through pull requests.
+- yidam's reading page for claims beside their sources (yidam RFC-0103, Draft). The evidence panel shows the same
+  material to a writer. The two should share what they can.
+- Selection: what a document left out. No gate can see it. `examined_not_used` stays a required, hand-written key.
+- Whether a source supports a claim. The app shows the sentence, the passage and a model's warning. A person rules.
+
+## Alternatives considered
+
+- **A local web app**, as `yidam-edit` is. No installers or signing. It does not feel like a writing app, and it needs a
+  terminal to start.
+- **A hosted web app.** It reaches a writer with nothing installed. It needs accounts and a server that holds
+  repositories.
+- **An extension for an editor, or a language server.** Least to build, and only for people who live in that editor.
+- **Styled Markdown in place of rich text.** The file is exactly what was typed, so nothing can be reformatted. Writers
+  who avoid git also avoid Markdown.
+- **A model that drafts whole passages.** The most automated, and the most likely to outrun its sources.
+
+- **Spans in frontmatter.** yidam could check the file with no compile step. The words sit far from the sentence, and a
+  moved paragraph leaves them behind. One file would also have one tier.
+- **A sidecar file of spans.** The file is cleanest. Each change is split over two files that can fall out of step.
+- **One tier for each file or section.** Simpler. One open sentence then blocks every settled sentence beside it, which
+  a decision record in a reference corpus already found too blunt.
+- **yidam's JSON span records** (`[[derive.records]]`). They check a span and its tag. They carry no reach and no
+  refusals, which are the parts a document needs most.
+- **Sources only through nodes.** Stricter, and nothing leaves without passing the corpus. Memos that cite a page of a
+  report directly could not be written.
+- **A check of quoted words inside tsom.** It would work sooner. It would be a second implementation of a yidam
+  predicate, and yidam's RFC-0016 names that as the failure to avoid.
+- **Chapters as nodes.** yidam wants nodes small, and its walkthrough rejects a class that would copy the book.
+
+## Open questions
+
+1. The standing of a direct quotation. Proposed: a checked quotation of an obtained source counts as verified for what
+   the source says. A bare reference gives no standing, so a sentence that has only bare references counts as open.
+2. Whether yidam's `[derive] paths` accepts a folder that starts with a dot and is ignored by git. To be tried first.
+3. The cost of `derive check` over about 900 generated artifacts.
+4. The exact words of the cite line, the rules for a label, and how an answer to a refusal is written in a footnote.
+5. The words a locator may use: page, section, paragraph, clause.
+6. The citation-style processor, for the papers phase.
+7. Whether the engine's status can rest on yidam's two-revision reading (yidam RFC-0085) or needs its own comparison.
+8. A house-style check (terms, sentence length, reading level), as one reference corpus keeps in code. Later.
+9. Whether rigpai later runs a model service, so that a writer needs no key of their own. It would need accounts,
+   billing and servers.
+10. How the app signs in to GitHub: a GitHub App owned by `rigpai`, with the device flow.
+11. Which systems the first release supports, and the code signing each needs. macOS needs an Apple Developer ID and
+    notarization.
+12. How much of a hand-written file the app can keep byte for byte, measured on the reference corpora.
+13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
+
+## Build order
+
+1. The engine, with `check` and `adopt`, proven on the affordability planks and ledger.
+2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check.
+3. Suggestions from a model.
+4. Projects without git words: sign-in, save, versions, latest sources, review.
+5. What changed, repair, and moving and renaming in the app.
+6. Destinations: preview and publish to Markdown, HTML and a JSON feed.
+7. Direct quotations checked, after the change in yidam. Citation styles and PDF.
+
+Steps 1 to 4 are the first release. Step 2 is usable by a person with a checkout before step 4 exists.

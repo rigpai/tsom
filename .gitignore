@@ -1,0 +1,10 @@
+target/
+node_modules/
+app/dist/
+# Tauri writes these when it builds the app.
+app/src-tauri/gen/
+.DS_Store
+*.log
+mise.local.toml
+.env
+.env.*
