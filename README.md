@@ -1,0 +1,74 @@
+# tsom
+
+A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yidam) corpus, with checked citations, change
+tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
+rests on one.
+
+> **Design stage.** Nothing works yet. The app opens a window that shows the engine's version, and the `tsom` command
+> only reports its version.
+
+The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
+
+- **A sentence carries an anchor.** An anchor names a node of the corpus and quotes the node's exact words.
+- **tsom compiles each anchored sentence** into the record that `yidam derive check` reads.
+- **yidam gives the verdict.** tsom computes none of its own.
+- **A model suggests a passage, and the writer accepts it.**
+- **The writer never needs git or Markdown.** The file on disk stays Markdown.
+
+## What is here
+
+| Folder | What it holds |
+| --- | --- |
+| [`crates/tsom-core`](crates/tsom-core) | The engine, a Rust library |
+| [`crates/tsom`](crates/tsom) | The `tsom` command, which runs the engine without a window |
+| [`app`](app) | The desktop app: a React page in a [Tauri](https://tauri.app) window, with the engine built in |
+| [`docs/rfcs`](docs/rfcs) | The design, and [how a design changes](docs/rfcs/README.md) |
+
+The `tsom` command has three subcommands: `check`, `init` and `adopt`. Each one says that it is not built yet, and exits
+with code 1.
+
+## Work on it
+
+You need [mise](https://mise.jdx.dev) and [rustup](https://rustup.rs). The app is built for macOS first, which needs the
+Xcode command line tools. For Linux, install [the libraries Tauri lists](https://tauri.app/start/prerequisites/).
+
+```sh
+mise trust && mise install
+mise run check   # everything CI runs
+mise run dev     # start the app
+```
+
+| Command | What it does |
+| --- | --- |
+| `mise run check` | Runs the three tasks below |
+| `mise run check:engine` | Checks the Rust formatting, then lints and tests the engine and the `tsom` command |
+| `mise run check:app` | Typechecks, lints and builds the app's page, then lints the app's Rust side |
+| `mise run check:deny` | Checks every Rust dependency for advisories, licenses and sources |
+| `mise run dev` | Starts the app, and reloads it when a file changes |
+
+`cargo fmt --all` formats the Rust code. In `app/`, `npm run format` formats the page. `cargo run -p tsom -- --version`
+runs the command.
+
+**To change a tool's version:**
+
+- **Rust:** change `channel` in `rust-toolchain.toml` and `rust-version` in `Cargo.toml` together.
+- **Node or cargo-deny:** change `mise.toml`, then run `mise lock --platform linux-x64,linux-arm64,macos-arm64`.
+- **A package:** versions in `app/package.json` are exact. Dependabot opens a pull request for each update.
+
+## Unfinished
+
+- **Everything in the RFC's build order.** The first step is the engine, with `check` and `adopt`.
+- **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
+  [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
+- **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) is a plain grey square, because Tauri
+  needs a file there to compile.
+- **An installer.** `bundle.active` is `false` in `tauri.conf.json`. Signing and updates are not set up.
+- **The app's identifier** is `ai.rigp.tsom`. Decide it for good before the first release, because the system keys the
+  app's saved data to it.
+- **macOS in CI.** CI compiles the app on Linux only.
+- **The ruleset** that requires the `Engine`, `App` and `Supply chain` checks, in `rigpai/infrastructure`.
+- **Nothing is published.** Each crate has `publish = false`, and no name is reserved anywhere.
+
+## License
+
+[MIT](LICENSE).
