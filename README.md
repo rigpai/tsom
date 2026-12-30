@@ -52,7 +52,9 @@ runs the command.
 **To change a tool's version:**
 
 - **Rust:** change `channel` in `rust-toolchain.toml` and `rust-version` in `Cargo.toml` together.
-- **Node or cargo-deny:** change `mise.toml`, then run `mise lock --platform linux-x64,linux-arm64,macos-arm64`.
+- **Node or cargo-deny:** change `mise.toml`, then run `mise lock --platform linux-x64,linux-arm64,macos-arm64`. When
+  Node moves to a new major version, move `@types/node` in `app/package.json` to the same one. Dependabot leaves that
+  to you.
 - **A package:** versions in `app/package.json` are exact. Dependabot opens a pull request for each update.
 
 ## Unfinished
