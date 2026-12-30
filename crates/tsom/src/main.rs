@@ -4,8 +4,10 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-/// The exit code of a command that is not built yet.
-const NOT_BUILT: u8 = 1;
+/// The exit code of a command that could not run. tsom uses yidam's codes:
+/// 0 when every gate passed, 1 when a gate failed, and 2 when the command could not run.
+/// A command that is not built yet could not run.
+const COULD_NOT_RUN: u8 = 2;
 
 /// A writing tool for prose that cites a yidam corpus.
 #[derive(Parser)]
@@ -41,5 +43,5 @@ fn main() -> ExitCode {
         "tsom {} is not built yet. tsom is at the design stage.",
         cli.command.name()
     );
-    ExitCode::from(NOT_BUILT)
+    ExitCode::from(COULD_NOT_RUN)
 }
