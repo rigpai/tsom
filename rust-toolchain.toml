@@ -1,0 +1,6 @@
+# The Rust toolchain for this repository. rustup and cargo read this file.
+# mise reads it too, through `idiomatic_version_file_enable_tools` in mise.toml.
+# Change the version here and in `rust-version` in Cargo.toml together.
+[toolchain]
+channel = "1.101.0"
+components = ["rustfmt", "clippy"]

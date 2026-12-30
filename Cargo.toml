@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/tsom-core", "crates/tsom"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.101.0"
+license = "MIT"
+repository = "https://github.com/rigpai/tsom"
+# Nothing is published yet. Ask the owner before you change this.
+publish = false
+
+[workspace.dependencies]
+tsom-core = { path = "crates/tsom-core" }
+
+# Every crate takes these with `[lints] workspace = true`, so cargo and CI read the same levels.
+[workspace.lints.rust]
+# `deny`, not `forbid`. A crate that must hold one unsafe block can allow it there, with a written reason.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# Write into the buffer with `write!`. Do not build a `String` for each push.
+format_push_string = "deny"
+use_self = "deny"
