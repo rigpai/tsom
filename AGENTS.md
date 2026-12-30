@@ -14,8 +14,9 @@
    command there passes a call to the engine and returns the answer.
 10. Do not write `unsafe`. Do not allow a lint without a written reason beside it.
 11. Pin every tool and package to an exact version, and every GitHub action to a commit.
-12. A ruleset in `rigpai/infrastructure` requires the CI jobs `Engine`, `App` and `Supply chain` by name. Do not rename
-    one. Each job runs one `check:` task from `mise.toml`, so add a check to a task, not to the workflow.
+12. A ruleset in `rigpai/infrastructure` requires the CI jobs `Engine`, `App`, `App (macOS)` and `Supply chain` by
+    name. Do not rename one. Each job runs one `check:` task from `mise.toml`, so add a check to a task, not to the
+    workflow.
 13. Every refusal has a test that sees it refuse. When you add a check, break it once to prove that it can fail.
 14. The page loads nothing from elsewhere, and its text has a contrast of at least 4.5:1 in light and dark.
 15. Do not change `rigpai/infrastructure` or `rigpai/design` from here. The tsom layer in `rigpai/design` is a later

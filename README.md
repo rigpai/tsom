@@ -25,7 +25,7 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 | [`docs/rfcs`](docs/rfcs) | The design, and [how a design changes](docs/rfcs/README.md) |
 
 The `tsom` command has three subcommands: `check`, `init` and `adopt`. Each one says that it is not built yet, and exits
-with code 1.
+with code 2, which means that it could not run.
 
 ## Work on it
 
@@ -57,16 +57,26 @@ runs the command.
 
 ## Unfinished
 
+**Choices the owner has not confirmed.** Each stands only until the owner decides.
+
+- **The app's identifier** is `ai.rigp.tsom`, in `app/src-tauri/tauri.conf.json`. The system keys the app's saved data
+  to it.
+- **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) is a plain grey square, because Tauri
+  needs a file there to compile.
+- **MPL-2.0 is allowed for five named crates** in [`deny.toml`](deny.toml): `cssparser`, `cssparser-macros`,
+  `dtoa-short`, `option-ext` and `selectors`. Tauri brings them in.
+- **Only the owner moves an RFC to `Accepted` or `Rejected`**, in [`docs/rfcs/README.md`](docs/rfcs/README.md).
+
+Settle the identifier and the icon before any release.
+
+**Work that is left**
+
 - **Everything in the RFC's build order.** The first step is the engine, with `check` and `adopt`.
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
-- **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) is a plain grey square, because Tauri
-  needs a file there to compile.
+- **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
+  `rigpai/infrastructure`.
 - **An installer.** `bundle.active` is `false` in `tauri.conf.json`. Signing and updates are not set up.
-- **The app's identifier** is `ai.rigp.tsom`. Decide it for good before the first release, because the system keys the
-  app's saved data to it.
-- **macOS in CI.** CI compiles the app on Linux only.
-- **The ruleset** that requires the `Engine`, `App` and `Supply chain` checks, in `rigpai/infrastructure`.
 - **Nothing is published.** Each crate has `publish = false`, and no name is reserved anywhere.
 
 ## License

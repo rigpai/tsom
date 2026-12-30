@@ -18,10 +18,10 @@ fn version_flag_prints_the_engine_version() {
 }
 
 #[test]
-fn each_stub_fails_and_says_it_is_not_built() {
+fn each_stub_exits_with_2_and_says_it_is_not_built() {
     for name in ["check", "init", "adopt"] {
         let output = tsom(&[name]);
-        assert_eq!(output.status.code(), Some(1), "tsom {name}");
+        assert_eq!(output.status.code(), Some(2), "tsom {name}");
         let stderr = String::from_utf8(output.stderr).expect("the output is UTF-8");
         assert!(
             stderr.contains(&format!("tsom {name} is not built yet")),
@@ -32,7 +32,7 @@ fn each_stub_fails_and_says_it_is_not_built() {
 }
 
 #[test]
-fn an_unknown_command_fails() {
+fn an_unknown_command_exits_with_2() {
     let output = tsom(&["publish"]);
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(2));
 }

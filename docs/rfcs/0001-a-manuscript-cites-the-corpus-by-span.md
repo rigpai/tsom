@@ -80,6 +80,8 @@ The legislature sets the framework, so the largest changes are not local ones.[^
 ```
 
 - The footnote marker ends the sentence it supports. That sentence is the claim.
+- A cite line names a node as `<class>/<name>`. A trailing `.yml` is allowed and ignored, as in a yidam `cites:` entry.
+  The app writes the name without it. The plank form with `.yml` stays valid and needs no change.
 - The tag is optional. When written, yidam holds it to the standing the corpus gives the span.
 - A footnote may hold more than one anchor.
 - A footnote definition sits below its paragraph, so it moves with the paragraph.
@@ -237,6 +239,16 @@ one screen, which no audit so far had.
 manuscript to the same gate. `tsom init`, run once by the corpus's keeper, adds `tsom.toml` and the `[object]` and
 `[derive]` lines. `tsom adopt` rewrites the older citation forms once.
 
+`tsom check` uses yidam's exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The check ran, and every gate passed |
+| `1` | A gate ran, and the manuscript failed it |
+| `2` | The check could not run |
+
+A command that is not built yet exits with 2.
+
 ### 9. How tsom uses yidam
 
 - tsom runs the corpus's pinned `yidam` as a subprocess, with `--format json` and `--root`.
@@ -306,7 +318,6 @@ word.
 - **Styled Markdown in place of rich text.** The file is exactly what was typed, so nothing can be reformatted. Writers
   who avoid git also avoid Markdown.
 - **A model that drafts whole passages.** The most automated, and the most likely to outrun its sources.
-
 - **Spans in frontmatter.** yidam could check the file with no compile step. The words sit far from the sentence, and a
   moved paragraph leaves them behind. One file would also have one tier.
 - **A sidecar file of spans.** The file is cleanest. Each change is split over two files that can fall out of step.
@@ -338,6 +349,8 @@ word.
     notarization.
 12. How much of a hand-written file the app can keep byte for byte, measured on the reference corpora.
 13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
+14. Where tsom reads the corpus's pin of yidam from (section 9). A corpus can name a version in `mise.toml`, with its
+    hashes in `mise.lock`.
 
 ## Build order
 
