@@ -1,0 +1,55 @@
+# The tools, for this computer and for CI. Rust's version is in rust-toolchain.toml.
+# mise.lock holds the hashes of the others, so change a version with `mise lock`:
+#
+#   mise lock --platform linux-x64,linux-arm64,macos-arm64
+[settings]
+lockfile = true
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+node = "24.24.0"
+"github:EmbarkStudios/cargo-deny" = "0.22.3"
+
+[tasks.setup]
+description = "Install what the app's page uses."
+dir = "app"
+run = "npm ci --ignore-scripts --silent"
+
+# CI runs each `check:` task as one job. `check` runs all three, so it runs everything CI runs.
+[tasks.check]
+description = "Run every check that CI runs."
+run = [
+  { task = "check:engine" },
+  { task = "check:app" },
+  { task = "check:deny" },
+]
+
+[tasks."check:engine"]
+description = "Check the Rust formatting, then lint and test the engine and the tsom command."
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --locked -p tsom-core -p tsom --all-targets -- -D warnings",
+  "cargo test --locked -p tsom-core -p tsom",
+]
+
+[tasks."check:app"]
+description = "Typecheck, lint and build the app's page, then lint the app's Rust side."
+depends = ["setup"]
+dir = "app"
+run = [
+  "npm run -s typecheck",
+  "npm run -s lint",
+  "npm run -s build",
+  "cargo clippy --locked -p tsom-app --all-targets -- -D warnings",
+]
+
+[tasks."check:deny"]
+description = "Check every Rust dependency for advisories, licenses and sources."
+# The graphs are left out, because a duplicate version is a warning and each graph is long.
+run = "cargo deny check --hide-inclusion-graph"
+
+[tasks.dev]
+description = "Start the app, and reload it when a file changes."
+depends = ["setup"]
+dir = "app"
+run = "npm run tauri dev"

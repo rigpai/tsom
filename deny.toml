@@ -1,0 +1,42 @@
+# cargo-deny: what this repository is willing to ship. Run it with `mise run check:deny`.
+
+[advisories]
+yanked = "deny"
+# Each ignore gives a reason, and the reason ends with `expires YYYY-MM-DD`.
+ignore = []
+
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CC0-1.0",
+]
+# The list is the policy, so an entry that no crate uses today is not an error.
+unused-allowed-license = "allow"
+confidence-threshold = 0.9
+# MPL-2.0 asks only that changes to its own files stay open. tsom ships these crates unchanged.
+# Each is named, so a new MPL-2.0 crate still fails. Tauri brings in all five.
+exceptions = [
+  { crate = "cssparser", allow = ["MPL-2.0"] },
+  { crate = "cssparser-macros", allow = ["MPL-2.0"] },
+  { crate = "dtoa-short", allow = ["MPL-2.0"] },
+  { crate = "option-ext", allow = ["MPL-2.0"] },
+  { crate = "selectors", allow = ["MPL-2.0"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# A crate in this workspace may name another by path alone.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
