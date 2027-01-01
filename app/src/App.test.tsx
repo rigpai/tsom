@@ -7,7 +7,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import type { CheckReport, Engine } from './engine.ts';
 import { recorded, recordedEngine } from './recorded.ts';
@@ -282,6 +282,41 @@ describe('the evidence', () => {
 				.getAllByText(/^standing/)
 				.map((badge) => badge.textContent),
 		).toEqual(['standing 0', 'standing 1']);
+	});
+
+	it('keeps mobile steps in Evidence and links back to the current sentence', async () => {
+		await open(MEMO);
+		const evidence = document.getElementById('evidence');
+		const scroll = vi.mocked(Element.prototype.scrollIntoView);
+		let stacked = true;
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: stacked && query === '(width < 48rem)',
+		}));
+		try {
+			const back = () =>
+				panel().queryByRole('link', { name: 'Back to sentence' });
+			expect(back()).toBeNull();
+			for (const [direction, index] of [
+				['Next', 0],
+				['Next', 1],
+				['Previous', 0],
+			] as const) {
+				scroll.mockClear();
+				fireEvent.click(button(direction));
+				expect(scroll.mock.contexts).toEqual([evidence]);
+				const current = document.querySelector('.app-claim[aria-current]');
+				expect(current?.id).toBe(`claim-${index}`);
+				expect(back()?.getAttribute('href')).toBe(`#${current?.id}`);
+			}
+			// Widen the same window. The manuscript should follow the next step again.
+			stacked = false;
+			scroll.mockClear();
+			fireEvent.click(button('Next'));
+			expect(scroll.mock.contexts).toEqual([claim(/^August flow fell/)]);
+		} finally {
+			vi.unstubAllGlobals();
+			scroll.mockClear();
+		}
 	});
 
 	it('walks from claim to claim, and stops at each end', async () => {

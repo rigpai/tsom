@@ -313,7 +313,8 @@ a:hover {
 	max-height: calc(100vh - var(--space-24));
 	overflow-y: auto;
 }
-.app-panel-head {
+.app-panel-head,
+.app-claim-location {
 	justify-content: space-between;
 }
 .app-panel :is(h3, h4) {
@@ -428,6 +429,12 @@ a:hover {
 	}
 }
 @media (width < 48rem) {
+	.app-panel-head {
+		scroll-margin-top: var(--space-8);
+	}
+	.app-claim-location .app-jump {
+		padding-block: var(--space-1);
+	}
 	.app-status {
 		flex-basis: 100%;
 	}

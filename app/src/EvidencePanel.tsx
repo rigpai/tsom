@@ -9,6 +9,7 @@ import type {
 	Verdict,
 } from './engine.ts';
 import { type Load, useLoad } from './load.ts';
+import { idOfClaim } from './Manuscript.tsx';
 
 interface PanelProps {
 	engine: Engine;
@@ -100,6 +101,7 @@ function ClaimEvidence({
 	claim,
 	verdict,
 	place,
+	selected,
 }: PanelProps & {
 	claim: Claim;
 	verdict: Verdict | undefined;
@@ -107,7 +109,14 @@ function ClaimEvidence({
 }) {
 	return (
 		<>
-			<p>{place}</p>
+			<div className="ds-row app-claim-location">
+				<p>{place}</p>
+				{selected !== null && (
+					<a className="app-jump" href={`#${idOfClaim(selected)}`}>
+						Back to sentence
+					</a>
+				)}
+			</div>
 			{verdict !== undefined && <Standing verdict={verdict} />}
 			{verdict?.findings.map((finding, at) => (
 				<FindingView key={at} finding={finding} />

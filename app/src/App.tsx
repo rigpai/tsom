@@ -74,6 +74,18 @@ export function App({ engine }: { engine: Engine }) {
 		place?.scrollIntoView({ block: 'nearest' });
 	}
 
+	function stepThroughEvidence(claim: number) {
+		// Below the manuscript, keep the controls in view as the evidence changes.
+		if (window.matchMedia?.('(width < 48rem)').matches) {
+			setSelected(claim);
+			window.document
+				.getElementById('evidence')
+				?.scrollIntoView({ block: 'start' });
+		} else {
+			select(claim);
+		}
+	}
+
 	if (project === null) {
 		return (
 			<Welcome>
@@ -159,7 +171,7 @@ export function App({ engine }: { engine: Engine }) {
 					verdicts={verdicts}
 					selected={selected}
 					turn={turn}
-					onSelect={select}
+					onSelect={stepThroughEvidence}
 				/>
 				<Outline
 					project={project}
