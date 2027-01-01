@@ -81,7 +81,7 @@ fn a_manuscript_that_passes_exits_with_0() {
     assert_eq!(said.code, Some(0), "{}{}", said.stdout, said.stderr);
     assert_eq!(
         said.stdout,
-        "2 anchor(s) in 1 file(s), 0 failing. Checked by yidam 0.0.1.\n"
+        "2 claim(s) in 1 file(s), 0 failing. Checked by yidam 0.0.1.\n"
     );
     let args = fs::read_to_string(repository.path().join(".yidam/bin/args")).unwrap();
     let root = repository.path().canonicalize().unwrap();
@@ -112,7 +112,7 @@ fn each_finding_of_yidam_is_put_back_at_its_line() {
         "memo/plank.md:3: info derive-refusal-candidate gage/outlet: look\n\
          memo/plank.md:8: error derive-tag-drift gage/outlet: tag\n\
          memo/plank.md:8: error derive-beyond-reach: reach\n\
-         2 anchor(s) in 1 file(s), 1 failing. Checked by yidam 0.0.1.\n"
+         2 claim(s) in 1 file(s), 1 failing. Checked by yidam 0.0.1.\n"
     );
 }
 
@@ -141,7 +141,7 @@ fn a_fault_in_an_anchors_form_fails_the_check() {
         said.stdout
     );
     assert!(
-        said.stdout.contains("3 anchor(s) in 1 file(s), 1 failing."),
+        said.stdout.contains("3 claim(s) in 1 file(s), 1 failing."),
         "{}",
         said.stdout
     );
@@ -203,8 +203,8 @@ fn a_form_that_is_not_built_gives_no_verdict() {
     for (file, text, reason) in [
         (
             "memo/a.md",
-            "So.[^a]\n\n[^a]: cite: gage/outlet\n    > Words.\n",
-            "memo/a.md:3: tsom cannot check an anchor in a footnote",
+            "So.[^a]\n\n[^a]: source: acfr-2025, p. 94\n    > Words.\n",
+            "memo/a.md:3: tsom cannot check a quotation of a source",
         ),
         (
             "memo/a.md",
@@ -267,4 +267,88 @@ fn init_says_what_it_added_and_then_that_nothing_is_left() {
     let said = repository.tsom(&["init", "memo"]);
     assert_eq!(said.code, Some(2));
     assert!(said.stderr.contains("takes no folder"), "{}", said.stderr);
+}
+
+/// Two sentences that share a footnote, and one that rests on two nodes and has a broken cite line.
+const MEMO: &str = "It moved.[^a] It reads in feet.[^a]\n\nBoth hold.[^b]\n\n[^a]: cite: gage/outlet [verified]\n    > The gage was moved.\n\n[^b]: cite: gage/outlet\n    > The gage was moved.\n\n    cite: gage/weir\n    > It is steel.\n\n    cite: gage\n";
+
+#[test]
+fn a_finding_on_a_footnote_goes_to_its_cite_line_or_to_its_sentence() {
+    let repository = Repository::new();
+    repository.write("memo/plank.md", MEMO);
+    let drift =
+        r#"{"check":"derive-tag-drift","severity":"error","node":"gage/outlet","message":"tag"}"#;
+    repository.yidam_says(
+        1,
+        &format!(
+            r#"{{"format_version":"1","yidam":{{"version":"0.0.1"}},"derivations":[
+            {{"path":".tsom/derive/memo/plank/a.yml","findings":[{drift}]}},
+            {{"path":".tsom/derive/memo/plank/a.2.yml","findings":[{drift}]}},
+            {{"path":".tsom/derive/memo/plank/b.yml","findings":[
+                {{"check":"derive-span-drift","severity":"error","node":"gage/weir","message":"span"}},
+                {{"check":"derive-beyond-reach","severity":"error","message":"reach"}}]}}]}}"#
+        ),
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    let starts = [
+        "memo/plank.md:3: error derive-beyond-reach: ",
+        "memo/plank.md:5: error derive-tag-drift gage/outlet: ",
+        "memo/plank.md:11: error derive-span-drift gage/weir: ",
+        "memo/plank.md:14: error anchor-unreadable: ",
+        "3 claim(s) in 1 file(s), 3 failing. Checked by yidam 0.0.1.",
+    ];
+    assert_eq!(said.stdout.lines().count(), starts.len(), "{}", said.stdout);
+    for (line, start) in said.stdout.lines().zip(starts) {
+        assert!(line.starts_with(start), "{line}");
+    }
+    let built =
+        fs::read_to_string(repository.path().join(".tsom/derive/memo/plank/a.2.yml")).unwrap();
+    assert!(
+        built.contains("\"claim\": \"It reads in feet.\""),
+        "{built}"
+    );
+}
+
+#[test]
+fn a_finding_on_a_node_that_a_claim_quotes_twice_goes_to_the_sentence() {
+    let repository = Repository::new();
+    repository.write(
+        "memo/plank.md",
+        "It moved.[^a]\n\n[^a]: cite: gage/outlet\n    > One.\n\n    cite: gage/outlet\n    > Two.\n",
+    );
+    repository.yidam_says(
+        1,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
+        {"path":".tsom/derive/memo/plank/a.yml","findings":[
+            {"check":"derive-span-drift","severity":"error","node":"gage/outlet","message":"span"}]}]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert!(
+        said.stdout
+            .starts_with("memo/plank.md:1: error derive-span-drift gage/outlet: "),
+        "{}",
+        said.stdout
+    );
+}
+
+#[test]
+fn a_claim_with_a_broken_cite_line_fails_even_when_its_other_anchor_passes() {
+    let repository = Repository::new();
+    repository.write(
+        "memo/plank.md",
+        "It moved.[^a]\n\n[^a]: cite: gage/outlet\n    > One.\n\n    cite: gage\n    > Two.\n",
+    );
+    repository.yidam_says(
+        0,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
+        {"path":".tsom/derive/memo/plank/a.yml","findings":[]}]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert!(
+        said.stdout.contains("1 claim(s) in 1 file(s), 1 failing."),
+        "{}",
+        said.stdout
+    );
 }

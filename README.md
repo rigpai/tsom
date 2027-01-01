@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init` and `tsom check` work for anchors in the flow of a Markdown file. Nothing else works yet.
-> The app opens a window that shows the engine's version.
+> **Early stage.** `tsom init` and `tsom check` work for a Markdown file. Nothing else works yet. The app opens a window
+> that shows the engine's version.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -33,19 +33,32 @@ tsom init platform   # once: makes the folder `platform` a work
 tsom check
 ```
 
+An anchor names a node and quotes its exact words. Put it in a footnote when the sentence is your own, or above a
+blockquote when the reader should see the node's words:
+
+```markdown
+The legislature sets the framework.[^framework]
+
+[^framework]: cite: actor/ohio-general-assembly [inference]
+    > It is the actor that sets the property tax framework
+
+<!-- cite: actor/ohio-general-assembly [inference] -->
+> It is the actor that sets the property tax framework
+```
+
 `tsom init` adds `tsom.toml`, and the lines that `.yidam/config.toml` lacks. `tsom check` prints one line for each
 finding, with its file and line.
 
 | Exit code | What it means |
 | --- | --- |
-| `0` | Every anchor passed |
-| `1` | An anchor failed |
+| `0` | Every claim passed |
+| `1` | A claim failed |
 | `2` | The check could not run, so there is no verdict |
 
 - **yidam gives the verdict.** tsom looks for it in `.yidam/bin`, then `YIDAM_BIN`, then `PATH`, then the mise shims.
 - **Set a reach in `tsom.toml`.** With no destination, a claim of any standing passes.
-- **tsom never passes over an anchor in silence.** If a file holds a form that is not built yet, such as an anchor in a
-  footnote, the check stops with exit code 2 and names the line.
+- **tsom never passes over an anchor in silence.** If a file holds a form that is not built yet, such as a quotation
+  of a source, the check stops with exit code 2 and names the line.
 
 `tsom adopt` is not built yet.
 
@@ -95,8 +108,8 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **The rest of the RFC's build order.** Step 1 still needs anchors in footnotes, YAML claims, `requires` and `adopt`.
-  tsom does not fetch a yidam yet when it finds none.
+- **The rest of the RFC's build order.** Step 1 still needs YAML claims, `requires` and `adopt`. tsom does not fetch
+  a yidam yet when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4).
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in

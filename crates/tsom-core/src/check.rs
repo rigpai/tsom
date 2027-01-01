@@ -1,9 +1,10 @@
-//! `tsom check`: compiles the anchors, runs yidam, and puts each finding back at its file and line.
+//! `tsom check`: compiles the claims, runs yidam, and puts each finding back at its file and line.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+use crate::anchor::Claim;
 use crate::manifest::Manifest;
 use crate::{Error, anchor, build, yidam};
 
@@ -14,12 +15,12 @@ pub enum Finder {
     Yidam,
 }
 
-/// One thing the check says about one anchor.
+/// One thing the check says about one claim, or about one of its anchors.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Finding {
     /// The manuscript's file, relative to the root.
     pub file: String,
-    /// The line of the anchor's cite line, from 1.
+    /// From 1. The cite line, when the finding is about one anchor. Otherwise the sentence's.
     pub line: usize,
     pub finder: Finder,
     /// The check's name, such as `derive-span-drift`.
@@ -41,7 +42,9 @@ impl Finding {
 #[derive(Debug)]
 pub struct CheckReport {
     pub files: usize,
-    pub anchors: usize,
+    pub claims: usize,
+    /// How many claims have an error, whether in an anchor's form or from yidam.
+    pub failing: usize,
     /// In the order of the files, then of the lines.
     pub findings: Vec<Finding>,
     /// The version of the yidam that gave the verdict.
@@ -54,17 +57,6 @@ impl CheckReport {
     #[must_use]
     pub fn passed(&self) -> bool {
         !self.findings.iter().any(Finding::is_error)
-    }
-
-    /// How many anchors have an error, whether in their form or from yidam.
-    #[must_use]
-    pub fn failing(&self) -> usize {
-        self.findings
-            .iter()
-            .filter(|finding| finding.is_error())
-            .map(|finding| (&finding.file, finding.line))
-            .collect::<BTreeSet<_>>()
-            .len()
     }
 }
 
@@ -80,9 +72,10 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     manifest.refuse_unbuilt()?;
     let files = manifest.files(root)?;
 
-    let mut anchors = BTreeMap::new();
+    let mut claims = BTreeMap::new();
+    let mut taken = BTreeSet::new();
     let mut findings = Vec::new();
-    let mut count = 0;
+    let (mut count, mut failing) = (0, 0);
     for file in &files {
         if !file.ends_with(".md") {
             return Err(Error::NotBuilt {
@@ -99,7 +92,7 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 what,
             });
         }
-        count += page.anchors.len() + page.faults.len();
+        count += page.claims.len();
         findings.extend(page.faults.into_iter().map(|fault| Finding {
             file: file.clone(),
             line: fault.line,
@@ -109,29 +102,42 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             node: None,
             message: fault.message.to_owned(),
         }));
-        for anchor in page.anchors {
-            let path = build::artifact_path(file, anchor.line);
-            anchors.insert(path, (file.clone(), anchor));
+        for claim in page.claims {
+            if claim.anchors.is_empty() {
+                // Its fault is found, and nothing is left for yidam to check.
+                failing += 1;
+                continue;
+            }
+            let path = build::artifact_path(file, &claim, &mut taken);
+            claims.insert(path, (file.clone(), claim));
         }
     }
 
     let binary = yidam::find(root)?;
-    build::write(root, manifest.reach(), &anchors)?;
+    build::write(root, manifest.reach(), &claims)?;
     let report = yidam::derive_check(&binary, root)?;
     if !report.passed && !has_error(&report) {
         return Err(Error::Unexplained);
     }
 
     // `[derive] paths` may name the corpus's own artifacts too. Those are not the manuscript's.
-    let mut unreported = anchors.keys().collect::<BTreeSet<_>>();
+    let mut unreported = claims.keys().collect::<BTreeSet<_>>();
     for derivation in report.derivations {
-        let Some((file, anchor)) = anchors.get(&derivation.path) else {
+        let Some((file, claim)) = claims.get(&derivation.path) else {
             continue;
         };
         unreported.remove(&derivation.path);
+        if claim.broken
+            || derivation
+                .findings
+                .iter()
+                .any(|finding| finding.severity == ERROR)
+        {
+            failing += 1;
+        }
         findings.extend(derivation.findings.into_iter().map(|finding| Finding {
             file: file.clone(),
-            line: anchor.line,
+            line: line_of(claim, finding.node.as_deref()),
             finder: Finder::Yidam,
             check: finding.check,
             severity: finding.severity,
@@ -146,13 +152,40 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     }
     // A stable sort, so that yidam's findings on one anchor keep their order.
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    // Two sentences may share a footnote, and yidam then says the same thing of its anchor twice.
+    let mut said = BTreeSet::new();
+    findings.retain(|finding| {
+        finding.node.is_none()
+            || said.insert((
+                finding.file.clone(),
+                finding.line,
+                finding.check.clone(),
+                finding.message.clone(),
+            ))
+    });
     Ok(CheckReport {
         files: files.len(),
-        anchors: count,
+        claims: count,
+        failing,
         findings,
         yidam: report.yidam.version,
         notes: report.notes,
     })
+}
+
+/// Where a finding goes: the cite line of the node it names, and otherwise the sentence.
+///
+/// yidam names the node and not the span. When a claim quotes one node twice, the sentence is the nearest sure place.
+fn line_of(claim: &Claim, node: Option<&str>) -> usize {
+    let mut lines = claim
+        .anchors
+        .iter()
+        .filter(|anchor| Some(anchor.node.as_str()) == node)
+        .map(|anchor| anchor.line);
+    match (lines.next(), lines.next()) {
+        (Some(line), None) => line,
+        _ => claim.line,
+    }
 }
 
 fn has_error(report: &yidam::Report) -> bool {
