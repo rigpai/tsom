@@ -7,6 +7,7 @@ use serde_saphyr::{DuplicateKeyPolicy, MergeKeyPolicy, NonFiniteFloatPolicy, Opt
 
 use crate::anchor::{Anchor, Answer, Claim, NO_QUOTE, Page, UNREADABLE, flatten};
 use crate::manifest::Reach;
+use crate::parts::Part;
 
 const NOT_YAML: &str = "yaml-unreadable";
 const NO_CLAIM: &str = "claim-missing";
@@ -18,7 +19,10 @@ pub(crate) fn read(text: &str) -> Page {
     let mut page = Page::default();
     match serde_saphyr::from_str_with_options::<Spanned<Value>>(text, options()) {
         Ok(document) => match document.value {
-            Value::Map(map) => read_document(&mut page, &map),
+            Value::Map(map) => {
+                read_document(&mut page, &map);
+                page.parts = map.parts();
+            }
             Value::Null => page.broken_claim(1, NO_CLAIM, STATES_NONE),
             _ => page.broken_claim(
                 line(&document),
@@ -36,6 +40,17 @@ pub(crate) fn read(text: &str) -> Page {
         }
     }
     page
+}
+
+/// The keys of a Markdown file's frontmatter. Frontmatter that does not read has none.
+pub(crate) fn keys(text: &str) -> Vec<Part> {
+    match serde_saphyr::from_str_with_options::<Spanned<Value>>(text, options()) {
+        Ok(Spanned {
+            value: Value::Map(map),
+            ..
+        }) => map.parts(),
+        _ => Vec::new(),
+    }
 }
 
 const STATES_NONE: &str = "this file states no claim. It needs `claim` and `cites`, or a list of `claims`. If it is not a part of the manuscript, leave it out of the work in tsom.toml";
@@ -259,6 +274,19 @@ impl Value {
     }
 }
 
+impl Value {
+    /// Whether no value is in it, at any depth.
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Null => true,
+            Self::Text(text) => text.trim().is_empty(),
+            Self::Other => false,
+            Self::List(list) => list.iter().all(|item| item.value.is_empty()),
+            Self::Map(map) => map.0.iter().all(|(_, item)| item.value.is_empty()),
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 struct Map(Vec<(Spanned<String>, Spanned<Value>)>);
 
@@ -269,6 +297,18 @@ impl Map {
             .iter()
             .find(|(name, value)| name.value == key && !matches!(value.value, Value::Null))
             .map(|(name, value)| (line(name), &value.value))
+    }
+
+    fn parts(&self) -> Vec<Part> {
+        self.0
+            .iter()
+            .map(|(name, value)| Part {
+                line: line(name),
+                name: name.value.clone(),
+                is_section: false,
+                is_empty: value.value.is_empty(),
+            })
+            .collect()
     }
 
     /// The words after `key`, when there are any.
@@ -528,6 +568,28 @@ mod tests {
             // The citation that reads is still checked.
             assert_eq!(read(&text).claims[0].anchors.len(), 1, "{text}");
         }
+    }
+
+    #[test]
+    fn each_key_at_the_top_is_a_part() {
+        let text = "claim: x\ncites: []\nlimits: ' '\nfigure: 2\nnotes:\n  - ''\n  - a:\nmore:\n  b: [0]\n";
+        let parts: Vec<_> = read(text)
+            .parts
+            .into_iter()
+            .map(|part| (part.line, part.name, part.is_empty))
+            .collect();
+        let part = |line, name: &str, is_empty| (line, name.to_owned(), is_empty);
+        assert_eq!(
+            parts,
+            [
+                part(1, "claim", false),
+                part(2, "cites", true),
+                part(3, "limits", true),
+                part(4, "figure", false),
+                part(5, "notes", true),
+                part(8, "more", false),
+            ]
+        );
     }
 
     #[test]

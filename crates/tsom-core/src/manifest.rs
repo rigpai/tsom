@@ -46,6 +46,17 @@ struct Destination {
     _format: Option<String>,
     #[serde(default)]
     requires: Vec<String>,
+    /// The works that go there. Every work does when this is not written.
+    works: Option<Vec<String>>,
+}
+
+/// What the destinations of a file ask of it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Demands {
+    /// The strictest that one of them sets.
+    pub reach: Reach,
+    /// Each part that a file must have, and the destinations that require it.
+    pub requires: BTreeMap<String, Vec<String>>,
 }
 
 impl Manifest {
@@ -60,36 +71,63 @@ impl Manifest {
         if manifest.work.is_empty() {
             return Err(Error::NoWork);
         }
+        manifest.check_destinations()?;
         Ok(manifest)
     }
 
-    /// The reach each claim is held to: the strictest that a destination sets.
-    pub fn reach(&self) -> Reach {
-        self.destination
-            .values()
-            .map(|destination| destination.reach)
-            .max()
-            .unwrap_or_default()
-    }
-
-    /// Refuses a destination that asks for something tsom does not check yet.
-    pub fn refuse_unbuilt(&self) -> Result<(), Error> {
-        match self
-            .destination
-            .iter()
-            .find(|(_, destination)| !destination.requires.is_empty())
-        {
-            Some((name, _)) => Err(Error::NotBuilt {
-                place: format!("{FILE}, destination `{name}`"),
-                what: "`requires`",
-            }),
-            None => Ok(()),
+    fn check_destinations(&self) -> Result<(), Error> {
+        for (name, destination) in &self.destination {
+            let refuse = |reason| {
+                Err(Error::Destination {
+                    destination: name.clone(),
+                    reason,
+                })
+            };
+            if destination
+                .requires
+                .iter()
+                .any(|part| part.trim().is_empty())
+            {
+                return refuse("`requires` names a part with no words".to_owned());
+            }
+            let Some(works) = &destination.works else {
+                continue;
+            };
+            if works.is_empty() {
+                return refuse("`works` is empty, so nothing goes there".to_owned());
+            }
+            if let Some(work) = works.iter().find(|work| !self.work.contains_key(*work)) {
+                return refuse(format!("there is no work `{work}`"));
+            }
         }
+        Ok(())
     }
 
-    /// Every file of every work, relative to `root` and with `/` between folders. A file in two works is named once.
-    pub fn files(&self, root: &Path) -> Result<BTreeSet<String>, Error> {
-        let mut files = BTreeSet::new();
+    /// What is asked of a file that is in `works`.
+    pub fn demands(&self, works: &BTreeSet<&str>) -> Demands {
+        let mut demands = Demands::default();
+        for (name, destination) in &self.destination {
+            let goes_there = destination
+                .works
+                .as_ref()
+                .is_none_or(|named| named.iter().any(|work| works.contains(work.as_str())));
+            if !goes_there {
+                continue;
+            }
+            demands.reach = demands.reach.max(destination.reach);
+            for part in &destination.requires {
+                let names = demands.requires.entry(part.clone()).or_default();
+                if !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+        }
+        demands
+    }
+
+    /// Every file, relative to `root` and with `/` between folders, and the works that it is in.
+    pub fn files(&self, root: &Path) -> Result<BTreeMap<String, BTreeSet<&str>>, Error> {
+        let mut files = BTreeMap::<_, BTreeSet<_>>::new();
         for (name, work) in &self.work {
             if work.files.is_empty() {
                 return Err(refuse(name, "", "`files` is empty"));
@@ -105,7 +143,9 @@ impl Manifest {
                 if found.iter().any(|file| is_reserved(file)) {
                     return Err(refuse(name, pattern, RESERVED));
                 }
-                files.extend(found);
+                for file in found {
+                    files.entry(file).or_default().insert(name.as_str());
+                }
             }
         }
         Ok(files)
@@ -213,7 +253,7 @@ mod tests {
         manifest
             .unwrap()
             .files(root.path())
-            .map(|files| files.into_iter().collect())
+            .map(|files| files.into_keys().collect())
             .map_err(|error| error.to_string())
     }
 
@@ -241,9 +281,16 @@ mod tests {
         }
     }
 
+    const TWO_WORKS: &str =
+        "[work.memo]\nfiles = [\"memo/*.md\"]\n[work.deep]\nfiles = [\"memo/**/*.md\"]\n";
+
+    fn demands(destinations: &str, works: &[&str]) -> Demands {
+        let (_root, manifest) = load(&format!("{TWO_WORKS}{destinations}"));
+        manifest.unwrap().demands(&works.iter().copied().collect())
+    }
+
     #[test]
     fn the_strictest_destination_sets_the_reach() {
-        let work = "[work.memo]\nfiles = [\"memo/*.md\"]\n";
         for (destinations, reach) in [
             ("", Reach::Internal),
             ("[destination.a]\nreach = \"attributed\"", Reach::Attributed),
@@ -252,8 +299,55 @@ mod tests {
                 Reach::Public,
             ),
         ] {
-            let (_root, manifest) = load(&format!("{work}{destinations}"));
-            assert_eq!(manifest.unwrap().reach(), reach);
+            assert_eq!(demands(destinations, &["memo"]).reach, reach);
+        }
+    }
+
+    #[test]
+    fn a_destination_holds_only_the_works_that_go_there() {
+        let text = "[destination.a]\nreach = \"public\"\nrequires = [\"limits\", \"limits\"]\nworks = [\"memo\"]\n[destination.b]\nreach = \"attributed\"\nrequires = [\"limits\", \"sources\"]\n";
+        let asked = |works: &[&str]| {
+            let demands = demands(text, works);
+            let requires: Vec<String> = demands
+                .requires
+                .iter()
+                .map(|(part, names)| format!("{part}: {}", names.join(" ")))
+                .collect();
+            (demands.reach, requires.join(", "))
+        };
+        let both = (Reach::Public, "limits: a b, sources: b".to_owned());
+        assert_eq!(asked(&["memo"]), both);
+        assert_eq!(
+            asked(&["deep"]),
+            (Reach::Attributed, "limits: b, sources: b".to_owned())
+        );
+        assert_eq!(asked(&["deep", "memo"]), both);
+    }
+
+    #[test]
+    fn a_file_knows_every_work_it_is_in() {
+        let (root, manifest) = load(TWO_WORKS);
+        let manifest = manifest.unwrap();
+        let files = manifest.files(root.path()).unwrap();
+        assert_eq!(files["memo/a.md"], BTreeSet::from(["deep", "memo"]));
+        assert_eq!(files["memo/deep/c.md"], BTreeSet::from(["deep"]));
+    }
+
+    #[test]
+    fn a_destination_that_cannot_be_right_is_refused() {
+        for (line, reason) in [
+            ("works = []", "`works` is empty"),
+            ("works = [\"memos\"]", "there is no work `memos`"),
+            ("requires = [\" \"]", "a part with no words"),
+            ("require = [\"limits\"]", "unknown field"),
+        ] {
+            let error = load(&format!(
+                "{TWO_WORKS}[destination.site]\nreach = \"public\"\n{line}"
+            ))
+            .1
+            .unwrap_err()
+            .to_string();
+            assert!(error.contains(reason), "{line}: {error}");
         }
     }
 
@@ -276,17 +370,5 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("`files` is empty"), "{error}");
-    }
-
-    #[test]
-    fn requires_is_refused_until_it_is_built() {
-        let (_root, manifest) = load(
-            "[work.memo]\nfiles = [\"memo/*.md\"]\n[destination.site]\nreach = \"public\"\nrequires = [\"limits\"]",
-        );
-        let error = manifest.unwrap().refuse_unbuilt().unwrap_err().to_string();
-        assert!(
-            error.contains("destination `site`") && error.contains("`requires`"),
-            "{error}"
-        );
     }
 }

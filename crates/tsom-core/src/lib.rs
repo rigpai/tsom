@@ -11,6 +11,7 @@ mod check;
 mod error;
 mod init;
 mod manifest;
+mod parts;
 mod yaml;
 mod yidam;
 

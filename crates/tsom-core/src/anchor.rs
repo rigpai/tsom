@@ -11,6 +11,8 @@ use std::ops::Range;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 use crate::manifest::Reach;
+use crate::parts::{self, Part};
+use crate::yaml;
 
 /// One node, and the words quoted from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +66,8 @@ pub(crate) struct Page {
     pub faults: Vec<Fault>,
     /// A form that tsom does not read yet: its line, and what it is.
     pub not_built: Vec<(usize, &'static str)>,
+    /// What a destination can require.
+    pub parts: Vec<Part>,
 }
 
 impl Page {
@@ -134,6 +138,10 @@ pub(crate) fn read(text: &str) -> Page {
     };
     reader.read();
     reader.page.claims.sort_by_key(|claim| claim.line);
+    reader
+        .page
+        .parts
+        .extend(parts::sections(text, &reader.events));
     reader.page
 }
 
@@ -207,7 +215,17 @@ impl Reader<'_> {
                         .not_built
                         .push((first + at, "a claim in frontmatter"));
                 }
-                return self.end_of(at);
+                let end = self.end_of(at);
+                let inner = &self.events[at + 1..end - 1];
+                if let (Some((_, from)), Some((_, to))) = (inner.first(), inner.last()) {
+                    // The frontmatter's own first line is the one after its fence.
+                    let keys = yaml::keys(&self.text[from.start..to.end]);
+                    self.page.parts.extend(keys.into_iter().map(|key| Part {
+                        line: key.line + first,
+                        ..key
+                    }));
+                }
+                return end;
             }
             Event::Start(Tag::HtmlBlock) => {
                 self.end_block();
@@ -815,7 +833,34 @@ mod tests {
             );
         }
         let text = "---\nrests_on: verified\nclaims: two\nlist:\n  cites: x\n---\n\ncites:\n";
-        assert_eq!(read(text), Page::default());
+        let page = read(text);
+        assert!(page.not_built.is_empty() && page.faults.is_empty() && page.claims.is_empty());
+    }
+
+    #[test]
+    fn the_keys_of_frontmatter_are_parts() {
+        let parts = read("---\ntitle: x\n\nlimits:\n---\n\n# One\n").parts;
+        let found: Vec<_> = parts
+            .iter()
+            .map(|part| {
+                (
+                    part.line,
+                    part.name.as_str(),
+                    part.is_section,
+                    part.is_empty,
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (2, "title", false, false),
+                (4, "limits", false, true),
+                (7, "One", true, true)
+            ]
+        );
+        assert!(read("---\n---\n\nx\n").parts.is_empty());
+        assert!(read("---\na: [\n---\n\nx\n").parts.is_empty());
     }
 
     #[test]

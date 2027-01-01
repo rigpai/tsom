@@ -65,11 +65,7 @@ pub(crate) fn artifact_path(file: &str, claim: &Claim, taken: &mut BTreeSet<Stri
 }
 
 /// Empties the build folder, and writes the artifact of every claim.
-pub(crate) fn write(
-    root: &Path,
-    reach: Reach,
-    claims: &BTreeMap<String, (String, Claim)>,
-) -> Result<(), Error> {
+pub(crate) fn write(root: &Path, claims: &BTreeMap<String, (String, Claim)>) -> Result<(), Error> {
     let folder = root.join(FOLDER);
     if folder.is_symlink() {
         return Err(Error::BuildFolderIsLink(folder));
@@ -86,7 +82,7 @@ pub(crate) fn write(
     for (path, (_, claim)) in claims {
         let artifact = Artifact {
             claim: &claim.text,
-            reach: reach.max(claim.reach),
+            reach: claim.reach,
             cites: claim
                 .anchors
                 .iter()
@@ -138,6 +134,7 @@ mod tests {
             text: "So.".to_owned(),
             label: label.map(str::to_owned),
             anchors: vec![anchor("a/b", None), anchor("c/d", Some("open"))],
+            reach: Reach::Attributed,
             ..Claim::default()
         }
     }
@@ -164,7 +161,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let old = root.path().join(".tsom/derive/memo/gone/line-1.yml");
         save(&old, "old").unwrap();
-        write(root.path(), Reach::Attributed, &one()).unwrap();
+        write(root.path(), &one()).unwrap();
         assert!(!old.exists());
         let text =
             fs::read_to_string(root.path().join(".tsom/derive/memo/one/line-3.yml")).unwrap();
@@ -192,7 +189,7 @@ mod tests {
         let kept = elsewhere.path().join("derive/kept");
         save(&kept, "mine").unwrap();
         std::os::unix::fs::symlink(elsewhere.path(), root.path().join(FOLDER)).unwrap();
-        let error = write(root.path(), Reach::Internal, &one()).unwrap_err();
+        let error = write(root.path(), &one()).unwrap_err();
         assert!(error.to_string().contains("symbolic link"), "{error}");
         assert!(kept.exists());
     }

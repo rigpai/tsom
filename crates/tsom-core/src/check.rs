@@ -6,9 +6,10 @@ use std::path::Path;
 
 use crate::anchor::{Claim, Page};
 use crate::manifest::Manifest;
+use crate::parts::Part;
 use crate::{Error, anchor, build, yaml, yidam};
 
-/// Who found something. tsom's own checks cover only the form of an anchor.
+/// Who found something. tsom's own checks cover only the form of a claim, and the parts that a destination requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Finder {
     Tsom,
@@ -45,6 +46,8 @@ pub struct CheckReport {
     pub claims: usize,
     /// How many claims have an error, whether in an anchor's form or from yidam.
     pub failing: usize,
+    /// How many files lack a part that a destination requires.
+    pub lacking: usize,
     /// In the order of the files, then of the lines.
     pub findings: Vec<Finding>,
     /// The version of the yidam that gave the verdict.
@@ -69,14 +72,15 @@ const ERROR: &str = "error";
 /// Returns an error when the check could not run. A manuscript that fails is a report, not an error.
 pub fn check(root: &Path) -> Result<CheckReport, Error> {
     let manifest = Manifest::load(root)?;
-    manifest.refuse_unbuilt()?;
     let files = manifest.files(root)?;
 
     let mut claims = BTreeMap::new();
     let mut taken = BTreeSet::new();
     let mut findings = Vec::new();
     let (mut count, mut failing) = (0, 0);
-    for file in &files {
+    let mut lacking = 0;
+    for (file, works) in &files {
+        let demands = manifest.demands(works);
         let read: fn(&str) -> Page = match file.rsplit_once('.') {
             Some((_, "md")) => anchor::read,
             Some((_, "yml" | "yaml")) => yaml::read,
@@ -106,7 +110,18 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             node: None,
             message: fault.message.into_owned(),
         }));
-        for claim in page.claims {
+        // A file that states no claim, such as a folder's README, is not a document of the work.
+        if !page.claims.is_empty() {
+            let lacks: Vec<Finding> = demands
+                .requires
+                .iter()
+                .filter_map(|(part, names)| lack(file, &page.parts, part, names))
+                .collect();
+            lacking += usize::from(!lacks.is_empty());
+            findings.extend(lacks);
+        }
+        for mut claim in page.claims {
+            claim.reach = claim.reach.max(demands.reach);
             if claim.broken && claim.anchors.is_empty() {
                 // Its fault is found, and nothing is left for yidam to check.
                 failing += 1;
@@ -118,7 +133,7 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     }
 
     let binary = yidam::find(root)?;
-    build::write(root, manifest.reach(), &claims)?;
+    build::write(root, &claims)?;
     let report = yidam::derive_check(&binary, root)?;
     if !report.passed && !has_error(&report) {
         return Err(Error::Unexplained);
@@ -170,9 +185,41 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
         files: files.len(),
         claims: count,
         failing,
+        lacking,
         findings,
         yidam: report.yidam.version,
         notes: report.notes,
+    })
+}
+
+/// The finding on a part that the destinations `names` require, when the file does not have it or it is empty.
+fn lack(file: &str, parts: &[Part], required: &str, names: &[String]) -> Option<Finding> {
+    let found: Vec<&Part> = parts.iter().filter(|part| part.is(required)).collect();
+    if found.iter().any(|part| !part.is_empty) {
+        return None;
+    }
+    let (noun, verb) = match names {
+        [_] => ("destination", "requires"),
+        _ => ("destinations", "require"),
+    };
+    let names: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    let names = names.join(" and ");
+    let (line, check, fault) = match found.first() {
+        Some(part) => (part.line, "required-empty", "it is empty here"),
+        None => (
+            1,
+            "required-missing",
+            "this file has no such key or section",
+        ),
+    };
+    Some(Finding {
+        file: file.to_owned(),
+        line,
+        finder: Finder::Tsom,
+        check: check.to_owned(),
+        severity: ERROR.to_owned(),
+        node: None,
+        message: format!("the {noun} {names} {verb} `{required}`, and {fault}"),
     })
 }
 
