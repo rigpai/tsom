@@ -6,7 +6,7 @@ use std::fmt;
 use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_saphyr::{DuplicateKeyPolicy, MergeKeyPolicy, NonFiniteFloatPolicy, Options, Spanned};
 
-use crate::anchor::{Anchor, Answer, Claim, NO_QUOTE, Page, UNREADABLE, flatten};
+use crate::anchor::{ANSWER, Anchor, Answer, Claim, NO_QUOTE, Page, UNREADABLE, flatten};
 use crate::manifest::Reach;
 use crate::parts::Part;
 
@@ -14,7 +14,6 @@ const NOT_YAML: &str = "yaml-unreadable";
 const NO_CLAIM: &str = "claim-missing";
 const CLAIM: &str = "claim-unreadable";
 const NO_CITES: &str = "claim-no-cites";
-const ANSWER: &str = "answer-unreadable";
 
 type Document = Result<Spanned<Value>, serde_saphyr::Error>;
 

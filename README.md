@@ -60,6 +60,21 @@ The legislature sets the framework.[^framework]
 > It is the actor that sets the property tax framework
 ```
 
+A node can declare a refusal: a sentence that says what the node does not establish. When you cite the paragraph that
+holds it, yidam asks for an answer. Copy the refusal exactly, and say below it why your sentence survives:
+
+```markdown
+[^loss]: cite: period/depopulation [verified]
+    > Eleven of the county's thirteen civil subdivisions lost population between 2020 and 2024.
+
+    refusal:
+    > It does not establish that the decline has ended.
+
+    answer: The sentence reports the loss, and says nothing of its trend.
+```
+
+Above a blockquote there is no answer. Let the quote run on to take in the whole refusal, or use a footnote.
+
 A YAML file states its claims first, and so can the frontmatter of a Markdown file. It holds one `claim`, or a list of
 `claims` that each have a `text`:
 
@@ -149,7 +164,7 @@ Settle the identifier and the icon before any release.
 **Work that is left**
 
 - **The rest of the RFC's build order.** Step 1 still needs tsom to fetch a yidam
-  when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4).
+  when it finds none.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
   `rigpai/infrastructure`.
 - **An installer.** `bundle.active` is `false` in `tauri.conf.json`. Signing and updates are not set up.

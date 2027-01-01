@@ -306,6 +306,34 @@ fn a_finding_on_a_footnote_goes_to_its_cite_line_or_to_its_sentence() {
 }
 
 #[test]
+fn an_answer_in_a_footnote_reaches_yidam_and_a_stale_one_goes_to_its_line() {
+    let repository = Repository::new();
+    repository.write(
+        "memo/plank.md",
+        "It moved.[^a]\n\n[^a]: cite: gage/outlet\n    > One.\n\n    refusal:\n    > Not why.\n\n    answer: It says when.\n",
+    );
+    repository.yidam_says(
+        1,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
+        {"path":".tsom/derive/memo/plank/a.yml","findings":[
+            {"check":"derive-stale-answer","severity":"error","node":"gage/outlet","message":"stale"}]}]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert!(
+        said.stdout
+            .starts_with("memo/plank.md:6: error derive-stale-answer gage/outlet: stale\n"),
+        "{}",
+        said.stdout
+    );
+    let built =
+        fs::read_to_string(repository.path().join(".tsom/derive/memo/plank/a.yml")).unwrap();
+    let built: String = built.split_whitespace().collect::<Vec<_>>().join(" ");
+    let answers = r#""answers": [ { "node": "gage/outlet", "refusal": "Not why.", "answer": "It says when." } ]"#;
+    assert!(built.contains(answers), "{built}");
+}
+
+#[test]
 fn a_finding_on_a_node_that_a_claim_quotes_twice_goes_to_the_sentence() {
     let repository = Repository::new();
     repository.write(

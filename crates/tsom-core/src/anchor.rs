@@ -26,9 +26,10 @@ pub(crate) struct Anchor {
     pub span: String,
 }
 
-/// Why a claim stands although a cited paragraph refuses an inference. Only a YAML document holds one.
+/// Why a claim stands although a cited paragraph refuses an inference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Answer {
+    /// The line of `refusal:` in a footnote, or of the entry in YAML.
     pub line: usize,
     pub node: String,
     pub refusal: String,
@@ -140,6 +141,7 @@ impl Page {
 
 pub(crate) const UNREADABLE: &str = "anchor-unreadable";
 pub(crate) const NO_QUOTE: &str = "anchor-no-quote";
+pub(crate) const ANSWER: &str = "answer-unreadable";
 const NO_FOOTNOTE: &str = "anchor-no-footnote";
 const NO_DEFINITION: &str = "marker-no-definition";
 const NO_MARKER: &str = "anchor-no-marker";
@@ -238,6 +240,7 @@ struct Footnote {
     line: usize,
     /// Empty, and not broken, for a note that holds no anchor.
     anchors: Vec<Anchor>,
+    answers: Vec<Answer>,
     broken: bool,
     used: bool,
 }
@@ -368,6 +371,10 @@ impl Reader<'_> {
             ..Footnote::default()
         };
         let mut references = Vec::new();
+        // Faults that count only beside an anchor. A plain note may start with the same words.
+        let mut slips = Vec::new();
+        // The node of the nearest cite line above. A cite line with a fault gives none.
+        let mut node = None;
         let mut at = start + 1;
         while at < end {
             let (event, range) = self.events[at].clone();
@@ -378,7 +385,32 @@ impl Reader<'_> {
                 }
                 Event::Start(Tag::HtmlBlock) => self.cite_comment(at),
                 Event::Start(Tag::Paragraph) => {
-                    let cite = read_cite(&self.text[range.clone()]);
+                    let words = self.text[range.clone()].trim();
+                    if means_key(words, "refusal") {
+                        let (answer, next) = self.refusal(at);
+                        match (answer, &node) {
+                            // The words need a cite line, so this is no plain note.
+                            _ if words == REFUSAL && node.is_none() => {
+                                if !footnote.broken {
+                                    let line = self.line(range.start);
+                                    self.page.fault(line, ANSWER, NO_CITE);
+                                }
+                                footnote.broken = true;
+                            }
+                            (Ok(answer), Some(node)) => footnote.answers.push(Answer {
+                                node: String::clone(node),
+                                ..answer
+                            }),
+                            (Err(slip), _) => slips.push(slip),
+                            (Ok(_), None) => {}
+                        }
+                        at = next;
+                        continue;
+                    }
+                    if means_key(words, "answer") {
+                        slips.push((self.line(range.start), NO_REFUSAL));
+                    }
+                    let cite = read_cite(words);
                     cite.map(|cite| self.quote(cite, self.line(range.start), self.end_of(at)))
                 }
                 // Words that mean to be a cite line, and are not a paragraph that reads as one.
@@ -386,6 +418,7 @@ impl Reader<'_> {
                     self.page
                         .fault(self.line(range.start), UNREADABLE, NOT_READ);
                     footnote.broken = true;
+                    node = None;
                     None
                 }
                 Event::Text(words) if words.starts_with("source:") => {
@@ -402,6 +435,7 @@ impl Reader<'_> {
             at += 1;
             if let Some((_, anchor, next)) = found {
                 footnote.broken |= anchor.is_none();
+                node = anchor.as_ref().map(|anchor| anchor.node.clone());
                 footnote.anchors.extend(anchor);
                 at = next;
             }
@@ -409,6 +443,10 @@ impl Reader<'_> {
         let is_anchor = footnote.is_anchor();
         if is_anchor {
             self.page.not_built.extend(references);
+            footnote.broken |= !slips.is_empty();
+            for (line, message) in slips {
+                self.page.fault(line, ANSWER, message);
+            }
         }
         let key = label.to_lowercase();
         // Markdown reads the first footnote of a label, and drops the others.
@@ -422,6 +460,42 @@ impl Reader<'_> {
             );
         }
         is_anchor
+    }
+
+    /// Reads the paragraph at `start` as a refusal, and the blockquote and the answer after it. Returns the answer with no
+    /// node, or the line and the words of its fault, and where the next event is.
+    fn refusal(&self, start: usize) -> (Result<Answer, (usize, &'static str)>, usize) {
+        let range = &self.events[start].1;
+        let line = self.line(range.start);
+        let is_key = self.text[range.clone()].trim() == REFUSAL;
+        let mut next = self.end_of(start);
+        let refusal = self.blockquote(next).map(|(words, after)| {
+            next = after;
+            words
+        });
+        let mut answer = None;
+        if let Some((Event::Start(Tag::Paragraph), range)) = self.events.get(next) {
+            let words = &self.text[range.clone()];
+            if means_key(words, "answer") {
+                // What the answer holds is read as the rest of the footnote is.
+                next += 1;
+                answer = Some((self.line(range.start), words.trim().strip_prefix("answer:")));
+            }
+        }
+        let result = match (refusal, answer) {
+            _ if !is_key => Err((line, NOT_REFUSAL)),
+            (None, _) => Err((line, NO_REFUSED_WORDS)),
+            (_, None) => Err((line, NO_ANSWER)),
+            (_, Some((line, None))) => Err((line, NOT_ANSWER)),
+            (_, Some((line, Some(words)))) if words.trim().is_empty() => Err((line, EMPTY_ANSWER)),
+            (Some(refusal), Some((_, Some(words)))) => Ok(Answer {
+                line,
+                node: String::new(),
+                refusal,
+                answer: flatten(words),
+            }),
+        };
+        (result, next)
     }
 
     /// Reads the comment at `start`. Returns its line, its anchor if it has no fault, and where the next event is.
@@ -445,17 +519,14 @@ impl Reader<'_> {
 
     /// Reads the blockquote at `at`, which a cite line needs.
     fn quote(&mut self, cite: Cite, line: usize, at: usize) -> (usize, Option<Anchor>, usize) {
-        if let Some((Event::Start(Tag::BlockQuote(_)), range)) = self.events.get(at) {
-            let span = unquote(&self.text[range.clone()]);
-            if !span.is_empty() {
-                let anchor = Anchor {
-                    line,
-                    node: cite.node,
-                    tag: cite.tag,
-                    span,
-                };
-                return (line, Some(anchor), self.end_of(at));
-            }
+        if let Some((span, next)) = self.blockquote(at) {
+            let anchor = Anchor {
+                line,
+                node: cite.node,
+                tag: cite.tag,
+                span,
+            };
+            return (line, Some(anchor), next);
         }
         self.page.fault(
             line,
@@ -463,6 +534,15 @@ impl Reader<'_> {
             "no blockquote follows this cite line, so the anchor quotes nothing. In a footnote, indent it by four spaces",
         );
         (line, None, at)
+    }
+
+    /// The words of the blockquote at `at`, and where the next event is. One with no words gives nothing.
+    fn blockquote(&self, at: usize) -> Option<(String, usize)> {
+        let (Event::Start(Tag::BlockQuote(_)), range) = self.events.get(at)? else {
+            return None;
+        };
+        let words = unquote(&self.text[range.clone()]);
+        (!words.is_empty()).then(|| (words, self.end_of(at)))
     }
 
     /// Ends a block of prose, and takes the sentence that each marker in it ends.
@@ -510,6 +590,7 @@ impl Reader<'_> {
                 footnote.used = true;
                 claim.broken |= footnote.broken;
                 claim.anchors.extend(footnote.anchors.iter().cloned());
+                claim.answers.extend(footnote.answers.iter().cloned());
                 claim.label.get_or_insert_with(|| label.clone());
                 seen.push(label);
             }
@@ -561,6 +642,18 @@ const REFERENCE: &str = "a reference to a source";
 const NOT_READ: &str =
     "this cite line does not read. It is `cite: <class>/<name> [<tag>]`, on a line of its own";
 
+const REFUSAL: &str = "refusal:";
+const NOT_REFUSAL: &str = "this refusal does not read. It is `refusal:` on a line of its own, and the node's words in a blockquote below it";
+const NO_REFUSED_WORDS: &str =
+    "no blockquote follows this `refusal:`. Put the refusal's exact words in one";
+const NO_CITE: &str =
+    "no cite line stands above this refusal in its footnote, so it belongs to no node";
+const NO_ANSWER: &str =
+    "no answer follows this refusal. Start the next paragraph with `answer:`, after a blank line";
+const NOT_ANSWER: &str = "this answer does not read. It starts with `answer:`, in small letters";
+const EMPTY_ANSWER: &str = "this answer has no words. Say why the sentence survives the refusal";
+const NO_REFUSAL: &str = "this answer follows no refusal. Put `refusal:` and the refusal's words above it, with a blank line before each";
+
 const fn is_inline(tag: &TagEnd) -> bool {
     matches!(
         tag,
@@ -601,11 +694,15 @@ fn read_cite(line: &str) -> Option<Cite> {
 
 /// Whether the words start as a cite line does, in any case and with a slip that a person makes.
 fn means_cite(words: &str) -> bool {
+    means_key(words, "cite")
+}
+
+fn means_key(words: &str, key: &str) -> bool {
     let words = words.trim_start();
     words
-        .get(..4)
-        .is_some_and(|word| word.eq_ignore_ascii_case("cite"))
-        && words[4..]
+        .get(..key.len())
+        .is_some_and(|word| word.eq_ignore_ascii_case(key))
+        && words[key.len()..]
             .trim_start_matches(['s', 'S'])
             .trim_start()
             .starts_with(':')
@@ -913,6 +1010,162 @@ mod tests {
                 "{keys}"
             );
         }
+    }
+
+    /// A footnote whose anchor is good, and then `rest`, which starts on line 6.
+    fn below(rest: &str) -> String {
+        format!("It fell.[^a]\n\n[^a]: cite: x/y.yml\n    > Words.\n\n{rest}")
+    }
+
+    fn answer(line: usize, node: &str, refusal: &str, answer: &str) -> Answer {
+        Answer {
+            line,
+            node: node.to_owned(),
+            refusal: refusal.to_owned(),
+            answer: answer.to_owned(),
+        }
+    }
+
+    /// The answers of each claim on a page that has no fault.
+    fn answers(text: &str) -> Vec<Vec<Answer>> {
+        let page = read(text);
+        assert!(
+            page.faults.is_empty() && page.not_built.is_empty(),
+            "{text}: {page:?}"
+        );
+        page.claims.into_iter().map(|claim| claim.answers).collect()
+    }
+
+    #[test]
+    fn a_footnote_answers_the_refusals_of_the_cite_line_above() {
+        let text = below(
+            "    refusal:\n    > It is **not**\n    > why.\n\n    answer: It *says*\n    when: 1.\n\n    refusal:\n\n    > Two.\n\n    answer:\n    So.\n\n    More words.\n\n    <!-- cite: z/w -->\n    > Other.\n\n    refusal:\n    > Three.\n\n    answer: Yes.\n",
+        );
+        let expected = vec![
+            answer(6, "x/y", "It is **not**\nwhy.", "It *says* when: 1."),
+            answer(13, "x/y", "Two.", "So."),
+            answer(25, "z/w", "Three.", "Yes."),
+        ];
+        for text in [text.replace('\n', "\r\n"), text.clone()] {
+            assert_eq!(answers(&text), std::slice::from_ref(&expected));
+        }
+        assert_eq!(anchors(&text).len(), 2);
+    }
+
+    #[test]
+    fn an_answer_serves_every_sentence_of_its_footnote() {
+        let text = "One.[^a] Two.[^b][^a]\n\n[^a]: cite: x/y\n    > W.\n\n    refusal:\n    > R.\n\n    answer: A.\n\n[^b]: cite: z/w\n    > V.\n";
+        let one = vec![answer(6, "x/y", "R.", "A.")];
+        assert_eq!(answers(text), [one.clone(), one]);
+    }
+
+    #[test]
+    fn a_refusal_or_an_answer_that_does_not_read_is_one_fault() {
+        for (rest, line, message) in [
+            ("    refusal: Not why.\n\n    answer: So.\n", 6, NOT_REFUSAL),
+            (
+                "    Refusal:\n    > Not why.\n\n    answer: So.\n",
+                6,
+                NOT_REFUSAL,
+            ),
+            (
+                "    refusals:\n    > Not why.\n\n    answer: So.\n",
+                6,
+                NOT_REFUSAL,
+            ),
+            ("    refusal:\n\n    answer: So.\n", 6, NO_REFUSED_WORDS),
+            ("    refusal:\n    >\n\n    Words.\n", 6, NO_REFUSED_WORDS),
+            ("    refusal:\n    > Not why.\n", 6, NO_ANSWER),
+            (
+                "    refusal:\n    > Not why.\n    answer: So.\n",
+                6,
+                NO_ANSWER,
+            ),
+            ("    refusal:\n    > Not why.\n\n    Words.\n", 6, NO_ANSWER),
+            (
+                "    refusal:\n    > Not why.\n\nanswer: So.\n",
+                6,
+                NO_ANSWER,
+            ),
+            (
+                "    refusal:\n    > Not why.\n\n    Answer: So.\n",
+                9,
+                NOT_ANSWER,
+            ),
+            (
+                "    refusal:\n    > Not why.\n\n    answer:\n",
+                9,
+                EMPTY_ANSWER,
+            ),
+            ("    answer: So.\n", 6, NO_REFUSAL),
+            ("    Answers: So.\n", 6, NO_REFUSAL),
+        ] {
+            let page = read(&below(rest));
+            let found: Vec<_> = page
+                .faults
+                .iter()
+                .map(|f| (f.line, f.check, &*f.message))
+                .collect();
+            assert_eq!(found, [(line, ANSWER, message)], "{rest}");
+            let claim = &page.claims[0];
+            assert!(
+                claim.broken && claim.anchors.len() == 1 && claim.answers.is_empty(),
+                "{rest}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_with_no_cite_line_above_it_is_a_fault() {
+        for rest in ["", "\n    cite: x/y\n    > W.\n"] {
+            let text =
+                format!("It fell.[^a]\n\n[^a]: refusal:\n    > R.\n\n    answer: A.\n{rest}");
+            let page = read(&text);
+            let found: Vec<_> = page.faults.iter().map(|f| (f.line, &*f.message)).collect();
+            assert_eq!(found, [(3, NO_CITE)], "{text}");
+            assert!(
+                page.claims[0].broken && page.claims[0].answers.is_empty(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_below_a_broken_cite_line_is_never_given_to_another_node() {
+        for cite in [
+            "cite: z\n    > W.",
+            "cite: z/w",
+            "<!-- cite: z -->\n    > W.",
+        ] {
+            let page = read(&below(&format!(
+                "    {cite}\n\n    refusal:\n    > R.\n\n    answer: A.\n"
+            )));
+            assert_eq!(page.faults.len(), 1, "{cite}: {:?}", page.faults);
+            assert!(
+                page.claims[0].broken && page.claims[0].answers.is_empty(),
+                "{cite}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_note_may_start_with_the_same_words() {
+        for note in [
+            "answer: yes.",
+            "Refusal: the clerk sent none.",
+            "refusal: none.\n\n    answer: none.",
+        ] {
+            let page = read(&format!("It fell.[^a]\n\n[^a]: {note}\n"));
+            assert_eq!((page.claims.len(), page.faults.len()), (0, 0), "{note}");
+        }
+    }
+
+    #[test]
+    fn what_an_answer_holds_is_not_passed_over() {
+        let page = read(&below(
+            "    refusal:\n    > R.\n\n    answer: See [@key].\n",
+        ));
+        assert_eq!(page.not_built, [(9, REFERENCE)]);
     }
 
     #[test]
