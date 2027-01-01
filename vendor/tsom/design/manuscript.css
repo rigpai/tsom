@@ -1,0 +1,82 @@
+@import "./tokens.css";
+
+.ts-workspace {
+  display: grid;
+  grid-template-columns: var(--outline-width) minmax(0, 1fr) var(--evidence-width);
+  column-gap: var(--section-gap);
+  row-gap: var(--space-6);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.ts-outline, .ts-evidence {
+  font: var(--text-sm)/var(--leading-normal) var(--font-ui);
+  color: var(--text-secondary);
+}
+.ts-outline { grid-column: 1; grid-row: 1; gap: var(--space-1); }
+.ts-outline h2 { margin-bottom: var(--space-2); }
+.ts-outline a {
+  padding: var(--space-inset-sm);
+  color: inherit;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+.ts-outline a:hover { text-decoration: underline; }
+.ts-outline [aria-current] { background: var(--surface-accent); color: var(--text-accent); }
+.ts-manuscript {
+  --heading-size: var(--manuscript-heading-size);
+  font: var(--manuscript-size)/var(--manuscript-leading) var(--font-serif);
+  max-width: var(--manuscript-measure);
+  justify-self: center;
+}
+.ts-manuscript h2 { margin-top: var(--section-gap); }
+.ts-manuscript .ds-title + section > h2:first-child { margin-top: var(--space-6); }
+.ts-manuscript p { margin: var(--space-3) 0 0; text-wrap: pretty; }
+.ts-manuscript button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  text-wrap: pretty;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ts-manuscript button:not([aria-pressed="true"]) span {
+  text-decoration: underline dotted var(--control-border);
+  text-underline-offset: 0.2em;
+}
+.ts-manuscript button:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
+.ts-manuscript [aria-pressed="true"] span {
+  background: var(--surface-accent);
+  color: var(--text-accent);
+  box-shadow: 0 var(--border-thin) var(--border-accent);
+}
+.ts-evidence { min-width: 0; }
+.ts-evidence strong { font-weight: var(--weight-semibold); color: var(--text-primary); }
+.ts-evidence p { margin: 0; }
+.ts-evidence blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text-primary);
+  font: var(--passage-size)/var(--leading-relaxed) var(--font-serif);
+}
+.ts-evidence .ts-quote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-thick) solid var(--border-accent);
+}
+.ts-evidence p + blockquote { margin-top: var(--space-2); color: var(--text-secondary); }
+@media (width < 66rem) {
+  .ts-workspace { grid-template-columns: minmax(0, 1fr) var(--evidence-width); }
+  .ts-outline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; }
+  .ts-outline h2 { margin: 0 var(--space-3) 0 0; }
+}
+@media (width < 48rem) {
+  .ts-workspace { grid-template-columns: minmax(0, 1fr); }
+  .ts-outline { grid-row: 3; }
+  .ts-manuscript { justify-self: start; }
+}
+@media (width < 26rem) {
+  .ts-outline h2 { flex-basis: 100%; margin: 0 0 var(--space-2); }
+}

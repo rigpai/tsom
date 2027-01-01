@@ -1,5 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
+import logo from '../../vendor/tsom/design/assets/logo.svg?no-inline';
+import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
 
 type Engine =
 	| { state: 'loading' }
@@ -20,7 +22,10 @@ async function readEngine(): Promise<Engine> {
 			version: await invoke<string>('engine_version'),
 		};
 	} catch (error) {
-		return { state: 'failed', reason: String(error) };
+		return {
+			state: 'failed',
+			reason: `The engine did not answer. ${String(error)}`,
+		};
 	}
 }
 
@@ -40,10 +45,25 @@ export function App() {
 	}, []);
 
 	return (
-		<main>
-			<h1>tsom</h1>
-			<p>tsom is at the design stage. Nothing works yet.</p>
-			<EngineLine engine={engine} />
+		<main className="ds-page">
+			<header className="ds-masthead">
+				<picture>
+					<source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
+					<img src={logo} alt="tsom" />
+				</picture>
+				<span>Desktop preview</span>
+			</header>
+			<div className="ds-stack ds-sections">
+				<div>
+					<h1 className="ds-title">Manuscripts and citations</h1>
+					<p className="ds-description">
+						Use the <code>tsom</code> command to start a manuscript and check
+						its citations against a yidam corpus. The desktop editor is in
+						development.
+					</p>
+				</div>
+				<EngineLine engine={engine} />
+			</div>
 		</main>
 	);
 }
@@ -59,6 +79,6 @@ function EngineLine({ engine }: { engine: Engine }) {
 				</p>
 			);
 		case 'failed':
-			return <p role="alert">The engine did not answer. {engine.reason}</p>;
+			return <p role="alert">{engine.reason}</p>;
 	}
 }
