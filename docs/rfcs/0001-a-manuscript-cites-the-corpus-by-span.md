@@ -502,7 +502,8 @@ word.
 10. How the app signs in to GitHub: a GitHub App owned by `rigpai`, with the device flow.
 11. Which systems the first release supports, and the code signing each needs. macOS needs an Apple Developer ID and
     notarization.
-12. How much of a hand-written file the app can keep byte for byte, measured on the reference corpora.
+12. How much of a hand-written file the app can keep byte for byte. Proposed: all of it but the words that the writer
+    changed, because the engine puts back only the blocks that changed (step 2 in pieces).
 13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
 14. Where tsom reads the corpus's pin of yidam from (section 9). A corpus can name a version in `mise.toml`, with its
     hashes in `mise.lock`.
@@ -518,7 +519,7 @@ word.
 1. The engine, with `init`, `check` and `adopt`, proven on the affordability planks and ledger. `init` comes first,
    because yidam reads the build folder only when `[derive] paths` names it. The proof is that tsom gives each of
    yidam's findings at the right file and line. It is not that the documents pass, which waits on section 5.
-2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check.
+2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check. The pieces are below.
 3. Suggestions from a model.
 4. Projects without git words: sign-in, save, versions, latest sources, review.
 5. What changed, repair, and moving and renaming in the app.
@@ -526,3 +527,62 @@ word.
 7. Direct quotations checked, after the change in yidam. Citation styles and PDF.
 
 Steps 1 to 4 are the first release. Step 2 is usable by a person with a checkout before step 4 exists.
+
+### Step 2 in pieces
+
+**Proposed.** Each piece is one pull request, and the app is usable after each from the second on.
+
+| | Piece | It is done when |
+| --- | --- | --- |
+| 2.1 | **The engine gives a document as a tree.** Blocks, sentences, anchors and answers, each with its place in the file. The check also gives each claim's tier and each span's standing, as yidam said them. | Every manuscript of the reference corpora reads, and the blocks put back together are the file, byte for byte. |
+| 2.2 | **The app reads.** Open a folder, pick a document, read the page, choose a sentence and see its evidence. The check runs on opening and on request. Nothing is written but the build folder. | A writer can walk through each sentence of a plank beside its source, and each finding is at its sentence. |
+| 2.3 | **The engine writes one change.** It takes the blocks that changed and puts them into the file. | One changed word changes one line in a file, tried on every paragraph of the reference corpora. |
+| 2.4 | **The page is editable.** Type, format, undo and save. The check runs after each save. | A writer edits a real plank and saves it, and `git diff` shows only the lines that they edited. |
+| 2.5 | **Cite and answer.** Search the corpus, pick a passage, and add it as an anchor. Copy a refusal and type its answer. | A new sentence gets an anchor that yidam passes, with no Markdown typed. |
+
+**How a file is kept (2.1 and 2.3)**
+
+- The engine reads and writes Markdown. The page holds only the tree, and sends back the blocks that changed.
+- A block that did not change keeps its bytes. The engine never writes a whole file again.
+- In a block that changed, the words that stayed keep their line breaks and their markup.
+- Before it writes, the engine reads the new text again. If that is not the document on the page, it writes nothing.
+- If the file changed on disk after it was opened, the engine writes nothing, and the app says so.
+- The engine writes only a file that a work in `tsom.toml` names, and never one under `.yidam`.
+- The page shows a table, a list, a code block, raw HTML or frontmatter as it is in the file. These are not editable in
+  step 2.
+
+**How the evidence panel is filled (2.2)**
+
+| It shows | From |
+| --- | --- |
+| The quoted words, and the node's text around them | The anchor, and `yidam show` |
+| The standing, the tier and every finding | `yidam derive check` |
+| The catalog entries beneath the passage | `yidam claims --node` |
+| The refusals and their answers | The footnote, and the check's findings |
+| Whether each destination admits the claim | The check, once for each reach that the work's destinations set |
+
+The passage inside the source document is not in step 2. No yidam command found so far gives it.
+
+**How the app is built**
+
+- A command in `app/src-tauri` only passes a call to the engine, and it never holds up the window.
+- The app uses the vendored tsom bundle for its layout, type and controls. The bundle's `EvidencePanel` takes one anchor
+  and one refusal, with no answer, tier or finding. Its page style is for sentences that are buttons, and not for text
+  that a person edits. The app builds its own panel from the bundle's parts. What it needed goes to `rigpai/design` as a
+  list afterwards.
+- ProseMirror holds the page in 2.4. Its first task is to run under the app's content policy, in the web view of macOS
+  and of Linux. If it cannot, the piece stops there.
+- The page gets tests of its own, in the `check:app` task. A recorded project stands in for the engine, so the page can
+  be seen and tested in a browser.
+
+**Measured for this plan**
+
+- **How much is editable.** Of 1,260 blocks in the Markdown of three corpora, 1,222 are headings, paragraphs, quotes,
+  rules and anchors. The other 38, or 3%, are lists, tables, code and raw HTML. Every anchor there is in the flow.
+- **Why the engine keeps line breaks.** 678 paragraphs run over more than one line. Breaking them again at the file's
+  own width gives the same bytes for 468. The other 210 would change with no edit.
+- **How long yidam takes**, over 1,599 nodes on one Mac: 0.1 seconds to show a node, 0.3 to check 58 claims, and 2 to 3
+  for a search with no index. So the check can follow each save. A search starts when the writer asks, not at each key.
+
+**Left out of step 2:** editing YAML documents, which the app shows with their evidence; figures; lists and tables;
+git; a model; and fetching a yidam.
