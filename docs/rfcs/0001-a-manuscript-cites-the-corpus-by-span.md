@@ -200,7 +200,7 @@ cites:
 - An artifact takes the label of its first footnote. A quoted block has no label, so it takes its line number:
   `.tsom/derive/platform/ten-points-phased-to-zero/line-17.yml`. So does a label that is not plain letters, digits, `-`
   and `_`. tsom writes each artifact as JSON, which is also YAML.
-- The reach is the strictest that any destination in `tsom.toml` sets. With no destination it is `internal`, which
+- The reach is the strictest that any destination of the work sets. With no destination it is `internal`, which
   admits every standing.
 - yidam reports on each artifact it read. If an artifact is missing from the report, the check could not run.
 - `[derive] paths` in the corpus's config names the build folder. `tsom init` adds that line (section 8).
@@ -256,10 +256,17 @@ files = ["platform/*.md"]
 reach = "attributed"        # public | attributed | internal, yidam's three
 format = "html"
 requires = ["limits"]       # keys or sections that must be present and not empty
+works = ["platform"]        # the works that go there. Without this line, every work does
 ```
 
 - A work is an ordered list of files. A section is a heading and what is under it.
-- A destination sets the reach its claims are held to, and its output format.
+- A destination sets the reach its claims are held to, and its output format. It holds only the works that go there.
+- `requires` names what each file must have. In YAML it is a key at the top of the document. In Markdown it is a key of
+  the frontmatter, or the words of a heading. Capitals count in a key, and not in a heading.
+- A section is empty when it holds only headings, comments and footnotes. A key is empty when no value is under it.
+- A file that states no claim is not held to `requires`. A folder's `README.md` is often such a file.
+- tsom finds these parts itself, because yidam does not read them. It says that a part is there, and never that it is
+  good.
 - A claim weaker than the reach is reported by sentence, from yidam's `derive-beyond-reach`.
 - First formats: Markdown, HTML and a JSON feed. Citation styles and PDF come with papers and testimony.
 - The sources list is generated. tsom follows each cited node to its catalog entries, and adds each direct citation.
