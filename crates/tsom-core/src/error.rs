@@ -1,0 +1,113 @@
+//! Why a command could not run.
+
+use std::path::{Path, PathBuf};
+
+/// A command could not run, so there is no verdict. The `tsom` command exits with 2.
+///
+/// A manuscript that fails its check is not an error. It is a [`crate::CheckReport`] that did not pass.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{} holds no corpus: there is no `.yidam` folder in it or above it", .0.display())]
+    NoCorpus(PathBuf),
+
+    #[error("there is no tsom.toml in {}. Run `tsom init <folder>` first", .0.display())]
+    NoManifest(PathBuf),
+
+    #[error("{} could not be read: {source}", path.display())]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("{} could not be written: {source}", path.display())]
+    Write {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("{} does not load: {message}", path.display())]
+    Load { path: PathBuf, message: String },
+
+    #[error("tsom.toml names no work, so there is nothing to check")]
+    NoWork,
+
+    #[error("the work `{work}` names `{pattern}`, and {reason}")]
+    Pattern {
+        work: String,
+        pattern: String,
+        reason: &'static str,
+    },
+
+    #[error("`{folder}` cannot be a work: {reason}")]
+    Folder {
+        folder: String,
+        reason: &'static str,
+    },
+
+    #[error(
+        "tsom.toml exists, so `tsom init` takes no folder. Add the work to tsom.toml, then run `tsom init`"
+    )]
+    ManifestExists,
+
+    #[error("name the folders that hold the manuscript: `tsom init <folder>`")]
+    NoFolder,
+
+    #[error("{place}: tsom cannot check {what} yet, so it gives no verdict")]
+    NotBuilt { place: String, what: &'static str },
+
+    #[error("{} is a symbolic link. tsom empties its build folder, and it does not do that through a link", .0.display())]
+    BuildFolderIsLink(PathBuf),
+
+    #[error("no yidam was found in `.yidam/bin`, `YIDAM_BIN`, `PATH` or the mise shims")]
+    NoYidam,
+
+    #[error("{} did not start: {source}", path.display())]
+    YidamStart {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("{} could not check the anchors ({status}):\n{stderr}", path.display())]
+    YidamFailed {
+        path: PathBuf,
+        status: String,
+        stderr: String,
+    },
+
+    #[error("{} gave a report that does not load: {message}", path.display())]
+    YidamReport { path: PathBuf, message: String },
+
+    #[error("yidam's report has format version `{0}`, and tsom reads version 1")]
+    YidamFormat(String),
+
+    #[error(
+        "yidam did not report on {path}. Run `tsom init`, so that `[derive] paths` names the build folder"
+    )]
+    NotReported { path: String },
+
+    #[error("yidam says that the check failed, and its report holds no error that tsom can read")]
+    Unexplained,
+}
+
+impl Error {
+    pub(crate) fn read(path: &Path, source: std::io::Error) -> Self {
+        Self::Read {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
+    pub(crate) fn write(path: &Path, source: std::io::Error) -> Self {
+        Self::Write {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
+    pub(crate) fn load(path: &Path, message: impl ToString) -> Self {
+        Self::Load {
+            path: path.to_path_buf(),
+            message: message.to_string().trim_end().to_owned(),
+        }
+    }
+}

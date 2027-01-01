@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Design stage.** Nothing works yet. The app opens a window that shows the engine's version, and the `tsom` command
-> only reports its version.
+> **Early stage.** `tsom init` and `tsom check` work for anchors in the flow of a Markdown file. Nothing else works yet.
+> The app opens a window that shows the engine's version.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -24,8 +24,30 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 | [`app`](app) | The desktop app: a React page in a [Tauri](https://tauri.app) window, with the engine built in |
 | [`docs/rfcs`](docs/rfcs) | The design, and [how a design changes](docs/rfcs/README.md) |
 
-The `tsom` command has three subcommands: `check`, `init` and `adopt`. Each one says that it is not built yet, and exits
-with code 2, which means that it could not run.
+## Check a manuscript
+
+You need a corpus and its yidam. Run these in the corpus's repository:
+
+```sh
+tsom init platform   # once: makes the folder `platform` a work
+tsom check
+```
+
+`tsom init` adds `tsom.toml`, and the lines that `.yidam/config.toml` lacks. `tsom check` prints one line for each
+finding, with its file and line.
+
+| Exit code | What it means |
+| --- | --- |
+| `0` | Every anchor passed |
+| `1` | An anchor failed |
+| `2` | The check could not run, so there is no verdict |
+
+- **yidam gives the verdict.** tsom looks for it in `.yidam/bin`, then `YIDAM_BIN`, then `PATH`, then the mise shims.
+- **Set a reach in `tsom.toml`.** With no destination, a claim of any standing passes.
+- **tsom never passes over an anchor in silence.** If a file holds a form that is not built yet, such as an anchor in a
+  footnote, the check stops with exit code 2 and names the line.
+
+`tsom adopt` is not built yet.
 
 ## Work on it
 
@@ -73,7 +95,8 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **Everything in the RFC's build order.** The first step is the engine, with `init`, `check` and `adopt`.
+- **The rest of the RFC's build order.** Step 1 still needs anchors in footnotes, YAML claims, `requires` and `adopt`.
+  tsom does not fetch a yidam yet when it finds none.
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
