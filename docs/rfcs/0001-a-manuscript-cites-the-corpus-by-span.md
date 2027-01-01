@@ -90,6 +90,9 @@ The legislature sets the framework, so the largest changes are not local ones.[^
 - A cite line inside a code block is an example. tsom does not read it as an anchor. `platform/README.md` in the
   affordability corpus holds one.
 
+**An anchor is never skipped in silence.** `tsom check` fails on a cite line that it cannot read, and on a cite line
+that no blockquote follows.
+
 **Anchors are declared and never inferred.** yidam measured guessed quotations at 26 right out of 237.
 
 ### 3. A sentence may cite a source directly
@@ -164,7 +167,14 @@ cites:
       exemption, the assessment ratio
 ```
 
-- The build folder is ignored by git. `yidam derive check` reads working-tree files, so it needs no commit.
+- The build folder is ignored by git. It holds a `.gitignore` of its own, so the repository's file does not change.
+  `yidam derive check` reads working-tree files, so it needs no commit. Each check empties the folder and writes
+  it again.
+- An anchor with no label takes its line number: `.tsom/derive/platform/ten-points-phased-to-zero/line-17.yml`. tsom
+  writes each artifact as JSON, which is also YAML.
+- The reach is the strictest that any destination in `tsom.toml` sets. With no destination it is `internal`, which
+  admits every standing.
+- yidam reports on each artifact it read. If an artifact is missing from the report, the check could not run.
 - `[derive] paths` in the corpus's config names the build folder. `tsom init` adds that line (section 8).
 - yidam's report gives each artifact a tier and each span a standing. tsom maps them back to a file and a line.
 - One weak sentence no longer blocks its neighbours. The ledger and allen-county-ohio already work one claim at a time.
@@ -264,6 +274,9 @@ one screen, which no audit so far had.
 manuscript to the same gate. `tsom init`, run once by the corpus's keeper, adds `tsom.toml` and the `[object]` and
 `[derive]` lines. `tsom adopt` rewrites the older citation forms once.
 
+`tsom init platform` names a folder, and makes it a work of the same name. When `tsom.toml` exists, `tsom init` takes no
+folder and adds only the lines that `.yidam/config.toml` lacks. It changes nothing else in either file.
+
 `tsom check` uses yidam's exit codes:
 
 | Code | Meaning |
@@ -277,7 +290,8 @@ A command that is not built yet exits with 2.
 ### 9. How tsom uses yidam
 
 - tsom runs the corpus's pinned `yidam` as a subprocess, with `--format json` and `--root`.
-- It looks for the binary in the repository's `.yidam/bin`, then an explicit setting, then `PATH`, then mise shims.
+- It looks for the binary in the repository's `.yidam/bin`, then an explicit setting, then `PATH`, then mise shims. The
+  setting for the command is `YIDAM_BIN`, which yidam's own launcher reads.
 - **If it finds none, it fetches the release the corpus pins**, and checks its published checksum. A writer who avoids
   git cannot install yidam. This departs from yidam's rule for editors, "never bundle, download or build one". It keeps
   that rule's purpose: the corpus's pin still decides which yidam speaks. It needs yidam's owner to agree.
