@@ -802,3 +802,82 @@ fn the_evidence_of_an_anchor_is_read_through_yidam() {
         .to_string();
     assert!(error.contains("unknown-node"), "{error}");
 }
+
+#[test]
+fn a_search_of_the_corpus_is_what_yidam_found() {
+    let repository = Repository::new();
+    let root = repository.path();
+    let say = |json: &str| repository.write(".yidam/bin/retrieve.json", json);
+    repository.yidam_says(0, "");
+    say(
+        r#"{"format_version":"1","absence":null,"degraded":true,"results":[{"id":"gage/b","label":"B","text":"It\n\n fell.","score":2},{"id":"gage/a","label":null,"text":""}]}"#,
+    );
+    let found = tsom_core::search(root, "--k\n 99").unwrap();
+    let hits: Vec<[&str; 3]> = found
+        .hits
+        .iter()
+        .map(|hit| [&*hit.node, &*hit.label, &*hit.snippet])
+        .collect();
+    assert_eq!(
+        hits,
+        [["gage/b", "B", "It fell."], ["gage/a", "gage/a", ""]]
+    );
+    assert!(found.by_words && found.absence.is_none());
+    // What the writer looks for is never an option.
+    let args = fs::read_to_string(root.join(".yidam/bin/retrieve.args")).unwrap();
+    assert!(args.trim().ends_with("-- --k 99"), "{args}");
+
+    say(
+        r#"{"format_version":"1","absence":{"code":"no-term-match","message":"none"},"results":[]}"#,
+    );
+    let found = tsom_core::search(root, "x").unwrap();
+    assert_eq!(found.absence.as_deref(), Some("none"));
+    assert!(!found.by_words && found.hits.is_empty());
+
+    repository.write(".yidam/bin/stderr", "Error: no corpus");
+    repository.yidam_says(2, "");
+    let error = tsom_core::search(root, "x").unwrap_err();
+    assert!(error.to_string().contains("no corpus"), "{error}");
+}
+
+#[test]
+fn a_node_is_read_in_the_pieces_that_a_writer_can_quote() {
+    let repository = Repository::new();
+    let root = repository.path();
+    repository.write(
+        ".yidam/bin/show.json",
+        r#"{"format_version":"1","label":"The gage","content":"description: |\n  It fell. [verified] It does not\n  say why.\n\n  It rose.\nproperties:\n  kind: river\n  note: It is old.\nrefuses:\n  - span: It does not say why.\n"}"#,
+    );
+    repository.write(
+        ".yidam/bin/claims.json",
+        r#"{"format_version":"1","claims":[]}"#,
+    );
+    repository.yidam_says(0, "");
+    let found = tsom_core::read_node(root, "gage/a").unwrap();
+    assert_eq!(found.label.as_deref(), Some("The gage"));
+    let passages: Vec<(&str, Vec<&str>, usize)> = found
+        .passages
+        .iter()
+        .map(|passage| {
+            let sentences = passage.pieces.iter().filter(|piece| piece.is_sentence);
+            let sentences = sentences.map(|piece| piece.text.as_str()).collect();
+            (passage.key.as_str(), sentences, passage.refusals.len())
+        })
+        .collect();
+    assert_eq!(
+        passages,
+        [
+            ("description", vec!["It fell.", "It does not\nsay why."], 1),
+            ("description", vec!["It rose."], 0),
+            ("note", vec!["It is old."], 0),
+        ]
+    );
+    // The evidence of an anchor names the refusals of its own paragraph, and of no other.
+    let refusals = |span: &str| {
+        let found = tsom_core::evidence(root, "gage/a", span).unwrap();
+        found.refusals
+    };
+    assert_eq!(refusals("It fell."), ["It does not say why."]);
+    assert!(refusals("It rose.").is_empty());
+    assert!(refusals("Nowhere.").is_empty());
+}

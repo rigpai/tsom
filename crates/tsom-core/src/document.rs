@@ -90,7 +90,7 @@ pub enum AsIs {
 }
 
 /// A part of a footnote.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Note {
     Anchor(Anchor),
@@ -99,7 +99,7 @@ pub enum Note {
     AsIs { text: String },
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sentence {
     pub line: usize,
     /// The claims that a marker in it makes. A marker inside a sentence supports the words before it.
@@ -232,6 +232,38 @@ pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
         }
     }
     document
+}
+
+/// The events of each note of a footnote.
+fn notes_in(parsed: &Parsed<'_>, events: Range<usize>) -> Vec<Range<usize>> {
+    let mut notes = Vec::new();
+    let mut at = events.start;
+    while at < events.end {
+        let next = match parsed.made.get(&at) {
+            Some((next, _)) => *next,
+            None => parsed.end_of(at),
+        };
+        notes.push(at..next);
+        at = next;
+    }
+    notes
+}
+
+/// The bytes of each note of the footnote that `block` is, in the order of its notes.
+pub(crate) fn note_bytes(text: &str, parsed: &Parsed<'_>, block: &Block) -> Vec<Range<usize>> {
+    let first = parsed
+        .events
+        .partition_point(|(_, range)| range.start < block.start);
+    notes_in(parsed, first + 1..parsed.end_of(first) - 1)
+        .into_iter()
+        .map(|note| {
+            let (from, to) = (
+                parsed.events[note.start].1.start,
+                parsed.events[note.end - 1].1.end,
+            );
+            from..from + text[from..to].trim_end().len()
+        })
+        .collect()
 }
 
 struct Builder<'a> {
@@ -397,30 +429,27 @@ impl<'a> Builder<'a> {
     }
 
     fn notes(&self, events: Range<usize>) -> Vec<Note> {
-        let mut notes = Vec::new();
-        let mut at = events.start;
-        while at < events.end {
-            if let Some((next, made)) = self.parsed.made.get(&at) {
-                notes.push(match made {
-                    Made::Anchor(anchor) => Note::Anchor(anchor.clone()),
-                    Made::Answer(answer) => Note::Answer(answer.clone()),
-                });
-                at = *next;
-                continue;
-            }
-            let next = self.parsed.end_of(at);
-            let (event, range) = &self.parsed.events[at];
-            notes.push(match event {
-                Event::Start(Tag::Paragraph) if !self.has_image(at..next) => Note::Paragraph {
-                    sentences: self.sentences(at + 1..next - 1),
-                },
-                _ => Note::AsIs {
-                    text: self.text[range.clone()].trim_end().to_owned(),
-                },
-            });
-            at = next;
-        }
+        let notes = notes_in(self.parsed, events).into_iter();
         notes
+            .map(|note| {
+                match self.parsed.made.get(&note.start) {
+                    Some((_, Made::Anchor(anchor))) => return Note::Anchor(anchor.clone()),
+                    Some((_, Made::Answer(answer))) => return Note::Answer(answer.clone()),
+                    None => {}
+                }
+                let (event, range) = &self.parsed.events[note.start];
+                match event {
+                    Event::Start(Tag::Paragraph) if !self.has_image(note.clone()) => {
+                        Note::Paragraph {
+                            sentences: self.sentences(note.start + 1..note.end - 1),
+                        }
+                    }
+                    _ => Note::AsIs {
+                        text: self.text[range.clone()].trim_end().to_owned(),
+                    },
+                }
+            })
+            .collect()
     }
 
     /// The words of a block, cut into the sentences that [`anchor::sentence_starts`] gives.

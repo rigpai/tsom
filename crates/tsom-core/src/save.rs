@@ -12,7 +12,7 @@ use pulldown_cmark::{Event, Tag};
 use serde::Deserialize;
 
 use crate::Error;
-use crate::anchor::{self, Format, Parsed};
+use crate::anchor::{self, Anchor, Format, Parsed};
 use crate::build;
 use crate::document::{self, AsIs, Block, Content, Document, Note, Run};
 use crate::inline::{self, Atom, Care, Home, Passage, What, Writer};
@@ -42,6 +42,13 @@ pub enum Draft {
         paragraphs: Vec<Vec<Run>>,
     },
     Rule,
+    /// An anchor in the flow.
+    Anchor(Anchor),
+    /// A footnote with all its notes. One that the file has already keeps its bytes.
+    Footnote {
+        label: String,
+        notes: Vec<Note>,
+    },
     /// A block of the file as it was, by its place in [`Document::blocks`]. The page sends what it cannot edit so.
     Kept {
         block: usize,
@@ -104,6 +111,8 @@ fn replace(root: &Path, path: &Path, text: &str) -> Result<(), Error> {
     })
 }
 
+const CANNOT_HOLD: &str = "Markdown cannot hold this block as it stands on the page";
+
 /// The line that a refusal is about, and the reason.
 type Refusal = (usize, String);
 
@@ -125,9 +134,6 @@ impl Seen {
         let atoms = |sentences: &[document::Sentence]| {
             inline::atoms(sentences.iter().flat_map(|sentence| &sentence.runs))
         };
-        let anchor = |anchor: &anchor::Anchor| {
-            Self::Anchor(anchor.node.clone(), anchor.tag.clone(), anchor.span.clone())
-        };
         match content {
             Content::Heading { level, sentences } => Self::Heading(*level, atoms(sentences)),
             Content::Paragraph { sentences } => Self::Paragraph(atoms(sentences)),
@@ -135,21 +141,32 @@ impl Seen {
                 Self::Quote(paragraphs.iter().map(|words| atoms(words)).collect())
             }
             Content::Rule => Self::Rule,
-            Content::Anchor(found) => anchor(found),
+            Content::Anchor(found) => Self::anchor(found),
             Content::Footnote { label, notes } => {
-                let notes = notes.iter().map(|note| match note {
-                    Note::Anchor(found) => anchor(found),
-                    Note::Answer(found) => Self::Answer(
-                        found.node.clone(),
-                        found.refusal.clone(),
-                        found.answer.clone(),
-                    ),
-                    Note::Paragraph { sentences } => Self::Paragraph(atoms(sentences)),
-                    Note::AsIs { text } => Self::AsIs(None, text.clone()),
-                });
-                Self::Footnote(label.clone(), notes.collect())
+                Self::Footnote(label.clone(), notes.iter().map(Self::note).collect())
             }
             Content::AsIs { what, text } => Self::AsIs(Some(*what), text.clone()),
+        }
+    }
+
+    fn anchor(anchor: &Anchor) -> Self {
+        let span = quoted(&anchor.span);
+        Self::Anchor(anchor.node.clone(), anchor.tag.clone(), span)
+    }
+
+    fn note(note: &Note) -> Self {
+        match note {
+            Note::Anchor(found) => Self::anchor(found),
+            Note::Answer(found) => Self::Answer(
+                found.node.clone(),
+                quoted(&found.refusal),
+                anchor::flatten(&found.answer),
+            ),
+            Note::Paragraph { sentences } => {
+                let runs = sentences.iter().flat_map(|sentence| &sentence.runs);
+                Self::Paragraph(inline::atoms(runs))
+            }
+            Note::AsIs { text } => Self::AsIs(None, text.clone()),
         }
     }
 
@@ -160,6 +177,12 @@ impl Seen {
             _ => &[],
         }
     }
+}
+
+/// The lines of a quotation as they read back. The words are never changed.
+fn quoted(words: &str) -> String {
+    let lines: Vec<&str> = words.trim().lines().map(str::trim).collect();
+    lines.join("\n")
 }
 
 /// A block of the new file.
@@ -179,6 +202,8 @@ enum Source {
         shells: Vec<Option<usize>>,
         care: Care,
     },
+    /// An anchor or a footnote, which has one form. `from` is the block that it was.
+    Cited { text: String, from: Option<usize> },
 }
 
 /// A piece as text, and what it needs around it.
@@ -237,8 +262,9 @@ fn rewrite(text: &str, changes: &[Change]) -> Result<String, Refusal> {
                     *care = more;
                     continue;
                 }
-                None => "Markdown cannot hold this block as it stands on the page",
+                None => CANNOT_HOLD,
             },
+            Some(Source::Cited { .. }) => CANNOT_HOLD,
             _ => "this block did not change, and it would no longer read as it does",
         };
         return Err((file.line_near(&pieces, at), reason.to_owned()));
@@ -296,6 +322,10 @@ impl Page<'_> {
                         Seen::Quote(paragraphs.filter(|atoms| !atoms.is_empty()).collect())
                     }
                     Draft::Rule => Seen::Rule,
+                    Draft::Anchor(anchor) => Seen::anchor(anchor),
+                    Draft::Footnote { label, notes } => {
+                        Seen::Footnote(label.clone(), notes.iter().map(Seen::note).collect())
+                    }
                 };
                 // A block that the page sends back as it was keeps every byte.
                 let mut rest = unchanged.clone();
@@ -304,6 +334,14 @@ impl Page<'_> {
                 {
                     unchanged = rest;
                     pieces.push(keep(block));
+                    continue;
+                }
+                if let Seen::Anchor(..) | Seen::Footnote(..) = seen {
+                    let refuse = |reason: String| (self.line(change.from), reason);
+                    let (text, from) = self.cited(&seen).map_err(refuse)?;
+                    let from = from.filter(|block| (change.from..change.to).contains(block));
+                    let source = Source::Cited { text, from };
+                    pieces.push(Piece { seen, source });
                     continue;
                 }
                 if seen != Seen::Rule && seen.paragraphs().iter().all(Vec::is_empty) {
@@ -324,6 +362,96 @@ impl Page<'_> {
         }
         pieces.extend((at..self.blocks.len()).map(keep));
         Ok((olds, pieces))
+    }
+
+    /// Writes an anchor in the flow or a footnote, and names the block of the file that holds the notes it had.
+    fn cited(&self, seen: &Seen) -> Result<(String, Option<usize>), String> {
+        let Seen::Footnote(label, notes) = seen else {
+            return Ok((self.note(seen, "")?, None));
+        };
+        let from = self.blocks.iter().position(
+            |block| matches!(&block.content, Content::Footnote { label: old, .. } if old == label),
+        );
+        let (mut old, mut bytes) = (Vec::new(), Vec::new());
+        if let Some(block) = from {
+            if let Seen::Footnote(_, notes) = Seen::of(&self.blocks[block].content) {
+                old = notes;
+            }
+            bytes = document::note_bytes(self.text, self.parsed, &self.blocks[block]);
+        }
+        // What stands before an old note: the label, or the space after the note above it.
+        let before = |at: usize| {
+            let start = match at.checked_sub(1) {
+                Some(above) => bytes[above].end,
+                None => self.words(from.unwrap_or_default()).start,
+            };
+            &self.text[start..bytes[at].start]
+        };
+        let indent = " ".repeat(4);
+        let mut text = String::new();
+        // The first old note that is not passed yet.
+        let mut next = 0;
+        for (at, note) in notes.iter().enumerate() {
+            let found = (next..old.len()).find(|place| old[*place] == *note);
+            // A new note stands in the place of an old one that is gone.
+            let gone = (next < old.len() && !notes[at..].contains(&old[next])).then_some(next);
+            match found.or(gone) {
+                Some(place) => {
+                    text.push_str(before(place));
+                    next = place + 1;
+                }
+                None if at == 0 => text = format!("[^{label}]: "),
+                None => {
+                    for part in [self.line_end, self.line_end, &indent] {
+                        text.push_str(part);
+                    }
+                }
+            }
+            match found {
+                Some(place) => text.push_str(&self.text[bytes[place].clone()]),
+                None => text.push_str(&self.note(note, &indent)?),
+            }
+        }
+        if let (Some(block), Some(last)) = (from, bytes.last()) {
+            text.push_str(&self.text[last.end..self.words(block).end.max(last.end)]);
+        }
+        Ok((text, from))
+    }
+
+    /// Writes one anchor or answer. Its first line stands after what is there already.
+    fn note(&self, note: &Seen, indent: &str) -> Result<String, String> {
+        let end = self.line_end;
+        let quote = |words: &str| -> String {
+            let lines = words.lines().map(|line| {
+                let space = if line.is_empty() { "" } else { " " };
+                format!("{end}{indent}>{space}{line}")
+            });
+            lines.collect()
+        };
+        match note {
+            Seen::Anchor(node, tag, span) => {
+                let tag = tag
+                    .as_ref()
+                    .map_or(String::new(), |tag| format!(" [{tag}]"));
+                let words = quote(span);
+                Ok(if indent.is_empty() {
+                    format!("<!-- cite: {node}{tag} -->{words}")
+                } else {
+                    format!("cite: {node}{tag}{words}")
+                })
+            }
+            Seen::Answer(_, _, answer) if answer.is_empty() => {
+                Err("an answer needs words of the writer's own".to_owned())
+            }
+            Seen::Answer(_, _, answer) if !anchor::is_answer(answer) => {
+                Err("an answer cannot hold a reference to a source, such as `[@key]`".to_owned())
+            }
+            Seen::Answer(_, refusal, answer) => {
+                let words = quote(refusal);
+                Ok(format!("refusal:{words}{end}{end}{indent}answer: {answer}"))
+            }
+            _ => Err("this part of a footnote is no longer in the file".to_owned()),
+        }
     }
 
     /// The passages of some blocks.
@@ -431,6 +559,15 @@ impl Page<'_> {
 
     fn body(&self, olds: &[Old], piece: &Piece) -> Body {
         let (change, homes, shells, care) = match &piece.source {
+            Source::Cited { text, from } => {
+                return Body {
+                    text: text.clone(),
+                    starts_in: *from,
+                    ends_in: *from,
+                    is_same_kind: true,
+                    stands_alone: false,
+                };
+            }
             Source::Kept(block) => {
                 return Body {
                     text: self.text[self.words(*block)].to_owned(),
@@ -574,7 +711,7 @@ impl Page<'_> {
             .rev()
             .find_map(|piece| match &piece.source {
                 Source::Kept(block) => Some(*block),
-                Source::Written { .. } => None,
+                Source::Written { .. } | Source::Cited { .. } => None,
             });
         let is_here = matches!(
             pieces.get(at),
@@ -1105,6 +1242,214 @@ mod tests {
             paragraphs: vec![vec![words("x")]],
         };
         refuses(put(text, 1, 2, &[quote]), 1, "did not change");
+    }
+
+    fn anchor(node: &str, span: &str) -> Anchor {
+        Anchor {
+            line: 0,
+            node: node.to_owned(),
+            tag: None,
+            span: span.to_owned(),
+        }
+    }
+
+    fn answer(node: &str, refusal: &str, answer: &str) -> Note {
+        Note::Answer(anchor::Answer {
+            line: 0,
+            node: node.to_owned(),
+            refusal: refusal.to_owned(),
+            answer: answer.to_owned(),
+        })
+    }
+
+    /// The notes of the footnote that `block` is, as the page would send them back.
+    fn notes(text: &str, block: usize) -> Vec<Note> {
+        match document::parse("", Format::Markdown, text)
+            .blocks
+            .remove(block)
+            .content
+        {
+            Content::Footnote { notes, .. } => notes,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn footnote(label: &str, notes: Vec<Note>) -> Draft {
+        Draft::Footnote {
+            label: label.to_owned(),
+            notes,
+        }
+    }
+
+    #[test]
+    fn a_sentence_gets_an_anchor_in_a_footnote() {
+        let marker = Run::Marker {
+            label: "dam".to_owned(),
+            is_defined: false,
+            claim: None,
+        };
+        let cited = [
+            paragraph(&[words("It fell."), marker, words(" So.")]),
+            footnote(
+                "dam",
+                vec![
+                    Note::Anchor(anchor(
+                        "gage/dam",
+                        " It **fell**\n  in [1968](../a.md), and\n- # > rose.\n",
+                    )),
+                    answer(
+                        "gage/dam",
+                        "It does not\nsay why.",
+                        "The sentence\n gives *no* cause.",
+                    ),
+                    Note::Anchor(Anchor {
+                        tag: Some("open".to_owned()),
+                        ..anchor("a/b", "Two.")
+                    }),
+                ],
+            ),
+        ];
+        for end in ["\n", "\r\n"] {
+            let text = "It fell. So.\n\nNext.\n".replace('\n', end);
+            let want = "It fell.[^dam] So.\n\n[^dam]: cite: gage/dam\n    > It **fell**\n    > in [1968](../a.md), and\n    > - # > rose.\n\n    refusal:\n    > It does not\n    > say why.\n\n    answer: The sentence gives *no* cause.\n\n    cite: a/b [open]\n    > Two.\n\nNext.\n";
+            let new = put(&text, 0, 1, &cited).unwrap();
+            assert_eq!(new, want.replace('\n', end));
+            let claims = document::parse("", Format::Markdown, &new).claims;
+            assert!(claims.len() == 1 && !claims[0].broken, "{claims:?}");
+            assert_eq!((claims[0].anchors.len(), claims[0].answers.len()), (2, 1));
+        }
+        // At the end of the file, the file ends as it did.
+        let note = footnote("n", vec![Note::Anchor(anchor("a/b", "Q."))]);
+        assert_eq!(
+            put("x[^n]", 1, 1, &[note]).unwrap(),
+            "x[^n]\n\n[^n]: cite: a/b\n    > Q."
+        );
+    }
+
+    #[test]
+    fn an_anchor_is_written_in_the_flow() {
+        let draft = Draft::Anchor(anchor("gage/dam", "It fell\nin 1968."));
+        assert_eq!(
+            put("One.\n\nTwo.\n", 1, 1, &[draft]).unwrap(),
+            "One.\n\n<!-- cite: gage/dam -->\n> It fell\n> in 1968.\n\nTwo.\n"
+        );
+    }
+
+    /// A footnote in a form that tsom itself would not choose.
+    const NOTED: &str = "x[^N] y.\n\n\n[^N]:\n      cite:  a/b.yml  [open]\n\n    > One\n    two.\n\n\n    refusal:\n    > No\n    > why.\n\n    answer: Old\n    words.\n\n    A *plain*  note.\n\n    - item\n\n    cite: c/d\n    > Three.\n\n\nNext.\n";
+
+    #[test]
+    fn a_footnote_keeps_the_bytes_of_the_notes_that_did_not_change() {
+        for text in [NOTED, &NOTED.replace('\n', "\r\n")] {
+            let end = if text.contains('\r') { "\r\n" } else { "\n" };
+            let old = notes(text, 1);
+            assert_eq!(old.len(), 5, "{old:?}");
+            assert_eq!(
+                put(text, 1, 2, &[footnote("N", old.clone())]).unwrap(),
+                *text
+            );
+            // An answer that changes, and nothing else.
+            let mut changed = old.clone();
+            changed[1] = answer("a/b", "No\nwhy.", "New words.");
+            let want = text.replacen(&format!("Old{end}    words."), "New words.", 1);
+            let new = put(text, 1, 2, &[footnote("N", changed)]).unwrap();
+            assert_eq!(new, want);
+            // And back again, as an undo after a save asks.
+            let back = put(&new, 1, 2, &[footnote("N", old.clone())]).unwrap();
+            assert_eq!(
+                back,
+                text.replacen(&format!("Old{end}    words."), "Old words.", 1)
+            );
+            // A new answer, at the end and in the middle.
+            let mut added = old.clone();
+            added.push(answer("c/d", "Nor when.", "It says so."));
+            added.insert(2, answer("a/b", "Nor how.", "It asks not."));
+            let given = |refusal: &str, answer: &str| {
+                format!("{end}{end}    refusal:{end}    > {refusal}{end}{end}    answer: {answer}")
+            };
+            let want = text
+                .replacen(
+                    &format!("{end}    words."),
+                    &format!("{end}    words.{}", given("Nor how.", "It asks not.")),
+                    1,
+                )
+                .replacen(
+                    "> Three.",
+                    &format!("> Three.{}", given("Nor when.", "It says so.")),
+                    1,
+                );
+            assert_eq!(put(text, 1, 2, &[footnote("N", added)]).unwrap(), want);
+            // One that left the file comes back whole, but for a note that only the file knew.
+            let gone = put(text, 1, 2, &[]).unwrap();
+            refuses(
+                put(&gone, 1, 1, &[footnote("N", old)]),
+                4,
+                "no longer in the file",
+            );
+        }
+    }
+
+    #[test]
+    fn a_heading_right_below_a_footnote_stays_there() {
+        let text = "x[^n]\n\n[^n]: cite: a/b\n    > Q.\n# H\n";
+        let mut notes = notes(text, 1);
+        notes.push(answer("a/b", "No.", "Yes."));
+        let new = put(text, 1, 2, &[footnote("n", notes)]).unwrap();
+        assert!(new.ends_with("    answer: Yes.\n# H\n"), "{new}");
+    }
+
+    #[test]
+    fn what_no_footnote_can_hold_is_refused() {
+        let with = |note: Note| {
+            let notes = vec![Note::Anchor(anchor("a/b", "Q.")), note];
+            put("x[^n]\n\n[^m]: M.\n", 1, 1, &[footnote("n", notes)])
+        };
+        assert!(
+            with(answer(
+                "a/b",
+                "No.",
+                "See [1968] & *so*[^m][^q]: a@b.c, `x`. <!-- cite: a/b --> [x](y)"
+            ))
+            .is_ok()
+        );
+        for words in ["", " \n"] {
+            refuses(with(answer("a/b", "No.", words)), 3, "needs words");
+        }
+        for words in ["As [@key] says.", "[@key]"] {
+            refuses(
+                with(answer("a/b", "No.", words)),
+                3,
+                "cannot hold a reference",
+            );
+        }
+        // The answer is for another node than the anchor above it.
+        refuses(
+            with(answer("c/d", "No.", "Yes.")),
+            3,
+            "cannot hold this block",
+        );
+        refuses(
+            with(Note::Anchor(anchor("no node", "Q."))),
+            3,
+            "cannot hold this block",
+        );
+        refuses(
+            with(Note::Anchor(anchor("a/b", ""))),
+            3,
+            "cannot hold this block",
+        );
+        let note = || footnote("m", vec![Note::Anchor(anchor("a/b", "Q."))]);
+        refuses(
+            put(
+                "x\n",
+                1,
+                1,
+                &[footnote("a]b", vec![Note::Anchor(anchor("a/b", "Q."))])],
+            ),
+            1,
+            "cannot hold",
+        );
+        assert!(put("x[^m]\n\n[^m]: M.\n", 1, 2, &[note()]).is_ok());
     }
 
     #[test]

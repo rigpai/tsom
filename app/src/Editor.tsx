@@ -9,8 +9,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import 'prosemirror-view/style/prosemirror.css';
+import { aim, type Place } from './citing.ts';
 import { Editing } from './editing.ts';
-import type { Change, ManuscriptDocument } from './engine.ts';
+import type { Answer, Change, ManuscriptDocument } from './engine.ts';
 import { KeptBlock, type Reading } from './Kept.tsx';
 import type { Kept } from './page.ts';
 import { Toolbar } from './Toolbar.tsx';
@@ -19,6 +20,11 @@ import { Toolbar } from './Toolbar.tsx';
 export interface Writing {
 	/** Saves what the writer changed. It fails with the engine's reason, and the page then stays as it is. */
 	save(): Promise<void>;
+	/** Puts an anchor on the page, for the sentence that the writer chose to cite. `null` when it is gone. */
+	cite(node: string, span: string, isQuoted: boolean): Place | null;
+	/** Puts an answer below an anchor of the page. It says whether the anchor is still there. */
+	answer(place: Place, answer: Omit<Answer, 'line'>): boolean;
+	stopCiting(): void;
 }
 
 interface EditorProps extends Reading {
@@ -26,6 +32,8 @@ interface EditorProps extends Reading {
 	isDirty: boolean;
 	onDirty: (isDirty: boolean) => void;
 	onSave: () => void;
+	/** Takes the words that the writer wants to cite. */
+	onCite: (words: string) => void;
 	/** Writes the changes to this version of the document. */
 	write: (version: string, changes: Change[]) => Promise<ManuscriptDocument>;
 	/** Takes the document as it is after a save, and where the claim in hand went. */
@@ -82,7 +90,12 @@ export function Editor(props: EditorProps) {
 
 	useImperativeHandle(
 		props.ref,
-		() => ({ save: async () => current.current?.save() }),
+		() => ({
+			save: async () => current.current?.save(),
+			cite: (...anchor) => current.current?.cite(...anchor) ?? null,
+			answer: (...answer) => current.current?.answer(...answer) ?? false,
+			stopCiting: () => current.current?.stopCiting(),
+		}),
 		[],
 	);
 
@@ -96,6 +109,13 @@ export function Editor(props: EditorProps) {
 						state={state}
 						isDirty={props.isDirty}
 						onSave={props.onSave}
+						canCite={aim(state) !== null}
+						onCite={() => {
+							const words = editing.aim();
+							if (words !== null) {
+								props.onCite(words);
+							}
+						}}
 					/>
 				)
 			) : (

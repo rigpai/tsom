@@ -11,7 +11,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use tsom_core::{Change, Content, Note};
+use tsom_core::{Anchor, Change, Content, Document, Note};
 
 /// Where the recording says that the project is.
 const ROOT: &str = "/example";
@@ -40,28 +40,25 @@ fn answers(root: &Path) -> Value {
     let mut evidence = BTreeMap::new();
     for listed in project.works.iter().flat_map(|work| &work.files) {
         let document = tsom_core::read_document(root, &listed.file).unwrap();
-        let in_notes = document
-            .blocks
-            .iter()
-            .flat_map(|block| match &block.content {
-                Content::Anchor(anchor) => vec![anchor],
-                Content::Footnote { notes, .. } => notes
-                    .iter()
-                    .filter_map(|note| match note {
-                        Note::Anchor(anchor) => Some(anchor),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            });
-        let in_claims = document.claims.iter().flat_map(|claim| &claim.anchors);
-        for anchor in in_notes.chain(in_claims) {
-            let found = tsom_core::evidence(root, &anchor.node, &anchor.span).unwrap();
-            evidence.insert(format!("{}\n{}", anchor.node, anchor.span), found);
-        }
         documents.insert(listed.file.clone(), document);
     }
-    let saves = saves(root);
+    let (mut searches, mut nodes) = (BTreeMap::new(), BTreeMap::new());
+    let queries = fs::read_to_string(root.join("searches.json")).unwrap();
+    for query in serde_json::from_str::<Vec<String>>(&queries).unwrap() {
+        let search = tsom_core::search(root, &query).unwrap();
+        for hit in &search.hits {
+            let node = tsom_core::read_node(root, &hit.node).unwrap();
+            nodes.insert(hit.node.clone(), node);
+        }
+        searches.insert(query, search);
+    }
+    let (saves, saved) = saves(root);
+    for anchor in documents.values().chain(&saved).flat_map(anchors) {
+        let key = format!("{}\n{}", anchor.node, anchor.span);
+        evidence
+            .entry(key)
+            .or_insert_with(|| tsom_core::evidence(root, &anchor.node, &anchor.span).unwrap());
+    }
     let mut project = serde_json::to_value(project).unwrap();
     project["root"] = ROOT.into();
     project["name"] = "example".into();
@@ -70,14 +67,36 @@ fn answers(root: &Path) -> Value {
         "documents": documents,
         "check": check,
         "evidence": evidence,
+        "searches": searches,
+        "nodes": nodes,
         "saves": saves,
     })
+}
+
+/// Every anchor of a document, also those that stand at no claim.
+fn anchors(document: &Document) -> Vec<&Anchor> {
+    let in_blocks = document
+        .blocks
+        .iter()
+        .flat_map(|block| match &block.content {
+            Content::Anchor(anchor) => vec![anchor],
+            Content::Footnote { notes, .. } => notes
+                .iter()
+                .filter_map(|note| match note {
+                    Note::Anchor(anchor) => Some(anchor),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        });
+    let in_claims = document.claims.iter().flat_map(|claim| &claim.anchors);
+    in_blocks.chain(in_claims).collect()
 }
 
 /// Each edit of `app/example/edits.json`, made to the files as they were, and the document that the engine gave back.
 ///
 /// The page's tests make the same edits, and hold what the page sends to the same file.
-fn saves(root: &Path) -> Vec<Value> {
+fn saves(root: &Path) -> (Vec<Value>, Vec<Document>) {
     let edits: Vec<Value> =
         serde_json::from_str(&fs::read_to_string(root.join("edits.json")).unwrap()).unwrap();
     edits
@@ -89,9 +108,10 @@ fn saves(root: &Path) -> Vec<Value> {
             let version = tsom_core::read_document(root, file).unwrap().version;
             let saved = tsom_core::save(root, file, &version, &changes).unwrap();
             fs::write(root.join(file), text).unwrap();
-            json!({"file": file, "version": version, "changes": edit["changes"], "document": saved})
+            let said = json!({"file": file, "version": version, "changes": edit["changes"], "document": saved});
+            (said, saved)
         })
-        .collect()
+        .unzip()
 }
 
 /// Puts [`ROOT`] in yidam's words for the folder that the recording was made in.
@@ -163,7 +183,15 @@ fn the_recorded_project_is_what_the_engine_says() {
         return;
     }
     let expected: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
-    for part in ["project", "documents", "check", "evidence", "saves"] {
+    for part in [
+        "project",
+        "documents",
+        "check",
+        "evidence",
+        "searches",
+        "nodes",
+        "saves",
+    ] {
         assert_eq!(
             found[part], expected[part],
             "{part}: `mise run record` records it again"

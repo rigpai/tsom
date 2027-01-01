@@ -30,11 +30,15 @@ export function Toolbar({
 	state,
 	isDirty,
 	onSave,
+	canCite,
+	onCite,
 }: {
 	view: EditorView;
 	state: EditorState;
 	isDirty: boolean;
 	onSave: () => void;
+	canCite: boolean;
+	onCite: () => void;
 }) {
 	const run = (command: Command) => {
 		command(view.state, view.dispatch);
@@ -72,6 +76,14 @@ export function Toolbar({
 					</Tool>
 				))}
 			</Tools>
+			<Tooltip
+				content="Find words of the corpus for this sentence"
+				position="bottom"
+			>
+				<Button variant="subtle" size="sm" disabled={!canCite} onClick={onCite}>
+					Cite
+				</Button>
+			</Tooltip>
 			<Tools name="Changes">
 				<Tool
 					name="Undo"

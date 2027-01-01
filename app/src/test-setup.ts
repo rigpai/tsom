@@ -9,3 +9,6 @@ Range.prototype.getBoundingClientRect = nowhere;
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 
 afterEach(cleanup);
+
+// jsdom lays nothing out, so nothing is at any point.
+document.elementFromPoint = () => null;

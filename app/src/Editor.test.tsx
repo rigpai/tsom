@@ -14,7 +14,8 @@ import { recorded, recordedEngine } from './recorded.ts';
 const FILE = 'memo/summer-flow.md';
 const MEMO = /The river is lower in summer/;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const page = () => screen.getByRole('textbox');
+const page = () =>
+	screen.getByRole('textbox', { name: 'Text of the manuscript' });
 const saved = () => document.querySelector('.app-saved')?.textContent;
 const memo = recorded.documents[FILE] as ManuscriptDocument;
 const edit = (at: number) => recorded.saves[at] as (typeof recorded.saves)[0];
@@ -711,3 +712,436 @@ it('shows a file that another program changed', async () => {
 	await click('Check again');
 	expect(page().textContent).toContain('ten miles');
 });
+
+const SENTENCE = 'The lake drains to the mill through nine miles of river.';
+const REFUSAL = 'The figures do not establish that the flow will keep falling.';
+const evidence = () => screen.getByRole('complementary');
+const aimed = () =>
+	[...document.querySelectorAll('.app-citing')]
+		.map((piece) => piece.textContent)
+		.join('') || null;
+const write = (label: string, words: string) =>
+	act(async () => {
+		fireEvent.change(screen.getByLabelText(label), {
+			target: { value: words },
+		});
+	});
+
+/** Looks for the first sentence in the corpus, and opens the node that yidam puts first. */
+async function look(changes: Partial<Engine> = {}) {
+	const asked = await open(changes);
+	await select('The lake', 'The lake');
+	await caret('The lake');
+	await click('Cite');
+	await click(/^The lower river/);
+	return asked;
+}
+
+const caret = (words: string) =>
+	act(async () => {
+		const [at, start] = find(words);
+		page().focus();
+		getSelection()?.collapse(at, start + 2);
+		document.dispatchEvent(new Event('selectionchange'));
+		await new Promise((resolve) => setTimeout(resolve, 30));
+	});
+
+/** The words that the writer has picked. */
+const picked = () =>
+	(screen.queryByLabelText('The words to cite') as HTMLTextAreaElement | null)
+		?.value;
+
+describe('a citation', () => {
+	it('goes into a footnote, and the writer answers what the node refuses', async () => {
+		const asked = await look();
+		expect(aimed()).toBe(SENTENCE);
+		await click(/^In August its mean flow/);
+		expect(evidence().textContent).toContain('A footnote can answer this.');
+		await click('Cite in a footnote');
+		expect(aimed()).toBeNull();
+		expect(saved()).toBe('Not saved');
+		await write(
+			'Your answer',
+			'The sentence is about\nthe length of the river.',
+		);
+		await click('Answer');
+		expect(asked.saves).toEqual([]);
+		await click('Save');
+		expect(asked.saves[0]?.changes).toEqual(edit(3).changes);
+		expect(saved()).toBe('Saved');
+		expect(document.querySelector('.app-toasts')).toBeNull();
+		// The new claim is in hand, with its own evidence.
+		expect(evidence().textContent).toContain('Claim 1 of 9');
+		expect(evidence().textContent).toContain('about the length of the river.');
+	});
+
+	it('goes into the text as a quotation', async () => {
+		const asked = await look();
+		await click(/^The lower river runs nine miles/);
+		await click('Quote in the text');
+		expect(evidence().textContent).not.toContain('Your answer');
+		await click('Save');
+		expect(asked.saves[0]?.changes).toEqual(edit(4).changes);
+		expect(saved()).toBe('Saved');
+	});
+
+	it('cannot be answered as a quotation in the text', async () => {
+		await look();
+		await click(/^In August its mean flow/);
+		await click('Quote in the text');
+		expect(evidence().textContent).toContain('The anchor is on the page.');
+		expect(screen.queryByLabelText('Your answer')).toBeNull();
+	});
+
+	it('stops when the writer opens another document', async () => {
+		await look();
+		await click(/^Keep the outlet gage/);
+		expect(screen.getByText('Evidence', { selector: 'h2' })).toBeTruthy();
+	});
+
+	it('takes the sentences between two, and lets go of them again', async () => {
+		await look();
+		expect(picked()).toBeUndefined();
+		const last = /^The figures do/;
+		await click(last);
+		await click(/^In August its mean flow/);
+		expect(picked()).toMatch(
+			/^In August .*\[verified\] The figures do .* falling\.$/,
+		);
+		await click(last);
+		expect(picked()).toBe(REFUSAL);
+		await click(last);
+		expect(picked()).toBeUndefined();
+		// A quotation stays in one paragraph.
+		await click(last);
+		await click(/^The lower river runs nine miles/);
+		expect(picked()).toMatch(/^The lower river runs .* dam\.$/);
+	});
+
+	it('can hold fewer words, and no others', async () => {
+		const asked = await look({
+			save: async () => {
+				throw new Error('stop');
+			},
+		});
+		await click(/^In August its mean flow/);
+		const field = screen.getByLabelText('The words to cite');
+		expect((field as HTMLTextAreaElement).readOnly).toBe(true);
+		const words = (field as HTMLTextAreaElement).value;
+		const from = words.indexOf('148');
+		(field as HTMLTextAreaElement).setSelectionRange(from, from + 16);
+		await click('Keep only what is selected');
+		expect((field as HTMLTextAreaElement).value).toBe('148 in the 2010s,');
+		await click('All the words');
+		expect((field as HTMLTextAreaElement).value).toBe(words);
+		(field as HTMLTextAreaElement).setSelectionRange(from - 4, from + 16);
+		await click('Keep only what is selected');
+		await click('Cite in a footnote');
+		await click('Save');
+		expect(JSON.stringify(asked.saves[0]?.changes)).toContain(
+			'"span":"and\\n148 in the 2010s,"',
+		);
+	});
+
+	it('is one step to undo', async () => {
+		await look();
+		const before = page().textContent;
+		await click(/^The lower river runs nine miles/);
+		await click('Cite in a footnote');
+		expect(page().textContent).toContain('Footnote lower-river');
+		await click('Undo');
+		expect(page().textContent).toBe(before);
+		expect(saved()).toBe('Saved');
+		await click('Redo');
+		expect(page().textContent).toContain('Footnote lower-river');
+		// A second one for the same node has a label of its own.
+		await click('Done');
+		await caret('This memo asks');
+		await click('Cite');
+		expect(aimed()).toMatch(/^This memo asks .* about it\.$/);
+	});
+
+	it('adds nothing when the writer stops, or when the sentence goes', async () => {
+		await look();
+		await click('Cancel');
+		expect(aimed()).toBeNull();
+		expect(screen.getByText('Evidence', { selector: 'h2' })).toBeTruthy();
+		expect(saved()).toBe('Saved');
+		await caret('The lake');
+		await click('Cite');
+		await click(/^The lower river/);
+		await click(/^The lower river runs nine miles/);
+		await select(SENTENCE.slice(0, 20), 'of river.');
+		await press('Backspace');
+		const after = page().textContent;
+		await click('Cite in a footnote');
+		expect(screen.getByRole('alert').textContent).toContain('is gone');
+		expect(page().textContent).toBe(after);
+	});
+
+	it('follows the sentence while the writer types around it', async () => {
+		await look();
+		await type('The river is', 'The long river is');
+		expect(aimed()).toBe(SENTENCE);
+		await click(/^The lower river runs nine miles/);
+		await click('Cite in a footnote');
+		expect(page().textContent).toContain(`${SENTENCE}lower-river This memo`);
+	});
+
+	it('starts a new search when the writer asks, and says why one found nothing', async () => {
+		const searches: string[] = [];
+		await open({
+			search: (root, query) => {
+				searches.push(query);
+				return recordedEngine.search(root, query);
+			},
+		});
+		await caret('The lake');
+		await click('Cite');
+		expect(evidence().textContent).toContain('compared words and not meanings');
+		await write('Search the corpus', 'zebra');
+		expect(searches).toEqual([SENTENCE]);
+		await click('Search');
+		expect(searches).toEqual([SENTENCE, 'zebra']);
+		expect(evidence().textContent).toContain(
+			'yidam found nothing. none of the 3 node(s)',
+		);
+		await write('Search the corpus', 'other');
+		await click('Search');
+		expect(screen.getByRole('alert').textContent).toContain(
+			'The search could not run. The recording does not hold this search.',
+		);
+		await write('Search the corpus', ' ');
+		expect((button('Search') as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it('says why a node cannot be read', async () => {
+		await look({
+			readNode: async () => {
+				throw new Error('no node');
+			},
+		});
+		expect(screen.getByRole('alert').textContent).toContain('no node');
+		await click('Back to the results');
+		expect(button(/^The lower river/)).toBeTruthy();
+	});
+
+	it('can move before it is saved', async () => {
+		const asked = await look();
+		await click(/^The lower river runs nine miles/);
+		await click('Cite in a footnote');
+		const clipboardData = clipboard();
+		await choose('Footnote lower-river');
+		await act(async () => void fireEvent.cut(page(), { clipboardData }));
+		expect(page().textContent).not.toContain('Footnote lower-river');
+		await type('about it.', 'about it. ');
+		await act(async () => void fireEvent.paste(page(), { clipboardData }));
+		await click('Save');
+		expect(asked.saves[0]?.changes[0]?.blocks[1]).toMatchObject({
+			kind: 'footnote',
+			label: 'lower-river',
+		});
+	});
+
+	it('needs a sentence', async () => {
+		await open();
+		await choose('| Decade |');
+		expect((button('Cite') as HTMLButtonElement).disabled).toBe(true);
+		await caret('The lake');
+		expect((button('Cite') as HTMLButtonElement).disabled).toBe(false);
+	});
+});
+
+/** Opens the claim that yidam wants an answer for. */
+const late = async (changes: Partial<Engine> = {}) => {
+	const asked = await open(changes);
+	await caret('The summer of 2024');
+	return asked;
+};
+
+describe('an answer', () => {
+	const WORDS = 'The sentence says nothing of later years.';
+
+	it('is asked for where yidam asks for it', async () => {
+		const asked = await late();
+		await write('Your answer', WORDS);
+		await click('Answer');
+		expect(evidence().textContent).toContain('The answer is on the page.');
+		await click('Save');
+		expect(asked.saves[0]?.changes).toEqual(edit(5).changes);
+		expect(saved()).toBe('Saved');
+		expect(screen.queryByLabelText('Your answer')).toBeNull();
+		expect(evidence().textContent).toContain(WORDS);
+		// The footnote has a note that only the file knew. It still has it, so an undo works.
+		expect((button('Undo') as HTMLButtonElement).disabled).toBe(false);
+		await click('Undo');
+		expect(saved()).toBe('Not saved');
+		await click('Save');
+		const notes = memo.blocks[15]?.content;
+		expect(asked.saves[1]?.changes).toEqual([
+			{ from: 15, to: 16, blocks: [notes] },
+		]);
+	});
+
+	it('needs words, and is not asked for elsewhere', async () => {
+		await late();
+		expect((button('Answer') as HTMLButtonElement).disabled).toBe(true);
+		await write('Your answer', ' \n');
+		expect((button('Answer') as HTMLButtonElement).disabled).toBe(true);
+		await caret('The gage at the outlet moved');
+		expect(screen.queryByLabelText('Your answer')).toBeNull();
+	});
+
+	it('is not asked for where yidam found something else', async () => {
+		await open({
+			evidence: async (root, node, span) => ({
+				...(await recordedEngine.evidence(root, node, span)),
+				refusals: [REFUSAL],
+			}),
+		});
+		await caret('The old mill wheel');
+		expect(evidence().textContent).toContain('derive-span-drift');
+		expect(screen.queryByLabelText('Your answer')).toBeNull();
+	});
+
+	it('stays in its field while yidam checks a save', async () => {
+		let checks = 0;
+		const claims = memo.claims.map((claim) => ({
+			...claim,
+			line: claim.line + 1,
+		}));
+		await late({
+			check: async (root) => {
+				checks += 1;
+				return checks === 1
+					? recordedEngine.check(root)
+					: new Promise(() => {});
+			},
+			save: async () => ({ ...memo, version: 'next', claims }),
+		});
+		await write('Your answer', 'Half an ans');
+		await type('nine miles', 'ten miles');
+		await click('Save');
+		expect(saved()).toBe('Saved');
+		expect(
+			(screen.getByLabelText('Your answer') as HTMLTextAreaElement).value,
+		).toBe('Half an ans');
+	});
+
+	it('cannot be given in a file that tsom does not write', async () => {
+		render(
+			<App
+				engine={{
+					...recordedEngine,
+					readDocument: async () => ({ ...memo, locked: 'it is a link' }),
+				}}
+			/>,
+		);
+		await click('Open a folder');
+		await screen.findAllByText('The check failed this claim.');
+		await act(async () => {
+			fireEvent.click(document.getElementById('claim-1') as HTMLElement);
+		});
+		expect(evidence().textContent).toContain('The writer’s answer');
+		expect(
+			screen.queryByRole('button', { name: 'Change the answer' }),
+		).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Cite' })).toBeNull();
+	});
+
+	it('can be changed', async () => {
+		const asked = await open({
+			save: async () => {
+				throw new Error('stop');
+			},
+		});
+		await caret('August flow fell');
+		await click('Change the answer');
+		const field = screen.getByLabelText('Your answer') as HTMLTextAreaElement;
+		expect(field.value).toContain('The sentence reports the fall');
+		expect((button('Change the answer') as HTMLButtonElement).disabled).toBe(
+			true,
+		);
+		await write('Your answer', 'New words.');
+		await click('Change the answer');
+		await click('Save');
+		const old = memo.blocks.find(
+			({ content }) => content.kind === 'footnote' && content.label === 'flow',
+		)?.content;
+		const sent = asked.saves[0]?.changes[0]?.blocks[0];
+		const want = JSON.stringify(old).replace(
+			'The sentence reports the fall, and says nothing of later years.',
+			'New words.',
+		);
+		expect(want).toContain('New words.');
+		expect(sent).toEqual(JSON.parse(want));
+	});
+
+	it('stays in its field over a save that did not hold it', async () => {
+		await look();
+		await click(/^In August its mean flow/);
+		await click('Cite in a footnote');
+		await write('Your answer', 'Half an ans');
+		const held = { ...edit(3) };
+		recorded.saves.push({
+			...held,
+			changes: withoutAnswer(held.changes),
+		});
+		await click('Save');
+		recorded.saves.pop();
+		expect(saved()).toBe('Saved');
+		expect(evidence().textContent).toContain('The anchor is in the file.');
+		expect(
+			(screen.getByLabelText('Your answer') as HTMLTextAreaElement).value,
+		).toBe('Half an ans');
+		await click('Answer');
+		expect(saved()).toBe('Not saved');
+		await click('Done');
+		expect(screen.getByText('Evidence', { selector: 'h2' })).toBeTruthy();
+	});
+
+	it('has no place below a quotation in the text', async () => {
+		const quoted = edit(4).document;
+		const at = quoted.claims.findIndex(({ label }) => label === null);
+		const claim = quoted.claims[at];
+		const finding = recorded.check.verdicts
+			.flatMap(({ findings }) => findings)
+			.find(({ check }) => check === 'derive-unanswered-refusal');
+		const verdicts = quoted.claims.map((one, claimAt) => ({
+			...(recorded.check.verdicts[0] as (typeof recorded.check.verdicts)[0]),
+			file: FILE,
+			claim: claimAt,
+			line: one.line,
+			standings: one.anchors.map(() => null),
+			failed: true,
+			findings: claimAt === at && finding !== undefined ? [finding] : [],
+		}));
+		await open({
+			readDocument: async () => quoted,
+			check: async () => ({ ...recorded.check, verdicts }),
+			evidence: async () => ({
+				node: 'reach/lower-river',
+				label: null,
+				passage: null,
+				sources: [],
+				refusals: [REFUSAL],
+			}),
+		});
+		await choose(claim?.text ?? '');
+		expect(evidence().textContent).toContain('has no place for an answer');
+		expect(screen.queryByLabelText('Your answer')).toBeNull();
+	});
+});
+
+const withoutAnswer = (changes: Change[]): Change[] =>
+	changes.map((change) => ({
+		...change,
+		blocks: change.blocks.map((block) =>
+			block.kind === 'footnote'
+				? {
+						...block,
+						notes: block.notes.filter(({ kind }) => kind !== 'answer'),
+					}
+				: block,
+		),
+	}));
