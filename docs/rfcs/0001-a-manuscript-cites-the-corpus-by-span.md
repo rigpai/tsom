@@ -538,15 +538,25 @@ Each piece is one pull request, and the app is usable after each from the second
 | 2.2 | **The app reads.** Open a folder, pick a document, read the page, choose a sentence and see its evidence. The check runs on opening and on request. Nothing is written but the build folder. | A writer can walk through each sentence of a plank beside its source, and each finding is at its sentence. |
 | 2.3 | **The engine writes one change.** It takes the blocks that changed and puts them into the file. | One changed word changes one line in a file, tried on every paragraph of the reference corpora. |
 | 2.4 | **The page is editable.** Type, format, undo and save. The check runs after each save. | A writer edits a real plank and saves it, and `git diff` shows only the lines that they edited. |
-| 2.5 | **Cite and answer.** Search the corpus, pick a passage, and add it as an anchor. Copy a refusal and type its answer. | A new sentence gets an anchor that yidam passes, with no Markdown typed. |
+| 2.5 | **Cite and answer.** Search the corpus, pick a passage, and add it as an anchor. Copy a refusal and type its answer. Until then, a footnote is kept as it is. | A new sentence gets an anchor that yidam passes, with no Markdown typed. |
 
 **How a file is kept (2.1 and 2.3)**
 
 - The app saves when the writer asks, and never while they type. Until step 4, git is the only history.
 - The engine reads and writes Markdown. The page holds only the tree, and sends back the blocks that changed.
 - A block that did not change keeps its bytes. The engine never writes a whole file again.
-- In a block that changed, the words that stayed keep their line breaks and their markup.
+- In a block that changed, the words that stayed keep their line breaks and their markup. New words add no line break,
+  so a line can grow long. The engine never breaks the lines of a paragraph again.
+- The page sends a range of blocks and what stands there now: headings, paragraphs, quotations, rules, and blocks kept
+  as they were. A split, a join, a move and a deletion are all such a change. The page need not say which word was where.
+- A word that the writer types is never markup. The engine escapes as little as it can, so `[open]` stays as typed, and
+  yidam still reads it as a tag.
 - Before it writes, the engine reads the new text again. If that is not the document on the page, it writes nothing.
+- Markdown cannot hold everything that a page can show. Bold or italic words need a space beside them when they start or
+  end with a punctuation mark, and a heading after `#` has no line break. The engine refuses such a block, and
+  names its line.
+- A change may not alter a block that the writer left alone. So the engine refuses to delete a link's address while a
+  link still uses it.
 - If the file changed on disk after it was opened, the engine writes nothing, and the app says so.
 - The engine writes only a file that a work in `tsom.toml` names, and never one under `.yidam`.
 - The page shows a table, a list, a code block, an image, raw HTML or frontmatter as it is in the file. These are not
@@ -586,6 +596,9 @@ entries of a whole node, and not of one passage, so the panel says that the pass
   rules and anchors. The other 38, or 3%, are lists, tables, code and raw HTML. Every anchor there is in the flow.
 - **Why the engine keeps line breaks.** 678 paragraphs run over more than one line. Breaking them again at the file's
   own width gives the same bytes for 468. The other 210 would change with no edit.
+- **What one changed word changes**, over the 1,029 headings, paragraphs and quotations of the same three corpora, as
+  they are now. Each of 47,249 words was replaced on its own. In 47,208 cases one line changed. The other 41 were
+  refused, because the new word touched bold or italic words that start or end with a punctuation mark.
 - **How long yidam takes**, over 1,599 nodes on one Mac: 0.1 seconds to show a node, 0.3 to check 58 claims, and 2 to 3
   for a search with no index. So the check can follow each save. A search starts when the writer asks, not at each key.
 

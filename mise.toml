@@ -61,5 +61,5 @@ description = "Record again what yidam and the engine say of app/example. Name y
 run = """
 test -x "$TSOM_RECORD_WITH" || { echo "Set TSOM_RECORD_WITH to the path of a yidam."; exit 2; }
 rm -rf app/example/recorded
-TSOM_RECORD_TO="$PWD/app/example/recorded/yidam" cargo test --locked -p tsom --test example
+TSOM_RECORD_TO="$PWD/app/example/recorded/yidam" cargo test --locked -p tsom --test example the_recorded_project
 """

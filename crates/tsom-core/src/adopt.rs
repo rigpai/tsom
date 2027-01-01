@@ -41,7 +41,7 @@ pub fn adopt(root: &Path, dry_run: bool) -> Result<AdoptReport, Error> {
         let Some((new, keys)) = rewrite(&file, &text).map_err(refuse)? else {
             continue;
         };
-        if !is_own(root, &path)? {
+        if !manifest::is_own(root, &path)? {
             return Err(refuse((
                 1,
                 "it is a link to a file outside the manuscript".to_owned(),
@@ -76,20 +76,6 @@ fn rewrite(file: &str, text: &str) -> Result<Option<yaml::Adopted>, (usize, Stri
         }
         _ => Ok(None),
     }
-}
-
-/// Whether the file is where it says. A link may lead to a node, and tsom never writes one.
-fn is_own(root: &Path, path: &Path) -> Result<bool, Error> {
-    let real = |path: &Path| {
-        path.canonicalize()
-            .map_err(|source| Error::read(path, source))
-    };
-    let (root, path) = (real(root)?, real(path)?);
-    Ok(path
-        .strip_prefix(&root)
-        .ok()
-        .and_then(Path::to_str)
-        .is_some_and(|path| !manifest::is_reserved(path)))
 }
 
 #[cfg(test)]

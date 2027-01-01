@@ -484,7 +484,8 @@
           "text": "No count of the east shore wells was found."
         }
       ],
-      "file": "ledger/examined.yml"
+      "file": "ledger/examined.yml",
+      "version": "bc534ebe708a834e"
     },
     "memo/keep-the-gage.md": {
       "blocks": [
@@ -717,7 +718,8 @@
           "text": "The gage at the mill dam has read the river since 2004."
         }
       ],
-      "file": "memo/keep-the-gage.md"
+      "file": "memo/keep-the-gage.md",
+      "version": "9917b156fc798bc2"
     },
     "memo/summer-flow.md": {
       "blocks": [
@@ -1428,7 +1430,8 @@
           "text": "The summer of 2024 was not in the record."
         }
       ],
-      "file": "memo/summer-flow.md"
+      "file": "memo/summer-flow.md",
+      "version": "2c4b57072e547ea6"
     }
   },
   "evidence": {

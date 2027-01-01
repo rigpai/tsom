@@ -69,6 +69,12 @@ pub enum Error {
     #[error("{place}: tsom cannot rewrite this file: {reason}. Nothing was written")]
     Adopt { place: String, reason: String },
 
+    #[error("{place}: tsom cannot save this change: {reason}. Nothing was written")]
+    Save { place: String, reason: String },
+
+    #[error("`{0}` changed on disk after it was opened. Nothing was written. Open it again")]
+    Changed(String),
+
     #[error("{} is a symbolic link. tsom empties its build folder, and it does not do that through a link", .0.display())]
     BuildFolderIsLink(PathBuf),
 

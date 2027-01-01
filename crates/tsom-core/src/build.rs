@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -70,15 +70,22 @@ pub(crate) fn question_path(path: &str, reach: Reach) -> String {
     format!("{path}.{}.yml", reach.name())
 }
 
+/// The folder that tsom writes in, which git ignores.
+pub(crate) fn folder(root: &Path) -> Result<PathBuf, Error> {
+    let folder = root.join(FOLDER);
+    if folder.is_symlink() {
+        return Err(Error::BuildFolderIsLink(folder));
+    }
+    save(&folder.join(".gitignore"), "*\n")?;
+    Ok(folder)
+}
+
 /// Empties the build folder, and writes the artifact of every claim, held to the reach beside it.
 pub(crate) fn write<'a>(
     root: &Path,
     claims: impl Iterator<Item = (&'a String, &'a Claim, Reach)>,
 ) -> Result<(), Error> {
-    let folder = root.join(FOLDER);
-    if folder.is_symlink() {
-        return Err(Error::BuildFolderIsLink(folder));
-    }
+    folder(root)?;
     let derive = root.join(DERIVE);
     match fs::remove_dir_all(&derive) {
         Err(source) if source.kind() != ErrorKind::NotFound => {
@@ -86,7 +93,6 @@ pub(crate) fn write<'a>(
         }
         _ => {}
     }
-    save(&folder.join(".gitignore"), "*\n")?;
     fs::create_dir_all(&derive).map_err(|source| Error::write(&derive, source))?;
     for (path, claim, reach) in claims {
         let artifact = Artifact {
