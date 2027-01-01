@@ -221,6 +221,20 @@ pub(crate) fn is_reserved(path: &str) -> bool {
     matches!(path.split('/').next(), Some(".yidam" | ".tsom" | ".git"))
 }
 
+/// Whether the file is where it says. A link may lead to a node, and tsom never writes one.
+pub(crate) fn is_own(root: &Path, path: &Path) -> Result<bool, Error> {
+    let real = |path: &Path| {
+        path.canonicalize()
+            .map_err(|source| Error::read(path, source))
+    };
+    let (root, path) = (real(root)?, real(path)?);
+    Ok(path
+        .strip_prefix(&root)
+        .ok()
+        .and_then(Path::to_str)
+        .is_some_and(|path| !is_reserved(path)))
+}
+
 /// The files that match `pattern`, or `None` when it is not a pattern.
 fn expand(root: &Path, pattern: &str) -> Option<Vec<String>> {
     let full = format!("{}/{pattern}", glob::Pattern::escape(root.to_str()?));

@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tsom_core::{Content, Note};
@@ -73,15 +73,43 @@ fn answers(root: &Path) -> Value {
 }
 
 /// Puts [`ROOT`] in yidam's words for the folder that the recording was made in.
+///
+/// macOS gives a temporary folder two names, `/var/…` and `/private/var/…`. The second holds the first, so it goes first.
 fn forget_the_folder(said: &Path, root: &Path) {
-    let root = root.canonicalize().unwrap();
-    for entry in fs::read_dir(said).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            forget_the_folder(&path, &root);
-        } else {
-            let text = fs::read_to_string(&path).unwrap();
-            fs::write(&path, text.replace(root.to_str().unwrap(), ROOT)).unwrap();
+    let names = [root.canonicalize().unwrap(), root.to_path_buf()];
+    for path in files(said) {
+        let mut text = fs::read_to_string(&path).unwrap();
+        for name in &names {
+            text = text.replace(name.to_str().unwrap(), ROOT);
+        }
+        fs::write(&path, text).unwrap();
+    }
+}
+
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let paths = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    paths
+        .flat_map(|path| {
+            if path.is_dir() {
+                files(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn the_recording_names_no_folder_of_the_computer_that_made_it() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let recorded = files(&here.join("../../app/example/recorded"));
+    assert!(!recorded.is_empty());
+    for path in recorded {
+        let text = fs::read_to_string(&path).unwrap();
+        for folder in ["/var/", "/private/", "/tmp", "/home/", "/Users/"] {
+            assert!(!text.contains(folder), "{}: {folder}", path.display());
         }
     }
 }

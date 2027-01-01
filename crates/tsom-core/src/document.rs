@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use pulldown_cmark::{Event, Tag};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::anchor::{self, Anchor, Answer, Claim, Format, Made, Parsed, is_undefined_marker};
@@ -20,6 +20,8 @@ use crate::manifest::Manifest;
 pub struct Document {
     /// Relative to the root.
     pub file: String,
+    /// Tells this text of the file from any other. [`crate::save()`] takes it, and refuses a file that has changed since.
+    pub version: String,
     pub blocks: Vec<Block>,
     /// In the order of [`crate::Verdict::claim`].
     pub claims: Vec<Claim>,
@@ -103,7 +105,7 @@ pub struct Sentence {
     pub runs: Vec<Run>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Run {
     /// A line break in the file is a space here.
@@ -118,8 +120,10 @@ pub enum Run {
     /// A footnote's marker.
     Marker {
         label: String,
+        #[serde(default)]
         is_defined: bool,
         /// The claim that it makes. Of markers side by side, only the first makes one. A plain note's makes none.
+        #[serde(default)]
         claim: Option<usize>,
     },
     /// A line break that the writer asked for.
@@ -129,7 +133,7 @@ pub enum Run {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Mark {
     Strong,
@@ -144,13 +148,27 @@ pub enum Mark {
 ///
 /// Returns an error when no work names the file, or when tsom cannot read it.
 pub fn read_document(root: &Path, file: &str) -> Result<Document, Error> {
+    let (text, format) = open(root, file)?;
+    Ok(parse(file, format, &text))
+}
+
+/// The text of a file that a work names.
+pub(crate) fn open(root: &Path, file: &str) -> Result<(String, Format), Error> {
     if !Manifest::load(root)?.files(root)?.contains_key(file) {
         return Err(Error::NotInAWork(file.to_owned()));
     }
     let format = anchor::format(file)?;
     let path = root.join(file);
     let text = fs::read_to_string(&path).map_err(|source| Error::read(&path, source))?;
-    Ok(parse(file, format, &text))
+    Ok((text, format))
+}
+
+/// A number that another text does not have, but for a chance of one in 2^64. It is the 64-bit FNV-1a hash.
+pub(crate) fn version(text: &str) -> String {
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
 }
 
 pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
@@ -167,6 +185,7 @@ pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
         });
         Document {
             file: file.to_owned(),
+            version: version(text),
             blocks: block.into_iter().collect(),
             claims: crate::yaml::read(text).claims,
         }
@@ -175,6 +194,7 @@ pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
         let blocks = Builder::new(text, &parsed).blocks();
         Document {
             file: file.to_owned(),
+            version: version(text),
             blocks,
             claims: parsed.page.claims,
         }
@@ -271,12 +291,14 @@ impl<'a> Builder<'a> {
                     last.end = start;
                 }
                 let start = blocks.last().map_or(0, |block| block.end);
+                let mark = self.text[start..to].len()
+                    - self.text[start..to].trim_start_matches('\u{feff}').len();
                 blocks.push(Block {
                     start,
                     end: to,
                     line: self.parsed.line(to - words.len()),
                     claims: Vec::new(),
-                    content: self.as_is(AsIs::Other, start..to),
+                    content: self.as_is(AsIs::Other, start + mark..to),
                 });
             }
             return;
@@ -745,6 +767,11 @@ mod tests {
     }
 
     #[test]
+    fn a_byte_order_mark_is_in_no_block_of_text() {
+        assert_eq!(markdown("\u{feff}[a]: b\n"), [as_is(AsIs::Other, "[a]: b")]);
+    }
+
+    #[test]
     fn a_sentence_holds_its_runs_and_the_claims_of_its_markers() {
         let text = "It **fell. It\nrose**[^a] then[^B][^a]. Run `ab. B` at &amp; \\*so\\*  \nhere.[^x] [Go. On](u \"t\") <b>~~x~~</b>\n\n[^a]: cite: x/y\n    > W.\n\n[^b]: cite: x/y\n    > V.\n";
         let strong = [Mark::Strong];
@@ -905,7 +932,7 @@ mod tests {
         let claim = serde_json::json!({
             "line": 3, "text": "W.", "label": null, "reach": "internal", "broken": false, "answers": [],
             "anchors": [{"line": 3, "node": "a/b", "tag": null, "span": "W."}]});
-        let expected = serde_json::json!({"file": "a.md", "claims": [claim], "blocks": [
+        let expected = serde_json::json!({"file": "a.md", "version": "b72accbc0ac8ef4e", "claims": [claim], "blocks": [
             {"start": 0, "end": 5, "line": 1, "claims": [], "content": {"kind": "paragraph", "sentences": [
                 {"line": 1, "claims": [], "runs": [{"kind": "words", "text": "So.", "marks": []}]}]}},
             {"start": 5, "end": 29, "line": 3, "claims": [0],

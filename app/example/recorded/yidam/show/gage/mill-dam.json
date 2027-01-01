@@ -19,7 +19,7 @@
       "github-app"
     ]
   },
-  "root": "/var/folders/_n/kgkgx5v12nj9rbcwp2y9qqm00000gn/T/.tmpiPImMw",
+  "root": "/example",
   "aliases": [],
   "class": "gage",
   "content": "class: gage\nlabel: The mill dam gage\ndescription: |\n  The gage at the mill dam has read the river since 2004.\n  [verified] It stands nine miles below the lake, by the\n  [station record](../../catalog/station-record.md). [verified]\nproperties:\n  claim_tag: verified\nlinks:\n  - target: ../reach/lower-river.yml\n    relationship: measures\n",

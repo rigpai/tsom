@@ -19,7 +19,7 @@
       "github-app"
     ]
   },
-  "root": "/var/folders/_n/kgkgx5v12nj9rbcwp2y9qqm00000gn/T/.tmpiPImMw",
+  "root": "/example",
   "aliases": [],
   "class": "gage",
   "content": "class: gage\nlabel: The outlet gage\ndescription: |\n  The gage at the lake's outlet has read the river since 1931.\n  [verified] It was moved 40 feet downstream in 1968, and its readings before\n  and after the move were matched over two seasons. [verified]\n\n  The [station record](../../catalog/station-record.md) gives each move, and the\n  [survey of 1968](../../catalog/survey-1968.md) gives the two seasons of paired\n  readings. [verified]\n\n  The steady fall in summer flow since 1990 most likely follows the wells that\n  were drilled on the east shore in those years. [inference]\n\n  Nobody has measured how much water the east shore wells take. [open]\nproperties:\n  claim_tag: verified\nlinks:\n  - target: ../reach/lower-river.yml\n    relationship: measures\n",

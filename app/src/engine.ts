@@ -87,6 +87,8 @@ export interface Block {
 }
 
 export interface ManuscriptDocument {
+	/** Tells this text of the file from any other. */
+	version: string;
 	file: string;
 	blocks: Block[];
 	claims: Claim[];

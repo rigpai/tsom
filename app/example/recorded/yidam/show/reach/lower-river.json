@@ -19,7 +19,7 @@
       "github-app"
     ]
   },
-  "root": "/var/folders/_n/kgkgx5v12nj9rbcwp2y9qqm00000gn/T/.tmpiPImMw",
+  "root": "/example",
   "aliases": [],
   "class": "reach",
   "content": "class: reach\nlabel: The lower river\ndescription: |\n  The lower river runs nine miles from the lake's outlet to the mill dam.\n  [verified]\n\n  In August its mean flow was **212 cubic feet per second in the 1980s** and\n  148 in the 2010s, by the\n  [station record](../../catalog/station-record.md). [verified] The figures do\n  not establish that the flow will keep falling. [verified]\nproperties:\n  claim_tag: verified\nrefuses:\n  - span: The figures do not establish that the flow will keep falling.\nlinks:\n  - target: ../gage/mill-dam.yml\n    relationship: ends-at\n",
