@@ -28,7 +28,9 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 
 The app uses [tsom v0.9.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.9.0).
 The [vendored bundle](vendor/tsom) supplies the layout, fonts, theme and Folio artwork.
-The page loads its assets locally.
+The page loads its assets locally. The welcome screen includes a guide to starting a manuscript.
+Expand the Markdown footnote to see the citation example below. Opening a folder replaces the guide
+with your manuscript, the list of documents and the evidence panel.
 
 To update, verify the tsom archive against the release’s `SHA256SUMS`. Replace `vendor/tsom` with the
 extracted directory. For Tauri, save the app icon with an opaque alpha channel. Run these from the root:

@@ -17,7 +17,12 @@ export function Outline({
 	onOpen: (file: string) => void;
 }) {
 	return (
-		<nav className="ds-stack ts-outline app-outline" aria-label="Documents">
+		<nav
+			id="documents"
+			tabIndex={-1}
+			className="ds-stack ts-outline app-outline"
+			aria-label="Documents"
+		>
 			{project.works.map((work) => (
 				<section key={work.name}>
 					<h2>{work.name}</h2>

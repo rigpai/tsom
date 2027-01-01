@@ -44,6 +44,21 @@ const flat = (text: string | null) => (text ?? '').replace(/\s+/g, '');
 const MEMO = /The river is lower in summer/;
 const PLANK = /Keep the outlet gage/;
 
+it('keeps the guide separate from the open manuscript', async () => {
+	render(<App engine={recordedEngine} />);
+	const outline = screen.getByRole('navigation', { name: 'Outline' });
+	for (const link of within(outline).getAllByRole('link')) {
+		const id = link.getAttribute('href')?.slice(1);
+		expect(document.getElementById(id ?? '')?.textContent).toBe(
+			link.textContent,
+		);
+	}
+	expect(screen.getByText('Markdown footnote')).toBeTruthy();
+	fireEvent.click(button('Open a folder'));
+	await screen.findByRole('navigation', { name: 'Documents' });
+	expect(screen.queryByText('Markdown footnote')).toBeNull();
+});
+
 describe('opening a folder', () => {
 	it('checks once, lists each work and opens the first document', async () => {
 		const asked: string[] = [];

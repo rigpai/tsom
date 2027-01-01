@@ -43,7 +43,12 @@ export function EvidencePanel(props: PanelProps) {
 			aria-labelledby={heading}
 			className="ts-evidence ds-stack app-panel"
 		>
-			<div ref={top} className="ds-row app-panel-head">
+			<div
+				id="evidence"
+				tabIndex={-1}
+				ref={top}
+				className="ds-row app-panel-head"
+			>
 				<h2 id={heading} className="ds-heading">
 					Evidence
 				</h2>

@@ -13,10 +13,110 @@ pre {
 	font-size: 0.875em;
 }
 
-.app-welcome {
-	display: grid;
-	gap: var(--space-4);
+.ds-page {
 	overflow-wrap: anywhere;
+}
+.app-jump {
+	display: none;
+}
+.app-welcome .ds-masthead p {
+	margin: 0;
+}
+.app-welcome .ds-masthead picture {
+	margin-inline-end: auto;
+}
+.app-welcome .ds-masthead .app-problem {
+	flex-basis: 100%;
+}
+a {
+	color: var(--text-link);
+	text-underline-offset: 0.18em;
+}
+a:hover {
+	color: var(--text-link-hover);
+}
+:target {
+	scroll-margin-top: var(--space-24);
+}
+:focus-visible {
+	outline: var(--border-thick) solid var(--border-focus);
+	outline-offset: var(--space-1);
+}
+
+/* Getting started */
+.app-guide h2:target {
+	color: var(--text-accent);
+}
+.app-guide .ts-manuscript {
+	min-width: 0;
+}
+.app-guide code {
+	font: var(--text-sm) / var(--leading-normal) var(--font-mono);
+}
+.app-guide pre {
+	margin: var(--space-3) 0 0;
+	padding: var(--space-inset-xs);
+	white-space: pre-wrap;
+	background: var(--surface-overlay);
+	color: var(--text-primary);
+	border-radius: var(--radius-sm);
+	line-height: var(--leading-normal);
+}
+.app-guide pre code {
+	-webkit-user-select: all;
+	user-select: all;
+}
+.example {
+	padding: var(--panel-inset);
+	border: var(--border-thin) solid var(--border-ui);
+	border-radius: var(--radius-xl);
+	background: var(--surface-raised);
+	box-shadow: var(--shadow-xs);
+}
+.example strong {
+	display: block;
+	margin-bottom: var(--space-1);
+}
+.example summary {
+	color: var(--text-accent);
+	cursor: pointer;
+	font-weight: var(--weight-medium);
+}
+.example summary:hover {
+	text-decoration: underline;
+}
+.example code {
+	font-size: var(--text-xs);
+}
+
+@media (width >= 66rem) {
+	.app-guide .ts-outline {
+		position: sticky;
+		top: var(--space-20);
+	}
+}
+@media (width >= 48rem) {
+	.example {
+		position: sticky;
+		top: var(--space-20);
+	}
+	.example > a {
+		display: none;
+	}
+}
+@media (width < 48rem) {
+	.app-jump {
+		display: flex;
+		gap: var(--space-4);
+	}
+	.app-guide {
+		max-width: var(--manuscript-measure);
+		margin-inline: auto;
+	}
+	.ts-outline {
+		border-top: var(--border-thin) solid var(--border-ui);
+		padding-top: var(--space-4);
+	}
 }
 
 /* The page */
@@ -27,7 +127,7 @@ pre {
 	padding-top: var(--space-3);
 	background: var(--surface-base);
 }
-.ds-page:has(> .ds-masthead) {
+.ds-page {
 	padding-top: 0;
 }
 .app-status {
@@ -194,7 +294,7 @@ pre {
 }
 .app-count {
 	display: block;
-	color: var(--danger-text);
+	color: var(--run-failed-fg);
 	font-size: var(--text-xs);
 }
 .app-outline .app-headings a {
@@ -209,8 +309,8 @@ pre {
 .app-panel,
 .app-outline {
 	position: sticky;
-	top: var(--space-16);
-	max-height: calc(100vh - var(--space-20));
+	top: var(--space-20);
+	max-height: calc(100vh - var(--space-24));
 	overflow-y: auto;
 }
 .app-panel-head {
@@ -287,7 +387,7 @@ pre {
 .app-problem {
 	margin: 0 0 var(--space-4);
 	white-space: pre-wrap;
-	color: var(--danger-text);
+	color: var(--run-failed-fg);
 }
 .app-notes {
 	margin-bottom: var(--space-4);
@@ -299,13 +399,38 @@ pre {
 
 /* With less room, the documents stand above the page, and then the three stand one below another. */
 @media (width < 66rem) {
+	.ds-masthead {
+		position: static;
+	}
+	.app-panel {
+		top: var(--space-4);
+		max-height: calc(100vh - var(--space-8));
+	}
 	.app-outline {
 		position: static;
 		display: block;
 		max-height: none;
 	}
 }
+@media (48rem <= width < 66rem) {
+	.app-outline {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+		align-items: start;
+		gap: var(--stack-gap);
+	}
+	.app-outline .app-headings {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.app-outline .app-headings a {
+		padding-inline: var(--space-2);
+	}
+}
 @media (width < 48rem) {
+	.app-status {
+		flex-basis: 100%;
+	}
 	.app-panel {
 		position: static;
 		max-height: none;

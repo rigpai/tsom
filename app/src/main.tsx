@@ -2,7 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import favicon from '../../vendor/tsom/design/assets/favicon.svg?no-inline';
-import { App } from './App.tsx';
+import { App, Welcome } from './App.tsx';
 import './app.css';
 import { type Engine, tauriEngine } from './engine.ts';
 
@@ -30,9 +30,9 @@ void findEngine().then((engine) => {
 	createRoot(root).render(
 		<StrictMode>
 			{engine === null ? (
-				<p role="alert">
-					This page has no engine in a browser. Open the tsom app.
-				</p>
+				<Welcome>
+					<p>Open the desktop app to read a manuscript.</p>
+				</Welcome>
 			) : (
 				<App engine={engine} />
 			)}

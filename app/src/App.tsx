@@ -9,6 +9,7 @@ import type {
 	ManuscriptDocument,
 	Project,
 } from './engine.ts';
+import { Guide } from './Guide.tsx';
 import { type Load, reasonOf, useLoad } from './load.ts';
 import { idOfClaim, Manuscript } from './Manuscript.tsx';
 import { Outline } from './Outline.tsx';
@@ -75,18 +76,10 @@ export function App({ engine }: { engine: Engine }) {
 
 	if (project === null) {
 		return (
-			<main className="ds-page app-welcome">
-				<Masthead />
-				<h1 className="ds-title">Read a manuscript beside its sources</h1>
-				<p className="ds-description">
-					Open the folder of a yidam corpus. tsom shows each manuscript that its{' '}
-					<code>tsom.toml</code> names, and what every cited sentence rests on.
-				</p>
-				<div>
-					<Button onClick={() => void open()}>Open a folder</Button>
-				</div>
+			<Welcome>
+				<Button onClick={() => void open()}>Open a folder</Button>
 				{problem !== null && <Problem>{problem}</Problem>}
-			</main>
+			</Welcome>
 		);
 	}
 
@@ -99,6 +92,11 @@ export function App({ engine }: { engine: Engine }) {
 			<Masthead>
 				<strong title={project.root}>{project.name}</strong>
 				<output className="app-status">{statusOf(report)}</output>
+				<div className="ds-row app-jump">
+					<a href="#documents">Documents</a>
+					<a href="#manuscript">Manuscript</a>
+					<a href="#evidence">Evidence</a>
+				</div>
 				<div className="ds-row">
 					<Button
 						variant="ghost"
@@ -124,7 +122,7 @@ export function App({ engine }: { engine: Engine }) {
 				</details>
 			)}
 			<main className="ts-workspace">
-				<div className="app-page">
+				<div className="app-page" id="manuscript" tabIndex={-1}>
 					{document.state === 'loading' && <p>Reading the document.</p>}
 					{document.state === 'failed' && (
 						<Problem>The document could not be read. {document.reason}</Problem>
@@ -190,6 +188,20 @@ function statusOf(report: Load<CheckReport>): string {
 				: `${failing} of ${claims} claims fail. Checked by yidam ${yidam}.`;
 		}
 	}
+}
+
+export function Welcome({ children }: { children: ReactNode }) {
+	return (
+		<div className="ds-page app-welcome">
+			<Masthead>
+				<a className="app-jump" href="#outline">
+					Outline
+				</a>
+				{children}
+			</Masthead>
+			<Guide />
+		</div>
+	);
 }
 
 function Masthead({ children }: { children?: ReactNode }) {
