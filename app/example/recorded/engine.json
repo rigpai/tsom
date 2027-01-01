@@ -1442,6 +1442,7 @@
       "label": "The mill dam gage",
       "node": "gage/mill-dam",
       "passage": null,
+      "refusals": [],
       "sources": [
         "station-record"
       ]
@@ -1450,6 +1451,7 @@
       "label": "The mill dam gage",
       "node": "gage/mill-dam",
       "passage": "The gage at the mill dam has read the river since 2004.\n[verified] It stands nine miles below the lake, by the\n[station record](../../catalog/station-record.md). [verified]",
+      "refusals": [],
       "sources": [
         "station-record"
       ]
@@ -1458,6 +1460,7 @@
       "label": "The outlet gage",
       "node": "gage/outlet",
       "passage": "The gage at the lake's outlet has read the river since 1931.\n[verified] It was moved 40 feet downstream in 1968, and its readings before\nand after the move were matched over two seasons. [verified]",
+      "refusals": [],
       "sources": [
         "station-record",
         "survey-1968"
@@ -1467,6 +1470,7 @@
       "label": "The outlet gage",
       "node": "gage/outlet",
       "passage": "Nobody has measured how much water the east shore wells take. [open]",
+      "refusals": [],
       "sources": [
         "station-record",
         "survey-1968"
@@ -1476,6 +1480,7 @@
       "label": "The outlet gage",
       "node": "gage/outlet",
       "passage": "The gage at the lake's outlet has read the river since 1931.\n[verified] It was moved 40 feet downstream in 1968, and its readings before\nand after the move were matched over two seasons. [verified]",
+      "refusals": [],
       "sources": [
         "station-record",
         "survey-1968"
@@ -1485,6 +1490,7 @@
       "label": "The outlet gage",
       "node": "gage/outlet",
       "passage": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years. [inference]",
+      "refusals": [],
       "sources": [
         "station-record",
         "survey-1968"
@@ -1494,6 +1500,7 @@
       "label": "The outlet gage",
       "node": "gage/outlet",
       "passage": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years. [inference]",
+      "refusals": [],
       "sources": [
         "station-record",
         "survey-1968"
@@ -1503,6 +1510,20 @@
       "label": "The lower river",
       "node": "reach/lower-river",
       "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "refusals": [
+        "The figures do not establish that the flow will keep falling."
+      ],
+      "sources": [
+        "station-record"
+      ]
+    },
+    "reach/lower-river\nIn August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md).": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "refusals": [
+        "The figures do not establish that the flow will keep falling."
+      ],
       "sources": [
         "station-record"
       ]
@@ -1511,6 +1532,9 @@
       "label": "The lower river",
       "node": "reach/lower-river",
       "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "refusals": [
+        "The figures do not establish that the flow will keep falling."
+      ],
       "sources": [
         "station-record"
       ]
@@ -1519,8 +1543,164 @@
       "label": "The lower river",
       "node": "reach/lower-river",
       "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "refusals": [
+        "The figures do not establish that the flow will keep falling."
+      ],
       "sources": [
         "station-record"
+      ]
+    },
+    "reach/lower-river\nThe lower river runs nine miles from the lake's outlet to the mill dam.": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passage": "The lower river runs nine miles from the lake's outlet to the mill dam.\n[verified]",
+      "refusals": [],
+      "sources": [
+        "station-record"
+      ]
+    }
+  },
+  "nodes": {
+    "gage/mill-dam": {
+      "label": "The mill dam gage",
+      "node": "gage/mill-dam",
+      "passages": [
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "The gage at the mill dam has read the river since 2004."
+            },
+            {
+              "is_sentence": false,
+              "text": "\n[verified] "
+            },
+            {
+              "is_sentence": true,
+              "text": "It stands nine miles below the lake, by the\n[station record](../../catalog/station-record.md)."
+            },
+            {
+              "is_sentence": false,
+              "text": " [verified]"
+            }
+          ],
+          "refusals": []
+        }
+      ]
+    },
+    "gage/outlet": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passages": [
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "The gage at the lake's outlet has read the river since 1931."
+            },
+            {
+              "is_sentence": false,
+              "text": "\n[verified] "
+            },
+            {
+              "is_sentence": true,
+              "text": "It was moved 40 feet downstream in 1968, and its readings before\nand after the move were matched over two seasons."
+            },
+            {
+              "is_sentence": false,
+              "text": " [verified]"
+            }
+          ],
+          "refusals": []
+        },
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "The [station record](../../catalog/station-record.md) gives each move, and the\n[survey of 1968](../../catalog/survey-1968.md) gives the two seasons of paired\nreadings."
+            },
+            {
+              "is_sentence": false,
+              "text": " [verified]"
+            }
+          ],
+          "refusals": []
+        },
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years."
+            },
+            {
+              "is_sentence": false,
+              "text": " [inference]"
+            }
+          ],
+          "refusals": []
+        },
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "Nobody has measured how much water the east shore wells take."
+            },
+            {
+              "is_sentence": false,
+              "text": " [open]"
+            }
+          ],
+          "refusals": []
+        }
+      ]
+    },
+    "reach/lower-river": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passages": [
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "The lower river runs nine miles from the lake's outlet to the mill dam."
+            },
+            {
+              "is_sentence": false,
+              "text": "\n[verified]"
+            }
+          ],
+          "refusals": []
+        },
+        {
+          "key": "description",
+          "pieces": [
+            {
+              "is_sentence": true,
+              "text": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md)."
+            },
+            {
+              "is_sentence": false,
+              "text": " [verified] "
+            },
+            {
+              "is_sentence": true,
+              "text": "The figures do\nnot establish that the flow will keep falling."
+            },
+            {
+              "is_sentence": false,
+              "text": " [verified]"
+            }
+          ],
+          "refusals": [
+            "The figures do not establish that the flow will keep falling."
+          ]
+        }
       ]
     }
   },
@@ -3895,6 +4075,2402 @@
       },
       "file": "memo/summer-flow.md",
       "version": "2c4b57072e547ea6"
+    },
+    {
+      "changes": [
+        {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "runs": [
+                {
+                  "kind": "words",
+                  "marks": [],
+                  "text": "The lake drains to the mill through nine miles of river."
+                },
+                {
+                  "kind": "marker",
+                  "label": "lower-river"
+                },
+                {
+                  "kind": "words",
+                  "marks": [],
+                  "text": " This memo asks what happened to its "
+                },
+                {
+                  "kind": "words",
+                  "marks": [
+                    {
+                      "kind": "emphasis"
+                    }
+                  ],
+                  "text": "summer"
+                },
+                {
+                  "kind": "words",
+                  "marks": [],
+                  "text": " flow, and what the town can say about it."
+                }
+              ]
+            },
+            {
+              "kind": "footnote",
+              "label": "lower-river",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 0,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md).",
+                  "tag": null
+                },
+                {
+                  "answer": "The sentence is about the length of the river.",
+                  "kind": "answer",
+                  "line": 0,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                }
+              ]
+            }
+          ],
+          "from": 1,
+          "to": 2
+        }
+      ],
+      "document": {
+        "blocks": [
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 1,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 1,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The river is lower in summer"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 32,
+            "line": 1,
+            "start": 0
+          },
+          {
+            "claims": [
+              0
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    0
+                  ],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The lake drains to the mill through nine miles of river."
+                    },
+                    {
+                      "claim": 0,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "lower-river"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "This memo asks what happened to its "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "kind": "emphasis"
+                        }
+                      ],
+                      "text": "summer"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " flow, and what the town can say about it."
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 191,
+            "line": 3,
+            "start": 32
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "lower-river",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 6,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md).",
+                  "tag": null
+                },
+                {
+                  "answer": "The sentence is about the length of the river.",
+                  "kind": "answer",
+                  "line": 11,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                }
+              ]
+            },
+            "end": 543,
+            "line": 6,
+            "start": 191
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 16,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What the record shows"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 569,
+            "line": 16,
+            "start": 543
+          },
+          {
+            "claims": [
+              1,
+              2,
+              3
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    1
+                  ],
+                  "line": 18,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The gage at the outlet moved once, and the move did not change what it reads."
+                    },
+                    {
+                      "claim": 1,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "gage"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    2,
+                    3
+                  ],
+                  "line": 19,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "August flow fell by almost a third in thirty years,"
+                    },
+                    {
+                      "claim": 2,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "flow"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " and the river may be dry by 2060."
+                    },
+                    {
+                      "claim": 3,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "dry"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 754,
+            "line": 18,
+            "start": 569
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "gage",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 22,
+                  "node": "gage/outlet",
+                  "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 920,
+            "line": 22,
+            "start": 754
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "flow",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 26,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                  "tag": "verified"
+                },
+                {
+                  "answer": "The sentence reports the fall, and says nothing of later years.",
+                  "kind": "answer",
+                  "line": 30,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                },
+                {
+                  "kind": "anchor",
+                  "line": 35,
+                  "node": "gage/outlet",
+                  "span": "The gage at the lake's outlet has read the river since 1931.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1329,
+            "line": 26,
+            "start": 920
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "dry",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 38,
+                  "node": "reach/lower-river",
+                  "span": "The figures do not establish that the flow will keep falling.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1441,
+            "line": 38,
+            "start": 1329
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "| Decade | August flow |\n| --- | --- |\n| 1980s | 212 |\n| 2010s | 148 |",
+              "what": "table"
+            },
+            "end": 1513,
+            "line": 41,
+            "start": 1441
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 46,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What may have caused it"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1541,
+            "line": 46,
+            "start": 1513
+          },
+          {
+            "claims": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    4
+                  ],
+                  "line": 48,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The east shore wells are the likely cause."
+                    },
+                    {
+                      "claim": 4,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wells"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    5
+                  ],
+                  "line": 48,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "They take more than the mill ever did."
+                    },
+                    {
+                      "claim": 5,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "take"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    6
+                  ],
+                  "line": 49,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The old mill wheel turned at "
+                    },
+                    {
+                      "kind": "code",
+                      "marks": [],
+                      "text": "12 rpm"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "."
+                    },
+                    {
+                      "claim": 6,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wheel"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    7
+                  ],
+                  "line": 49,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "See the "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "href": "https://example.com/wells",
+                          "kind": "link",
+                          "title": ""
+                        }
+                      ],
+                      "text": "town's page"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " for the permits."
+                    },
+                    {
+                      "claim": 7,
+                      "is_defined": false,
+                      "kind": "marker",
+                      "label": "permits"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1762,
+            "line": 48,
+            "start": 1541
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wells",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 52,
+                  "node": "gage/outlet",
+                  "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                  "tag": "inference"
+                }
+              ]
+            },
+            "end": 1923,
+            "line": 52,
+            "start": 1762
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "take",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 56,
+                  "node": "gage/outlet",
+                  "span": "Nobody has measured how much water the east shore wells take.",
+                  "tag": "open"
+                }
+              ]
+            },
+            "end": 2026,
+            "line": 56,
+            "start": 1923
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wheel",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 59,
+                  "node": "gage/mill-dam",
+                  "span": "The gage at the mill dam has read the river since 1994.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 2130,
+            "line": 59,
+            "start": 2026
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 3,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 62,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "A later reading"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 2151,
+            "line": 62,
+            "start": 2130
+          },
+          {
+            "claims": [
+              8
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    8
+                  ],
+                  "line": 64,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The summer of 2024 was not in the record."
+                    },
+                    {
+                      "claim": 8,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "late"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 2201,
+            "line": 64,
+            "start": 2151
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "late",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 66,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                  "tag": "verified"
+                },
+                {
+                  "kind": "as_is",
+                  "text": "- The town keeps its own log of that summer."
+                }
+              ]
+            },
+            "end": 2373,
+            "line": 66,
+            "start": 2201
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 71,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What this does not know"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 2401,
+            "line": 71,
+            "start": 2373
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "- How much water the wells take.\n- Whether the fall goes on.",
+              "what": "list"
+            },
+            "end": 2462,
+            "line": 73,
+            "start": 2401
+          }
+        ],
+        "claims": [
+          {
+            "anchors": [
+              {
+                "line": 6,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md).",
+                "tag": null
+              }
+            ],
+            "answers": [
+              {
+                "answer": "The sentence is about the length of the river.",
+                "line": 11,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              }
+            ],
+            "broken": false,
+            "label": "lower-river",
+            "line": 3,
+            "reach": "internal",
+            "text": "The lake drains to the mill through nine miles of river."
+          },
+          {
+            "anchors": [
+              {
+                "line": 22,
+                "node": "gage/outlet",
+                "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "gage",
+            "line": 19,
+            "reach": "internal",
+            "text": "The gage at the outlet moved once, and the move did not change what it reads."
+          },
+          {
+            "anchors": [
+              {
+                "line": 26,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                "tag": "verified"
+              },
+              {
+                "line": 35,
+                "node": "gage/outlet",
+                "span": "The gage at the lake's outlet has read the river since 1931.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [
+              {
+                "answer": "The sentence reports the fall, and says nothing of later years.",
+                "line": 30,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              }
+            ],
+            "broken": false,
+            "label": "flow",
+            "line": 19,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years,"
+          },
+          {
+            "anchors": [
+              {
+                "line": 38,
+                "node": "reach/lower-river",
+                "span": "The figures do not establish that the flow will keep falling.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "dry",
+            "line": 20,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years, and the river may be dry by 2060."
+          },
+          {
+            "anchors": [
+              {
+                "line": 52,
+                "node": "gage/outlet",
+                "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                "tag": "inference"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wells",
+            "line": 48,
+            "reach": "internal",
+            "text": "The east shore wells are the likely cause."
+          },
+          {
+            "anchors": [
+              {
+                "line": 56,
+                "node": "gage/outlet",
+                "span": "Nobody has measured how much water the east shore wells take.",
+                "tag": "open"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "take",
+            "line": 49,
+            "reach": "internal",
+            "text": "They take more than the mill ever did."
+          },
+          {
+            "anchors": [
+              {
+                "line": 59,
+                "node": "gage/mill-dam",
+                "span": "The gage at the mill dam has read the river since 1994.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wheel",
+            "line": 49,
+            "reach": "internal",
+            "text": "The old mill wheel turned at 12 rpm."
+          },
+          {
+            "anchors": [],
+            "answers": [],
+            "broken": true,
+            "label": null,
+            "line": 50,
+            "reach": "internal",
+            "text": "See the town's page for the permits."
+          },
+          {
+            "anchors": [
+              {
+                "line": 66,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "late",
+            "line": 64,
+            "reach": "internal",
+            "text": "The summer of 2024 was not in the record."
+          }
+        ],
+        "file": "memo/summer-flow.md",
+        "locked": null,
+        "version": "a400e9de97f57d76"
+      },
+      "file": "memo/summer-flow.md",
+      "version": "2c4b57072e547ea6"
+    },
+    {
+      "changes": [
+        {
+          "blocks": [
+            {
+              "kind": "anchor",
+              "line": 0,
+              "node": "reach/lower-river",
+              "span": "The lower river runs nine miles from the lake's outlet to the mill dam.",
+              "tag": null
+            }
+          ],
+          "from": 2,
+          "to": 2
+        }
+      ],
+      "document": {
+        "blocks": [
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 1,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 1,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The river is lower in summer"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 32,
+            "line": 1,
+            "start": 0
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The lake drains to the mill through nine miles of river. "
+                    }
+                  ]
+                },
+                {
+                  "claims": [],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "This memo asks what happened to its "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "kind": "emphasis"
+                        }
+                      ],
+                      "text": "summer"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " flow, and what the town can say about it."
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 177,
+            "line": 3,
+            "start": 32
+          },
+          {
+            "claims": [
+              0
+            ],
+            "content": {
+              "kind": "anchor",
+              "line": 6,
+              "node": "reach/lower-river",
+              "span": "The lower river runs nine miles from the lake's outlet to the mill dam.",
+              "tag": null
+            },
+            "end": 285,
+            "line": 6,
+            "start": 177
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 9,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What the record shows"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 311,
+            "line": 9,
+            "start": 285
+          },
+          {
+            "claims": [
+              1,
+              2,
+              3
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    1
+                  ],
+                  "line": 11,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The gage at the outlet moved once, and the move did not change what it reads."
+                    },
+                    {
+                      "claim": 1,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "gage"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    2,
+                    3
+                  ],
+                  "line": 12,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "August flow fell by almost a third in thirty years,"
+                    },
+                    {
+                      "claim": 2,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "flow"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " and the river may be dry by 2060."
+                    },
+                    {
+                      "claim": 3,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "dry"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 496,
+            "line": 11,
+            "start": 311
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "gage",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 15,
+                  "node": "gage/outlet",
+                  "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 662,
+            "line": 15,
+            "start": 496
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "flow",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 19,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                  "tag": "verified"
+                },
+                {
+                  "answer": "The sentence reports the fall, and says nothing of later years.",
+                  "kind": "answer",
+                  "line": 23,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                },
+                {
+                  "kind": "anchor",
+                  "line": 28,
+                  "node": "gage/outlet",
+                  "span": "The gage at the lake's outlet has read the river since 1931.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1071,
+            "line": 19,
+            "start": 662
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "dry",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 31,
+                  "node": "reach/lower-river",
+                  "span": "The figures do not establish that the flow will keep falling.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1183,
+            "line": 31,
+            "start": 1071
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "| Decade | August flow |\n| --- | --- |\n| 1980s | 212 |\n| 2010s | 148 |",
+              "what": "table"
+            },
+            "end": 1255,
+            "line": 34,
+            "start": 1183
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 39,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What may have caused it"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1283,
+            "line": 39,
+            "start": 1255
+          },
+          {
+            "claims": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    4
+                  ],
+                  "line": 41,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The east shore wells are the likely cause."
+                    },
+                    {
+                      "claim": 4,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wells"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    5
+                  ],
+                  "line": 41,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "They take more than the mill ever did."
+                    },
+                    {
+                      "claim": 5,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "take"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    6
+                  ],
+                  "line": 42,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The old mill wheel turned at "
+                    },
+                    {
+                      "kind": "code",
+                      "marks": [],
+                      "text": "12 rpm"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "."
+                    },
+                    {
+                      "claim": 6,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wheel"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    7
+                  ],
+                  "line": 42,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "See the "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "href": "https://example.com/wells",
+                          "kind": "link",
+                          "title": ""
+                        }
+                      ],
+                      "text": "town's page"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " for the permits."
+                    },
+                    {
+                      "claim": 7,
+                      "is_defined": false,
+                      "kind": "marker",
+                      "label": "permits"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1504,
+            "line": 41,
+            "start": 1283
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wells",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 45,
+                  "node": "gage/outlet",
+                  "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                  "tag": "inference"
+                }
+              ]
+            },
+            "end": 1665,
+            "line": 45,
+            "start": 1504
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "take",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 49,
+                  "node": "gage/outlet",
+                  "span": "Nobody has measured how much water the east shore wells take.",
+                  "tag": "open"
+                }
+              ]
+            },
+            "end": 1768,
+            "line": 49,
+            "start": 1665
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wheel",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 52,
+                  "node": "gage/mill-dam",
+                  "span": "The gage at the mill dam has read the river since 1994.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1872,
+            "line": 52,
+            "start": 1768
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 3,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 55,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "A later reading"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1893,
+            "line": 55,
+            "start": 1872
+          },
+          {
+            "claims": [
+              8
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    8
+                  ],
+                  "line": 57,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The summer of 2024 was not in the record."
+                    },
+                    {
+                      "claim": 8,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "late"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1943,
+            "line": 57,
+            "start": 1893
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "late",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 59,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                  "tag": "verified"
+                },
+                {
+                  "kind": "as_is",
+                  "text": "- The town keeps its own log of that summer."
+                }
+              ]
+            },
+            "end": 2115,
+            "line": 59,
+            "start": 1943
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 64,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What this does not know"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 2143,
+            "line": 64,
+            "start": 2115
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "- How much water the wells take.\n- Whether the fall goes on.",
+              "what": "list"
+            },
+            "end": 2204,
+            "line": 66,
+            "start": 2143
+          }
+        ],
+        "claims": [
+          {
+            "anchors": [
+              {
+                "line": 6,
+                "node": "reach/lower-river",
+                "span": "The lower river runs nine miles from the lake's outlet to the mill dam.",
+                "tag": null
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": null,
+            "line": 6,
+            "reach": "internal",
+            "text": "The lower river runs nine miles from the lake's outlet to the mill dam."
+          },
+          {
+            "anchors": [
+              {
+                "line": 15,
+                "node": "gage/outlet",
+                "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "gage",
+            "line": 12,
+            "reach": "internal",
+            "text": "The gage at the outlet moved once, and the move did not change what it reads."
+          },
+          {
+            "anchors": [
+              {
+                "line": 19,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                "tag": "verified"
+              },
+              {
+                "line": 28,
+                "node": "gage/outlet",
+                "span": "The gage at the lake's outlet has read the river since 1931.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [
+              {
+                "answer": "The sentence reports the fall, and says nothing of later years.",
+                "line": 23,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              }
+            ],
+            "broken": false,
+            "label": "flow",
+            "line": 12,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years,"
+          },
+          {
+            "anchors": [
+              {
+                "line": 31,
+                "node": "reach/lower-river",
+                "span": "The figures do not establish that the flow will keep falling.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "dry",
+            "line": 13,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years, and the river may be dry by 2060."
+          },
+          {
+            "anchors": [
+              {
+                "line": 45,
+                "node": "gage/outlet",
+                "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                "tag": "inference"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wells",
+            "line": 41,
+            "reach": "internal",
+            "text": "The east shore wells are the likely cause."
+          },
+          {
+            "anchors": [
+              {
+                "line": 49,
+                "node": "gage/outlet",
+                "span": "Nobody has measured how much water the east shore wells take.",
+                "tag": "open"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "take",
+            "line": 42,
+            "reach": "internal",
+            "text": "They take more than the mill ever did."
+          },
+          {
+            "anchors": [
+              {
+                "line": 52,
+                "node": "gage/mill-dam",
+                "span": "The gage at the mill dam has read the river since 1994.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wheel",
+            "line": 42,
+            "reach": "internal",
+            "text": "The old mill wheel turned at 12 rpm."
+          },
+          {
+            "anchors": [],
+            "answers": [],
+            "broken": true,
+            "label": null,
+            "line": 43,
+            "reach": "internal",
+            "text": "See the town's page for the permits."
+          },
+          {
+            "anchors": [
+              {
+                "line": 59,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "late",
+            "line": 57,
+            "reach": "internal",
+            "text": "The summer of 2024 was not in the record."
+          }
+        ],
+        "file": "memo/summer-flow.md",
+        "locked": null,
+        "version": "0de4147b7c89319f"
+      },
+      "file": "memo/summer-flow.md",
+      "version": "2c4b57072e547ea6"
+    },
+    {
+      "changes": [
+        {
+          "blocks": [
+            {
+              "kind": "footnote",
+              "label": "late",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 56,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                  "tag": "verified"
+                },
+                {
+                  "answer": "The sentence says nothing of later years.",
+                  "kind": "answer",
+                  "line": 0,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                },
+                {
+                  "kind": "as_is",
+                  "text": "- The town keeps its own log of that summer."
+                }
+              ]
+            }
+          ],
+          "from": 15,
+          "to": 16
+        }
+      ],
+      "document": {
+        "blocks": [
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 1,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 1,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The river is lower in summer"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 32,
+            "line": 1,
+            "start": 0
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The lake drains to the mill through nine miles of river. "
+                    }
+                  ]
+                },
+                {
+                  "claims": [],
+                  "line": 3,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "This memo asks what happened to its "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "kind": "emphasis"
+                        }
+                      ],
+                      "text": "summer"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " flow, and what the town can say about it."
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 177,
+            "line": 3,
+            "start": 32
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 6,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What the record shows"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 203,
+            "line": 6,
+            "start": 177
+          },
+          {
+            "claims": [
+              0,
+              1,
+              2
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    0
+                  ],
+                  "line": 8,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The gage at the outlet moved once, and the move did not change what it reads."
+                    },
+                    {
+                      "claim": 0,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "gage"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    1,
+                    2
+                  ],
+                  "line": 9,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "August flow fell by almost a third in thirty years,"
+                    },
+                    {
+                      "claim": 1,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "flow"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " and the river may be dry by 2060."
+                    },
+                    {
+                      "claim": 2,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "dry"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 388,
+            "line": 8,
+            "start": 203
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "gage",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 12,
+                  "node": "gage/outlet",
+                  "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 554,
+            "line": 12,
+            "start": 388
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "flow",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 16,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                  "tag": "verified"
+                },
+                {
+                  "answer": "The sentence reports the fall, and says nothing of later years.",
+                  "kind": "answer",
+                  "line": 20,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                },
+                {
+                  "kind": "anchor",
+                  "line": 25,
+                  "node": "gage/outlet",
+                  "span": "The gage at the lake's outlet has read the river since 1931.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 963,
+            "line": 16,
+            "start": 554
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "dry",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 28,
+                  "node": "reach/lower-river",
+                  "span": "The figures do not establish that the flow will keep falling.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1075,
+            "line": 28,
+            "start": 963
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "| Decade | August flow |\n| --- | --- |\n| 1980s | 212 |\n| 2010s | 148 |",
+              "what": "table"
+            },
+            "end": 1147,
+            "line": 31,
+            "start": 1075
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 36,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What may have caused it"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1175,
+            "line": 36,
+            "start": 1147
+          },
+          {
+            "claims": [
+              3,
+              4,
+              5,
+              6
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    3
+                  ],
+                  "line": 38,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The east shore wells are the likely cause."
+                    },
+                    {
+                      "claim": 3,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wells"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    4
+                  ],
+                  "line": 38,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "They take more than the mill ever did."
+                    },
+                    {
+                      "claim": 4,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "take"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    5
+                  ],
+                  "line": 39,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The old mill wheel turned at "
+                    },
+                    {
+                      "kind": "code",
+                      "marks": [],
+                      "text": "12 rpm"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "."
+                    },
+                    {
+                      "claim": 5,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "wheel"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " "
+                    }
+                  ]
+                },
+                {
+                  "claims": [
+                    6
+                  ],
+                  "line": 39,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "See the "
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [
+                        {
+                          "href": "https://example.com/wells",
+                          "kind": "link",
+                          "title": ""
+                        }
+                      ],
+                      "text": "town's page"
+                    },
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": " for the permits."
+                    },
+                    {
+                      "claim": 6,
+                      "is_defined": false,
+                      "kind": "marker",
+                      "label": "permits"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1396,
+            "line": 38,
+            "start": 1175
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wells",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 42,
+                  "node": "gage/outlet",
+                  "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                  "tag": "inference"
+                }
+              ]
+            },
+            "end": 1557,
+            "line": 42,
+            "start": 1396
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "take",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 46,
+                  "node": "gage/outlet",
+                  "span": "Nobody has measured how much water the east shore wells take.",
+                  "tag": "open"
+                }
+              ]
+            },
+            "end": 1660,
+            "line": 46,
+            "start": 1557
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "wheel",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 49,
+                  "node": "gage/mill-dam",
+                  "span": "The gage at the mill dam has read the river since 1994.",
+                  "tag": "verified"
+                }
+              ]
+            },
+            "end": 1764,
+            "line": 49,
+            "start": 1660
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 3,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 52,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "A later reading"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1785,
+            "line": 52,
+            "start": 1764
+          },
+          {
+            "claims": [
+              7
+            ],
+            "content": {
+              "kind": "paragraph",
+              "sentences": [
+                {
+                  "claims": [
+                    7
+                  ],
+                  "line": 54,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "The summer of 2024 was not in the record."
+                    },
+                    {
+                      "claim": 7,
+                      "is_defined": true,
+                      "kind": "marker",
+                      "label": "late"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 1835,
+            "line": 54,
+            "start": 1785
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "footnote",
+              "label": "late",
+              "notes": [
+                {
+                  "kind": "anchor",
+                  "line": 56,
+                  "node": "reach/lower-river",
+                  "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                  "tag": "verified"
+                },
+                {
+                  "answer": "The sentence says nothing of later years.",
+                  "kind": "answer",
+                  "line": 59,
+                  "node": "reach/lower-river",
+                  "refusal": "The figures do not establish that the flow will keep falling."
+                },
+                {
+                  "kind": "as_is",
+                  "text": "- The town keeps its own log of that summer."
+                }
+              ]
+            },
+            "end": 2144,
+            "line": 56,
+            "start": 1835
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "heading",
+              "level": 2,
+              "sentences": [
+                {
+                  "claims": [],
+                  "line": 66,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "What this does not know"
+                    }
+                  ]
+                }
+              ]
+            },
+            "end": 2172,
+            "line": 66,
+            "start": 2144
+          },
+          {
+            "claims": [],
+            "content": {
+              "kind": "as_is",
+              "text": "- How much water the wells take.\n- Whether the fall goes on.",
+              "what": "list"
+            },
+            "end": 2233,
+            "line": 68,
+            "start": 2172
+          }
+        ],
+        "claims": [
+          {
+            "anchors": [
+              {
+                "line": 12,
+                "node": "gage/outlet",
+                "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "gage",
+            "line": 9,
+            "reach": "internal",
+            "text": "The gage at the outlet moved once, and the move did not change what it reads."
+          },
+          {
+            "anchors": [
+              {
+                "line": 16,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                "tag": "verified"
+              },
+              {
+                "line": 25,
+                "node": "gage/outlet",
+                "span": "The gage at the lake's outlet has read the river since 1931.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [
+              {
+                "answer": "The sentence reports the fall, and says nothing of later years.",
+                "line": 20,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              }
+            ],
+            "broken": false,
+            "label": "flow",
+            "line": 9,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years,"
+          },
+          {
+            "anchors": [
+              {
+                "line": 28,
+                "node": "reach/lower-river",
+                "span": "The figures do not establish that the flow will keep falling.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "dry",
+            "line": 10,
+            "reach": "internal",
+            "text": "August flow fell by almost a third in thirty years, and the river may be dry by 2060."
+          },
+          {
+            "anchors": [
+              {
+                "line": 42,
+                "node": "gage/outlet",
+                "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                "tag": "inference"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wells",
+            "line": 38,
+            "reach": "internal",
+            "text": "The east shore wells are the likely cause."
+          },
+          {
+            "anchors": [
+              {
+                "line": 46,
+                "node": "gage/outlet",
+                "span": "Nobody has measured how much water the east shore wells take.",
+                "tag": "open"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "take",
+            "line": 39,
+            "reach": "internal",
+            "text": "They take more than the mill ever did."
+          },
+          {
+            "anchors": [
+              {
+                "line": 49,
+                "node": "gage/mill-dam",
+                "span": "The gage at the mill dam has read the river since 1994.",
+                "tag": "verified"
+              }
+            ],
+            "answers": [],
+            "broken": false,
+            "label": "wheel",
+            "line": 39,
+            "reach": "internal",
+            "text": "The old mill wheel turned at 12 rpm."
+          },
+          {
+            "anchors": [],
+            "answers": [],
+            "broken": true,
+            "label": null,
+            "line": 40,
+            "reach": "internal",
+            "text": "See the town's page for the permits."
+          },
+          {
+            "anchors": [
+              {
+                "line": 56,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                "tag": "verified"
+              }
+            ],
+            "answers": [
+              {
+                "answer": "The sentence says nothing of later years.",
+                "line": 59,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              }
+            ],
+            "broken": false,
+            "label": "late",
+            "line": 54,
+            "reach": "internal",
+            "text": "The summer of 2024 was not in the record."
+          }
+        ],
+        "file": "memo/summer-flow.md",
+        "locked": null,
+        "version": "8184a16e5a4a286b"
+      },
+      "file": "memo/summer-flow.md",
+      "version": "2c4b57072e547ea6"
     }
-  ]
+  ],
+  "searches": {
+    "The lake drains to the mill through nine miles of river.": {
+      "absence": null,
+      "by_words": true,
+      "hits": [
+        {
+          "label": "The lower river",
+          "node": "reach/lower-river",
+          "snippet": "The lower river runs nine miles from the lake's outlet to the mill dam. [verified] In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s, by the [station record](../../catalog/station-record.md). [verified] The figures do not establish that the flow will keep falling. [verified]"
+        },
+        {
+          "label": "The mill dam gage",
+          "node": "gage/mill-dam",
+          "snippet": "The gage at the mill dam has read the river since 2004. [verified] It stands nine miles below the lake, by the [station record](../../catalog/station-record.md). [verified]"
+        },
+        {
+          "label": "The outlet gage",
+          "node": "gage/outlet",
+          "snippet": "The gage at the lake's outlet has read the river since 1931. [verified] It was moved 40 feet downstream in 1968, and its readings before and after the move were matched over two seasons. [verified] The [station record](../../catalog/station-record.md) gives each move, and the [survey of…"
+        }
+      ]
+    },
+    "zebra": {
+      "absence": "none of the 3 node(s) searched contains any word of this query. This is a statement about the words, not about the corpus's coverage — keyword search matches terms rather than meanings, so a corpus that discusses the subject in other words answers exactly this way.",
+      "by_words": true,
+      "hits": []
+    }
+  }
 }

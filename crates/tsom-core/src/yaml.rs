@@ -80,19 +80,49 @@ pub(crate) fn title(text: &str) -> Option<String> {
 
 /// Every text in a document, in its order. One that does not read has none.
 pub(crate) fn texts(text: &str) -> Vec<String> {
-    fn add(value: &Value, texts: &mut Vec<String>) {
-        match value {
-            Value::Text(text) => texts.push(text.clone()),
-            Value::List(list) => list.iter().for_each(|item| add(&item.value, texts)),
-            Value::Map(map) => map.0.iter().for_each(|(_, item)| add(&item.value, texts)),
-            Value::Null | Value::Other => {}
-        }
-    }
     let mut texts = Vec::new();
     if let Ok(document) = load(text) {
-        add(&document.value, &mut texts);
+        document.value.add_texts(&mut texts);
     }
     texts
+}
+
+/// What a node says in words, and the refusals that it declares.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct NodeWords {
+    /// Each text under `description` and then under `properties`, with the name of its key or its property.
+    pub texts: Vec<(String, String)>,
+    pub refusals: Vec<String>,
+}
+
+/// Reads a node's file. One that does not read has no words.
+pub(crate) fn node(text: &str) -> NodeWords {
+    let mut words = NodeWords::default();
+    let Ok(document) = load(text) else {
+        return words;
+    };
+    let Value::Map(map) = &document.value else {
+        return words;
+    };
+    let mut add = |key: &str, value: &Value| {
+        let mut texts = Vec::new();
+        value.add_texts(&mut texts);
+        let texts = texts.into_iter().map(|text| (key.to_owned(), text));
+        words.texts.extend(texts);
+    };
+    if let Some((_, description)) = map.get("description") {
+        add("description", description);
+    }
+    if let Some((_, Value::Map(properties))) = map.get("properties") {
+        for (name, value) in &properties.0 {
+            add(&name.value, &value.value);
+        }
+    }
+    let refuses = map.list("refuses").into_iter().flatten();
+    words.refusals = refuses
+        .filter_map(|refusal| refusal.value.as_map()?.text("span").map(str::to_owned))
+        .collect();
+    words
 }
 
 /// The line of a parser's error, and what to say of it.
@@ -372,6 +402,19 @@ enum Value {
 }
 
 impl Value {
+    /// Adds every text in it, in its order.
+    fn add_texts(&self, texts: &mut Vec<String>) {
+        match self {
+            Self::Text(text) => texts.push(text.clone()),
+            Self::List(list) => list.iter().for_each(|item| item.value.add_texts(texts)),
+            Self::Map(map) => map
+                .0
+                .iter()
+                .for_each(|(_, item)| item.value.add_texts(texts)),
+            Self::Null | Self::Other => {}
+        }
+    }
+
     /// Whether the two hold the same things in the same order, but for keys that [`Map::older`] names.
     fn is_renamed_from(&self, old: &Self) -> bool {
         const NAMES: [(&str, &str); 3] = [
@@ -627,6 +670,35 @@ mod tests {
     }
 
     const CITE: &str = "  - node: a/b\n    span: words\n";
+
+    #[test]
+    fn a_node_says_its_description_then_its_properties_and_its_refusals() {
+        let text = "class: gage\nlabel: The gage\nproperties:\n  kind: river\n  notes:\n    - One.\n    - text: Two.\n  size: 3\ndescription: |\n  It fell.\nrefuses:\n  - span: Not why.\n  - span: ''\n  - Not when.\nlinks:\n  - target: a.yml\n";
+        let words = node(text);
+        let texts: Vec<(&str, &str)> = words
+            .texts
+            .iter()
+            .map(|(key, text)| (key.as_str(), text.as_str()))
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                ("description", "It fell.\n"),
+                ("kind", "river"),
+                ("notes", "One."),
+                ("notes", "Two."),
+            ]
+        );
+        assert_eq!(words.refusals, ["Not why."]);
+        for text in [
+            "a: [",
+            "- a",
+            "",
+            "description: 3\nproperties: x\nrefuses: y",
+        ] {
+            assert_eq!(node(text), NodeWords::default(), "{text}");
+        }
+    }
 
     #[test]
     fn one_claim_is_read_with_its_lines() {

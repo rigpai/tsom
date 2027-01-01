@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, btree_map::Entry};
 use std::ops::Range;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::manifest::Reach;
@@ -17,9 +17,10 @@ use crate::parts::{self, Part};
 use crate::yaml;
 
 /// One node, and the words quoted from it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Anchor {
     /// The line of the cite line, from 1.
+    #[serde(default)]
     pub line: usize,
     /// `<class>/<name>`, without `.yml`.
     pub node: String,
@@ -29,9 +30,10 @@ pub struct Anchor {
 }
 
 /// Why a claim stands although a cited paragraph refuses an inference.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     /// The line of `refusal:` in a footnote, or of the entry in YAML.
+    #[serde(default)]
     pub line: usize,
     pub node: String,
     pub refusal: String,
@@ -904,6 +906,22 @@ fn unquote(quote: &str) -> String {
         })
         .collect();
     lines.join("\n").trim().to_owned()
+}
+
+/// Whether the check would read `words` as an answer and nothing else. They stand on one line.
+pub(crate) fn is_answer(words: &str) -> bool {
+    let text = format!(
+        "x[^x]\n\n[^x]: cite: a/b\n    > a\n\n    refusal:\n    > a\n\n    answer: {words}\n"
+    );
+    let Page {
+        claims,
+        faults,
+        not_built,
+        ..
+    } = parse(&text).page;
+    faults.is_empty()
+        && not_built.is_empty()
+        && matches!(&claims[..], [claim] if matches!(&claim.answers[..], [answer] if answer.answer == words))
 }
 
 /// Whether the text in `range` holds Pandoc's `[@key]`. The parser may split it after the bracket.

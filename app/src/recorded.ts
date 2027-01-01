@@ -5,7 +5,9 @@ import type {
 	Engine,
 	Evidence,
 	ManuscriptDocument,
+	NodeText,
 	Project,
+	Search,
 } from './engine.ts';
 
 interface Recording {
@@ -14,6 +16,8 @@ interface Recording {
 	check: CheckReport;
 	/** By the node, a line break and the quoted words. */
 	evidence: Record<string, Evidence>;
+	searches: Record<string, Search>;
+	nodes: Record<string, NodeText>;
 	/** What the engine made of each edit in `app/example/edits.json`. */
 	saves: {
 		file: string;
@@ -66,6 +70,14 @@ export const recordedEngine: Engine = {
 			`${node}\n${span}`,
 			`\`${node}\` is not in the recording`,
 		),
+	search: (_root, query) =>
+		find(
+			recorded.searches,
+			query,
+			'The recording does not hold this search. It holds those in `app/example/searches.json`.',
+		),
+	readNode: (_root, node) =>
+		find(recorded.nodes, node, `\`${node}\` is not in the recording`),
 	save: async (_root, file, version, changes) => {
 		const asked = inOrder([file, version, changes]);
 		const answer = recorded.saves.find(

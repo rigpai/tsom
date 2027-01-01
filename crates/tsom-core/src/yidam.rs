@@ -113,6 +113,35 @@ pub(crate) fn show(yidam: &Path, root: &Path, node: &str) -> Result<Shown, Error
     Ok(shown)
 }
 
+/// The part of `yidam retrieve --format json` that tsom reads.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Retrieved {
+    pub results: Vec<Found>,
+    pub absence: Option<Absence>,
+    /// Whether it searched by words alone.
+    #[serde(default)]
+    pub degraded: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct Found {
+    pub id: String,
+    pub label: Option<String>,
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct Absence {
+    pub message: String,
+}
+
+pub(crate) fn retrieve(yidam: &Path, root: &Path, query: &str) -> Result<Retrieved, Error> {
+    // After `--`, what the writer looks for is never read as an option.
+    let args = ["--format", "json", "--k", "10", "--", query];
+    let (_, found, _) = ask(yidam, root, "retrieve", &args, &[0])?;
+    Ok(found)
+}
+
 /// The part of `yidam claims --format json` that tsom reads.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Claims {

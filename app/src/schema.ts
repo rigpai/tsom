@@ -148,8 +148,8 @@ function editorMark(mark: Mark): EditorMark {
 		: schema.mark(mark.kind);
 }
 
-/** A block as the engine takes it. `placeOf` gives the place in the file of a block that the writer cannot edit. */
-export function draftOf(node: Node, placeOf: (id: number) => number): Draft {
+/** A block as the engine takes it. `keptOf` gives one that the writer cannot edit. */
+export function draftOf(node: Node, keptOf: (id: number) => Draft): Draft {
 	switch (node.type.name) {
 		case 'heading':
 			return {
@@ -162,7 +162,7 @@ export function draftOf(node: Node, placeOf: (id: number) => number): Draft {
 		case 'rule':
 			return { kind: 'rule' };
 		case 'kept':
-			return { kind: 'kept', block: placeOf(node.attrs['id'] as number) };
+			return keptOf(node.attrs['id'] as number);
 		default:
 			return { kind: 'paragraph', runs: runsOf(node) };
 	}

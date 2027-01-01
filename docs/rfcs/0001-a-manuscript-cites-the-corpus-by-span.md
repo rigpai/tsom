@@ -571,7 +571,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next one.
 - An undo can go back past a save, and it changes the file only at the next save. There is one exception. When a save
   takes a piece that cannot be edited out of the file, the page forgets what came before. It never knew how that piece
-  was written, so it could not put it back.
+  was written, so it could not put it back. Since 2.5 this does not hold for an anchor, or for a footnote of only
+  anchors and answers. The engine writes those again in its own form.
 - A claim keeps its verdict only while the check has read the text in the file. After a save the check runs again.
 - A paste keeps only what the page can hold. A footnote's marker stays on its own page, and an anchor from another page
   arrives as a quotation. So a paste never adds an anchor that the writer did not choose there.
@@ -581,6 +582,34 @@ Each piece is one pull request, and the app is usable after each from the second
   and at Quit in the app's menu. macOS gives the app no chance to ask at Quit in the Dock, at log-out or at shutdown.
 - "Check again" keeps words that are not saved.
 
+**How a sentence is cited (2.5)**
+
+- The writer puts the cursor in a sentence and chooses Cite. The panel then searches the corpus with `yidam retrieve`.
+  The sentence is the first query. The writer can change it, and a new search starts when they ask for it.
+- yidam ranks the nodes. tsom shows its order and adds nothing. When yidam finds nothing, the panel gives its reason.
+  When yidam had no index, and so compared words and not meanings, the panel says that too.
+- The writer opens a node and picks its words. The panel shows the description and each property of the node, in
+  paragraphs and sentences. They pick one sentence or some that stand side by side, and can keep fewer words of them.
+- A quote stays in one paragraph, because yidam gives a standing to nothing wider. A tag at either end of a sentence,
+  such as `[verified]`, is left out. One between two picked sentences stays, because the words must be the node's.
+- The writer can cite the words in a footnote, or quote them in the text. These are the two forms of section 2.
+- The marker goes where the sentence ends. With some words selected, it goes after those words. Beside another marker it
+  supports the same words. The footnote goes below the paragraph, after the ones that are there.
+- The label is the node's name, with a number when the manuscript has that label already.
+- The anchor has no tag. A tag states a standing, and yidam gives that.
+- Nothing is written until the writer saves. The check runs after the save, as it does after each one.
+- When the cited paragraph holds a refusal that the node declares, the panel shows it at once, and the writer can answer
+  it there. For an anchor that is in the file, it offers the answer when yidam asks for one. An answer that was given
+  can be changed.
+- The refusal's words come from the node. yidam's finding gives only the start of them.
+- An answer holds no reference to a source, such as `[@key]`, because the check would read it as one.
+- The engine writes each anchor and answer in one fixed form, with the line breaks that the node has. Before it writes,
+  it reads the new text again, as for any other change.
+- The page sends a footnote with all its notes. The engine copies each note that the file has, and writes only the
+  others. So an answer that changes leaves the rest of its footnote as it was.
+- An anchor in the flow has no place for an answer, as section 2 says. The panel tells the writer to cite the words in a
+  footnote instead.
+
 **How the evidence panel is filled (2.2)**
 
 | It shows | From |
@@ -588,7 +617,7 @@ Each piece is one pull request, and the app is usable after each from the second
 | The quoted words, and the node's text around them | The anchor, and `yidam show` |
 | The standing, the tier and every finding | `yidam derive check` |
 | The catalog entries that the node names | `yidam claims --node` |
-| The refusals and their answers | The footnote, and the check's findings |
+| The refusals and their answers | The footnote, the check's findings, and the node's `refuses` |
 | Whether each destination admits the claim | The check, once for each reach that the work's destinations set |
 
 The passage inside the source document is not in step 2. No yidam command found so far gives it. yidam gives the catalog
@@ -603,7 +632,14 @@ entries of a whole node, and not of one passage, so the panel says that the pass
   list afterwards.
 - ProseMirror holds the page in 2.4. It was tried first under the app's content policy, in the web view of macOS and of
   Linux (WebKitGTK 2.52). Typing, formatting, undo and paste worked in both, and the policy blocked nothing of it.
-- The toolbar, the questions and the notices are the bundle's `Select`, `Button`, `Tooltip`, `Dialog` and `Toast`.
+- Citing was tried in 2.5 on the affordability corpus, with yidam 0.39.0. A search of its 1,599 nodes took 0.7 seconds,
+  and not the 2 to 3 that were measured for the plan. The engine wrote each of the 50,244 sentences that the panel can
+  offer there into a footnote, and read it back. yidam found every one of the 5,582 that it was asked about, which is
+  one in nine.
+- yidam reads a tag as the standing of the words before it. Where a node puts the tag first, yidam can give a picked
+  sentence another standing than its author meant. The panel shows yidam's.
+- The toolbar, the questions and the notices are the bundle's `Select`, `Button`, `Tooltip`, `Dialog` and `Toast`. The
+  search and the answer are its `Input` and `Textarea`.
 - The page gets tests of its own, in the `check:app` task. A recorded project stands in for the engine, so the page can
   be seen and tested in a browser. The project is `app/example`, and it is invented. A test holds the recording to what
   the engine says.

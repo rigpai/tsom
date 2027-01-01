@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type {
 	Block,
 	Change,
+	Draft,
 	ManuscriptDocument,
 	Run,
 	Sentence,
@@ -13,7 +14,7 @@ import { draftOf, inlineOf, schema } from './schema.ts';
 
 /** A block that the writer cannot edit. */
 export interface Kept {
-	/** Its place in the file. `null` once it has left the file. */
+	/** Its place in the file. `null` when the file does not have it: it is new, or it has left the file. */
 	place: number | null;
 	block: Block;
 }
@@ -281,12 +282,16 @@ export function changesOf(
 	originals: Original[],
 	kept: Map<number, Kept>,
 ): Change[] {
-	const placeOf = (id: number) => {
-		const place = kept.get(id)?.place ?? null;
-		if (place === null) {
-			throw new Error('A part of this page is no longer in the file.');
+	const keptOf = (id: number): Draft => {
+		const { place = null, block } = kept.get(id) ?? {};
+		if (place !== null) {
+			return { kind: 'kept', block: place };
 		}
-		return place;
+		const content = block?.content;
+		if (content?.kind === 'anchor' || content?.kind === 'footnote') {
+			return content;
+		}
+		throw new Error('A part of this page is no longer in the file.');
 	};
 	return differences(
 		originals.map(({ node }) => node),
@@ -294,8 +299,41 @@ export function changesOf(
 	).map(({ from, to, now }) => ({
 		from,
 		to,
-		blocks: now.map((node) => draftOf(node, placeOf)),
+		blocks: now.map((node) => draftOf(node, keptOf)),
 	}));
+}
+
+/** Whether the page knows all of a block, so that the engine can write it where the file does not have it. */
+const isWhole = ({ content }: Block): boolean =>
+	content.kind === 'anchor' ||
+	(content.kind === 'footnote' &&
+		content.notes.every(({ kind }) => kind === 'anchor' || kind === 'answer'));
+
+/** Whether a save could still put a block into the file. */
+export const isKnown = (kept: Kept | undefined): boolean =>
+	kept !== undefined && (kept.place !== null || isWhole(kept.block));
+
+/** Whether an undo could not bring a block back, because only the file knew all of it. */
+export function isLost(
+	id: number,
+	before: Map<number, Kept>,
+	now: Map<number, Kept>,
+): boolean {
+	const was = before.get(id);
+	if (was === undefined || was.place === null || isKnown(now.get(id))) {
+		return false;
+	}
+	const { content } = was.block;
+	// The same footnote with another answer still has its other notes.
+	return !(
+		content.kind === 'footnote' &&
+		[...now.values()].some(
+			({ place, block }) =>
+				place !== null &&
+				block.content.kind === 'footnote' &&
+				block.content.label === content.label,
+		)
+	);
 }
 
 interface Difference {

@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import logo from '../../vendor/tsom/design/assets/logo.svg?no-inline';
 import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
 import { Button, Dialog, Toast } from '../../vendor/tsom/design/index.js';
+import { CitePanel, type Citing, type OnAnswer } from './Citing.tsx';
 import { Editor, type Writing } from './Editor.tsx';
 import { EvidencePanel, FindingView } from './EvidencePanel.tsx';
 import type {
@@ -28,6 +29,7 @@ export function App({ engine }: { engine: Engine }) {
 	/** Whether the page holds changes that the file does not. */
 	const [isDirty, setDirty] = useState(false);
 	const [refusal, setRefusal] = useState<string | null>(null);
+	const [citing, setCiting] = useState<Citing | null>(null);
 	/** What the writer asked for, and would lose their changes by. */
 	const [waiting, setWaiting] = useState<(() => void) | null>(null);
 
@@ -78,6 +80,7 @@ export function App({ engine }: { engine: Engine }) {
 	function show(root: string, next: string) {
 		setFile(next);
 		setSelected(null);
+		setCiting(null);
 		void askDocument(() => engine.readDocument(root, next));
 		window.scrollTo(0, 0);
 	}
@@ -119,6 +122,9 @@ export function App({ engine }: { engine: Engine }) {
 			setProblem(reasonOf(error));
 		}
 	}
+
+	const answer: OnAnswer = (place, words) =>
+		writing.current?.answer(place, words) ?? false;
 
 	function select(claim: number) {
 		setSelected(claim);
@@ -221,26 +227,68 @@ export function App({ engine }: { engine: Engine }) {
 							isDirty={isDirty}
 							onDirty={setDirty}
 							onSave={() => void save()}
+							onCite={(words) => setCiting({ kind: 'searching', words })}
 							write={(version, changes) =>
 								engine.save(project.root, text.file, version, changes)
 							}
 							onSaved={(saved, claim) => {
 								setSelected(claim);
+								// The evidence panel then shows the new anchor, and what yidam says of it.
+								setCiting(afterSave);
 								void askDocument(async () => saved, true);
 								void askReport(() => engine.check(project.root), true);
 							}}
 						/>
 					)}
 				</div>
-				<EvidencePanel
-					engine={engine}
-					root={project.root}
-					claims={text?.claims ?? []}
-					verdicts={verdicts}
-					selected={selected}
-					turn={turn}
-					onSelect={stepThroughEvidence}
-				/>
+				{citing === null ? (
+					<EvidencePanel
+						engine={engine}
+						root={project.root}
+						claims={text?.claims ?? []}
+						verdicts={verdicts}
+						selected={selected}
+						turn={turn}
+						onSelect={stepThroughEvidence}
+						onAnswer={text?.locked === null ? answer : null}
+					/>
+				) : (
+					<CitePanel
+						key={citing.kind}
+						engine={engine}
+						root={project.root}
+						citing={citing}
+						onCite={({ node, span, refusals }, isQuoted) => {
+							const place = writing.current?.cite(node, span, isQuoted);
+							if (place) {
+								const answers = isQuoted ? [] : refusals;
+								setCiting({
+									kind: 'added',
+									place,
+									node,
+									span,
+									refusals: answers,
+									open: answers,
+									isSaved: false,
+								});
+							} else {
+								setCiting(null);
+								setProblem('The sentence that you wanted to cite is gone.');
+							}
+						}}
+						onAnswer={(place, words) => {
+							const isThere = answer(place, words);
+							if (isThere) {
+								setCiting((now) => withAnswer(now, words.refusal));
+							}
+							return isThere;
+						}}
+						onClose={() => {
+							writing.current?.stopCiting();
+							setCiting(null);
+						}}
+					/>
+				)}
 				<Outline
 					project={project}
 					document={text}
@@ -287,6 +335,19 @@ export function App({ engine }: { engine: Engine }) {
 		</div>
 	);
 }
+
+/** A refusal that still waits for an answer keeps the panel open, with what the writer typed. */
+const afterSave = (citing: Citing | null): Citing | null =>
+	citing?.kind !== 'added'
+		? citing
+		: citing.open.length === 0
+			? null
+			: { ...citing, isSaved: true };
+
+const withAnswer = (citing: Citing | null, refusal: string): Citing | null =>
+	citing?.kind === 'added'
+		? { ...citing, open: citing.open.filter((one) => one !== refusal) }
+		: citing;
 
 const isChecking = (report: Load<CheckReport>) =>
 	report.state === 'loading' || (report.state === 'ready' && !!report.isOld);

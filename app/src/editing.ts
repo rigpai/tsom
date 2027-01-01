@@ -1,27 +1,43 @@
 import { history } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { EditorView } from 'prosemirror-view';
+import {
+	aim,
+	aimAt,
+	answered,
+	below,
+	citingPlugin,
+	freshLabel,
+	isAt,
+	newAnchor,
+	type Place,
+	targetOf,
+	wordsIn,
+} from './citing.ts';
 import {
 	claimInHand,
 	claimsOf,
 	claimsPlugin,
+	isKept,
 	NOWHERE,
 	tell,
 } from './claims.ts';
 import { clipboardOf } from './clipboard.ts';
 import { keys } from './commands.ts';
-import type { Change, ManuscriptDocument } from './engine.ts';
+import type { Answer, Change, Content, ManuscriptDocument } from './engine.ts';
 import {
 	changesOf,
 	isChanged,
+	isLost,
 	type Kept,
 	type PlacedClaim,
 	pageOf,
 	placesIn,
 	savedPage,
 } from './page.ts';
+import { schema } from './schema.ts';
 
 /** What the editor tells the page around it. */
 interface Listener {
@@ -62,7 +78,7 @@ export class Editing {
 		this.#listener = listener;
 		const isLocked = document.locked !== null;
 		const claims = claimsPlugin(originals);
-		const plugins = [...keys, claims, this.#history];
+		const plugins = [...keys, claims, citingPlugin(), this.#history];
 		this.view = new EditorView(place, {
 			state: EditorState.create({ doc, plugins }),
 			editable: () => !isLocked,
@@ -79,12 +95,7 @@ export class Editing {
 			nodeViews: { kept: (node) => this.#hole(node) },
 			...clipboardOf({
 				kept: () => this.#kept,
-				copy: (one) => {
-					const id = this.#kept.size;
-					this.#kept = new Map(this.#kept).set(id, one);
-					listener.setKept(this.#kept);
-					return id;
-				},
+				copy: (one) => this.#add(one),
 			}),
 			handleDOMEvents: {
 				click: (_, event) => {
@@ -119,6 +130,94 @@ export class Editing {
 		listener.onDirty(false);
 	}
 
+	/** Gives a block that the writer cannot edit a number on this page. */
+	#add(one: Kept): number {
+		const id = this.#kept.size;
+		this.#kept = new Map(this.#kept).set(id, one);
+		this.#listener.setKept(this.#kept);
+		return id;
+	}
+
+	/** A block that the file does not have yet. */
+	#make(content: Content): Node {
+		const block = { start: 0, end: 0, line: 0, claims: [], content };
+		return schema.node('kept', { id: this.#add({ place: null, block }) });
+	}
+
+	#content(id: unknown): Content | undefined {
+		return this.#kept.get(id as number)?.block.content;
+	}
+
+	/** Takes aim at the sentence that the writer is in, and gives its words. `null` when they are in none. */
+	aim(): string | null {
+		const { state } = this.view;
+		const target = aim(state);
+		this.view.dispatch(aimAt(state.tr, target));
+		return target === null ? null : wordsIn(state.doc, target);
+	}
+
+	stopCiting() {
+		this.view.dispatch(aimAt(this.view.state.tr, null));
+	}
+
+	/**
+	 * Puts an anchor on the page, in a footnote of the sentence that the page took aim at, or as a quotation below it. It
+	 * gives the anchor's place, or `null` when the sentence is gone.
+	 */
+	cite(node: string, span: string, isQuoted: boolean): Place | null {
+		const { state } = this.view;
+		const { doc, tr } = state;
+		const target = targetOf(state);
+		if (target === null) {
+			return null;
+		}
+		const anchor = newAnchor(node, span);
+		const end = below(
+			doc,
+			target.to,
+			(id) => this.#content(id)?.kind === 'footnote',
+		);
+		if (isQuoted) {
+			tr.insert(end, this.#make({ kind: 'anchor', ...anchor }));
+			this.view.dispatch(aimAt(tr, null));
+			return { line: 0, label: null };
+		}
+		const here = doc.children.flatMap(({ attrs }) => {
+			const content = this.#content(attrs['id']);
+			return content === undefined ? [] : [content];
+		});
+		const label = freshLabel(node, doc, here);
+		const notes = [{ kind: 'anchor' as const, ...anchor }];
+		tr.insert(end, this.#make({ kind: 'footnote', label, notes }));
+		tr.insert(target.to, schema.node('marker', { label }));
+		tr.setSelection(TextSelection.create(tr.doc, target.to + 1));
+		this.view.dispatch(aimAt(tr, null));
+		return { line: 0, label };
+	}
+
+	/** Puts the writer's answer to a refusal in the footnote of an anchor. It says whether the anchor is still there. */
+	answer(place: Place, answer: Omit<Answer, 'line'>): boolean {
+		const { doc, tr } = this.view.state;
+		let isThere = false;
+		doc.forEach((node, at) => {
+			const content = this.#content(node.attrs['id']);
+			if (isThere || content?.kind !== 'footnote' || !isAt(content, place)) {
+				return;
+			}
+			const notes = answered(content.notes, place, answer);
+			const old = this.#kept.get(node.attrs['id'] as number);
+			if (notes !== null && old !== undefined) {
+				const block = { ...old.block, content: { ...content, notes } };
+				tr.setNodeAttribute(at, 'id', this.#add({ place: null, block }));
+				isThere = true;
+			}
+		});
+		if (isThere) {
+			this.view.dispatch(tr);
+		}
+		return isThere;
+	}
+
 	#tellDirty() {
 		const { state } = this.view;
 		this.#listener.onDirty(isChanged(state.doc, claimsOf(state).originals));
@@ -150,6 +249,10 @@ export class Editing {
 		const inHand = claims.places.claims.find(
 			({ claim }) => claim === claims.selected,
 		);
+		// The writer may be at a marker that makes a claim once it is saved.
+		const { selection } = this.view.state;
+		const isNew =
+			!isKept(selection) && claimInHand(this.view.state, this.#kept) === null;
 		const since = new Mapping();
 		this.#since = since;
 		let document: ManuscriptDocument;
@@ -170,12 +273,11 @@ export class Editing {
 		const { originals, kept } = saved;
 		const places = placesIn(doc, originals, NOWHERE, (at) => at);
 		const selected =
-			inHand === undefined
+			(isNew ? claimAt(places.claims, selection.head - 1) : null) ??
+			(inHand === undefined
 				? this.#sameKept(claims.selected, kept)
-				: claimAt(places.claims, inHand.from);
-		const hasLost = [...this.#kept].some(
-			([id, { place }]) => place !== null && kept.get(id)?.place === null,
-		);
+				: claimAt(places.claims, inHand.from));
+		const hasLost = [...kept.keys()].some((id) => isLost(id, this.#kept, kept));
 		this.document = document;
 		this.#kept = kept;
 		const move = (at: number, side: number) => since.map(at, side);

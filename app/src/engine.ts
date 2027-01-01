@@ -106,6 +106,8 @@ export type Draft =
 	| { kind: 'paragraph'; runs: DraftRun[] }
 	| { kind: 'quote'; paragraphs: DraftRun[][] }
 	| { kind: 'rule' }
+	/** An anchor or a footnote that the file does not have so. The engine keeps the notes that it has. */
+	| Extract<Content, { kind: 'anchor' | 'footnote' }>
 	/** A block of the file as it was, by its place in the document's blocks. */
 	| { kind: 'kept'; block: number };
 
@@ -154,6 +156,30 @@ export interface Evidence {
 	label: string | null;
 	passage: string | null;
 	sources: string[];
+	/** What the node says that the passage does not establish. */
+	refusals: string[];
+}
+
+/** What yidam found, the best first. */
+export interface Search {
+	hits: { node: string; label: string; snippet: string }[];
+	/** Why it found nothing. */
+	absence: string | null;
+	/** Whether it compared words and not meanings. */
+	by_words: boolean;
+}
+
+/** One paragraph of a node, in pieces that the writer can pick. */
+export interface Passage {
+	key: string;
+	pieces: { text: string; is_sentence: boolean }[];
+	refusals: string[];
+}
+
+export interface NodeText {
+	node: string;
+	label: string | null;
+	passages: Passage[];
 }
 
 /** What the page can ask. Each refusal is a sentence for the writer. */
@@ -164,6 +190,9 @@ export interface Engine {
 	readDocument(root: string, file: string): Promise<ManuscriptDocument>;
 	check(root: string): Promise<CheckReport>;
 	evidence(root: string, node: string, span: string): Promise<Evidence>;
+	/** Searches the corpus. */
+	search(root: string, query: string): Promise<Search>;
+	readNode(root: string, node: string): Promise<NodeText>;
 	/** Writes the changes that were made to this version of the file, and gives the document that the file is now. */
 	save(
 		root: string,
@@ -182,6 +211,8 @@ export const tauriEngine: Engine = {
 	readDocument: (root, file) => invoke('read_document', { root, file }),
 	check: (root) => invoke('check', { root }),
 	evidence: (root, node, span) => invoke('evidence', { root, node, span }),
+	search: (root, query) => invoke('search', { root, query }),
+	readNode: (root, node) => invoke('read_node', { root, node }),
 	save: (root, file, version, changes) =>
 		invoke('save', { root, file, version, changes }),
 	holdWindow: (isHeld) => invoke('hold_window', { isHeld }),

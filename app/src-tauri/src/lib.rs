@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::async_runtime::spawn_blocking;
 use tauri::{Manager, State, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tsom_core::{Change, CheckReport, Document, Error, Evidence, Project};
+use tsom_core::{Change, CheckReport, Document, Error, Evidence, NodeText, Project, Search};
 
 /// Asks the writer for a folder. `None` when they choose none.
 #[tauri::command]
@@ -40,6 +40,16 @@ async fn check(root: PathBuf) -> Result<CheckReport, String> {
 #[tauri::command]
 async fn evidence(root: PathBuf, node: String, span: String) -> Result<Evidence, String> {
     ask(move || tsom_core::evidence(&root, &node, &span)).await
+}
+
+#[tauri::command]
+async fn search(root: PathBuf, query: String) -> Result<Search, String> {
+    ask(move || tsom_core::search(&root, &query)).await
+}
+
+#[tauri::command]
+async fn read_node(root: PathBuf, node: String) -> Result<NodeText, String> {
+    ask(move || tsom_core::read_node(&root, &node)).await
 }
 
 #[tauri::command]
@@ -144,6 +154,8 @@ pub fn run() {
             read_document,
             check,
             evidence,
+            search,
+            read_node,
             save,
             hold_window
         ])

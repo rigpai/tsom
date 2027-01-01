@@ -31,9 +31,9 @@ const sections = [
 		title: 'Cite a node',
 		body: (
 			<p>
-				Write a sentence in Markdown. Add a footnote with an anchor that names
-				the node and quotes its exact words.{' '}
-				<a href="#example">See an example</a>.
+				Write a sentence and choose Cite. Pick a node and its exact words, and
+				the app adds a footnote that holds them.{' '}
+				<a href="#example">See how the file keeps it</a>.
 			</p>
 		),
 	},

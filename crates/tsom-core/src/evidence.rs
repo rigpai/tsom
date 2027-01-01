@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::anchor::flatten;
-use crate::{Error, yaml, yidam};
+use crate::{Error, corpus, yaml, yidam};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Evidence {
@@ -18,6 +18,8 @@ pub struct Evidence {
     pub passage: Option<String>,
     /// The catalog entries that the node names, which may be more than the passage rests on.
     pub sources: Vec<String>,
+    /// The refusals that the node declares in that paragraph, word for word.
+    pub refusals: Vec<String>,
 }
 
 /// Reads `node` through the corpus's yidam.
@@ -37,33 +39,26 @@ pub fn evidence(root: &Path, node: &str, span: &str) -> Result<Evidence, Error> 
             sources.push(name);
         }
     }
+    let passage = passage(&shown.content, span);
+    let declared = yaml::node(&shown.content).refusals;
     Ok(Evidence {
         node: node.to_owned(),
         label: shown.label,
-        passage: passage(&shown.content, span),
+        refusals: passage
+            .as_ref()
+            .map(|passage| corpus::refusals_in(&declared, passage))
+            .unwrap_or_default(),
+        passage,
         sources,
     })
 }
 
 fn passage(content: &str, span: &str) -> Option<String> {
     let span = flatten(span);
-    yaml::texts(content).iter().find_map(|text| {
-        let text = text.replace("\r\n", "\n");
-        let mut paragraphs = Vec::new();
-        for line in text.lines() {
-            if line.trim().is_empty() || paragraphs.is_empty() {
-                paragraphs.push(String::new());
-            }
-            if let Some(paragraph) = paragraphs.last_mut() {
-                paragraph.push_str(line);
-                paragraph.push('\n');
-            }
-        }
-        let found = paragraphs
-            .iter()
-            .find(|paragraph| flatten(paragraph).contains(&span))?;
-        Some(found.trim().to_owned())
-    })
+    yaml::texts(content)
+        .iter()
+        .flat_map(|text| corpus::paragraphs(text))
+        .find(|paragraph| flatten(paragraph).contains(&span))
 }
 
 #[cfg(test)]

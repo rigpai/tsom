@@ -8,7 +8,7 @@ import {
 } from 'prosemirror-model';
 import type { EditorProps } from 'prosemirror-view';
 import type { Content } from './engine.ts';
-import type { Kept } from './page.ts';
+import { isKnown, type Kept } from './page.ts';
 import { schema } from './schema.ts';
 
 /** The blocks that the writer cannot edit. */
@@ -38,8 +38,7 @@ export function clipboardOf({
 			node: 'kept',
 			getAttrs: (element) => {
 				const id = Number(element.dataset['kept']);
-				const isHere =
-					isOwn(element) && typeof kept().get(id)?.place === 'number';
+				const isHere = isOwn(element) && isKnown(kept().get(id));
 				return isHere ? { id } : false;
 			},
 		},

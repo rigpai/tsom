@@ -1,7 +1,10 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Badge, Button, Card } from '../../vendor/tsom/design/index.js';
+import { AnswerForm, type OnAnswer } from './Citing.tsx';
+import { flat } from './citing.ts';
 import type {
 	Anchor,
+	Answer,
 	Claim,
 	Engine,
 	Evidence,
@@ -21,7 +24,12 @@ interface PanelProps {
 	/** Changes when the writer asks for the check again, so that the nodes are read again too. */
 	turn: number;
 	onSelect: (claim: number) => void;
+	/** `null` when the writer cannot edit the file. */
+	onAnswer: OnAnswer | null;
 }
+
+/** yidam's word for a refusal that a cited paragraph makes and the claim does not answer. */
+const UNANSWERED = 'derive-unanswered-refusal';
 
 /** The sentence in hand, beside what it rests on. yidam gives each verdict here, and the page only shows it. */
 export function EvidencePanel(props: PanelProps) {
@@ -102,6 +110,7 @@ function ClaimEvidence({
 	verdict,
 	place,
 	selected,
+	onAnswer,
 }: PanelProps & {
 	claim: Claim;
 	verdict: Verdict | undefined;
@@ -131,18 +140,59 @@ function ClaimEvidence({
 					root={root}
 					anchor={anchor}
 					standing={verdict?.standings[at]}
+					answers={claim.answers}
+					isUnanswered={
+						verdict?.findings.some(
+							({ check, node }) => check === UNANSWERED && node === anchor.node,
+						) ?? false
+					}
+					isInFlow={claim.label === null}
+					onAnswer={onAnswer}
 				/>
 			))}
 			{claim.answers.map((answer) => (
-				<section key={answer.line} className="app-part">
-					<h3>Refusal</h3>
-					<p>{answer.node}</p>
-					<blockquote className="ts-quote">{answer.refusal}</blockquote>
-					<h3>The writer’s answer</h3>
-					<p className="app-own">{answer.answer}</p>
-				</section>
+				<AnswerView key={answer.line} answer={answer} onAnswer={onAnswer} />
 			))}
 		</>
+	);
+}
+
+/** A refusal that the writer has answered. They can change their own words, and not the node's. */
+function AnswerView({
+	answer,
+	onAnswer,
+}: {
+	answer: Answer;
+	onAnswer: OnAnswer | null;
+}) {
+	const [isOpen, setOpen] = useState(false);
+	const { line, node, refusal } = answer;
+	if (isOpen && onAnswer !== null) {
+		return (
+			<AnswerForm
+				refusal={refusal}
+				now={answer.answer}
+				onAnswer={(now) =>
+					onAnswer({ line, label: null }, { node, refusal, answer: now })
+				}
+			/>
+		);
+	}
+	return (
+		<section className="app-part">
+			<h3>Refusal</h3>
+			<p>{node}</p>
+			<blockquote className="ts-quote">{refusal}</blockquote>
+			<h3>The writer’s answer</h3>
+			<p className="app-own">{answer.answer}</p>
+			{onAnswer !== null && (
+				<div className="ds-row">
+					<Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+						Change the answer
+					</Button>
+				</div>
+			)}
+		</section>
 	);
 }
 
@@ -196,14 +246,28 @@ function AnchorEvidence({
 	root,
 	anchor,
 	standing,
+	answers,
+	isUnanswered,
+	isInFlow,
+	onAnswer,
 }: {
 	engine: Engine;
 	root: string;
 	anchor: Anchor;
 	standing: string | null | undefined;
+	answers: Answer[];
+	/** Whether yidam asks for an answer to this node. */
+	isUnanswered: boolean;
+	isInFlow: boolean;
+	onAnswer: OnAnswer | null;
 }) {
 	const [evidence, ask] = useLoad<Evidence>();
 	const { node, span } = anchor;
+	// A check that runs again says nothing for a while, and the writer may be typing their answer.
+	const [isAsked, setAsked] = useState(isUnanswered);
+	if (isUnanswered && !isAsked) {
+		setAsked(true);
+	}
 	useEffect(() => {
 		void ask(() => engine.evidence(root, node, span));
 	}, [ask, engine, root, node, span]);
@@ -239,6 +303,42 @@ function AnchorEvidence({
 				)}
 			</dl>
 			<Around evidence={evidence} span={span} />
+			{isAsked &&
+				evidence.state === 'ready' &&
+				evidence.value.refusals
+					.filter(
+						(refusal) =>
+							!answers.some(
+								(answer) =>
+									answer.node === node &&
+									flat(answer.refusal) === flat(refusal),
+							),
+					)
+					.map((refusal) =>
+						isInFlow || onAnswer === null ? (
+							<div key={refusal} className="app-refusal">
+								<h4>The node refuses</h4>
+								<blockquote className="ts-quote">{refusal}</blockquote>
+								{isInFlow && (
+									<p>
+										A quotation in the text has no place for an answer. Cite
+										these words in a footnote instead.
+									</p>
+								)}
+							</div>
+						) : (
+							<AnswerForm
+								key={refusal}
+								refusal={refusal}
+								onAnswer={(answer) =>
+									onAnswer(
+										{ line: anchor.line, label: null },
+										{ node, refusal, answer },
+									)
+								}
+							/>
+						),
+					)}
 		</section>
 	);
 }
@@ -289,17 +389,16 @@ function Around({
 
 /** The node's paragraph, with the quoted words marked. Both wrap their lines where they like. */
 function Passage({ passage, span }: { passage: string; span: string }) {
-	const flat = passage.split(/\s+/).join(' ');
-	const words = span.trim().split(/\s+/).join(' ');
-	const at = flat.indexOf(words);
+	const [all, words] = [flat(passage), flat(span)];
+	const at = all.indexOf(words);
 	if (at < 0) {
-		return flat;
+		return all;
 	}
 	return (
 		<>
-			{flat.slice(0, at)}
+			{all.slice(0, at)}
 			<mark>{words}</mark>
-			{flat.slice(at + words.length)}
+			{all.slice(at + words.length)}
 		</>
 	);
 }

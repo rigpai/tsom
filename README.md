@@ -5,7 +5,7 @@ tracking and refactoring. A **corpus** is a Git repository of linked notes, kept
 rests on one.
 
 > **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app shows a
-> manuscript beside its sources, and edits its text. It does not add an anchor yet.
+> manuscript beside its sources, edits its text, and cites a sentence. No model suggests a passage yet.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -140,12 +140,28 @@ Type in the page to edit it. The toolbar sets the style of a paragraph, and has 
   change. Git is the only history, so commit your work first.
 - **You can move or delete an anchor, a footnote, a table or a list, and not edit it.** Click it to choose it. Change its
   words in another program for now.
-- **After you save without one of these, an undo cannot bring it back.** Git can.
+- **After you save without a table or a list, an undo cannot bring it back.** Git can. An anchor comes back, and so does
+  a footnote that holds only anchors and answers.
 - **The app says why when it cannot save.** Your words stay on the page. If another program changed the file, copy what
   you wrote before you open the file again.
 - **The app asks before it drops words that are not saved.** On macOS it cannot ask when you quit from the Dock, log out
   or shut down.
 - **A YAML file is shown, and not edited.**
+
+### Cite a sentence
+
+1. Put the cursor in the sentence and choose Cite. The panel searches the corpus for the words of the sentence. Change
+   the words and choose Search to look for something else.
+2. Choose a node, then the sentence of it that you want to quote. Choose a second one to take those between them too. To
+   quote fewer words, select them in the field and choose "Keep only what is selected".
+3. Choose "Cite in a footnote", or "Quote in the text" to show the node's words to your reader.
+4. If the node refuses something there, write your answer. Only a footnote can hold one.
+5. Save. yidam then checks the new anchor, and the panel shows its verdict.
+
+- **yidam finds the nodes.** With no index it compares words and not meanings, and the panel says so.
+- **The quoted words are always the node's own.** You can take fewer of them, and not change them.
+- **The app writes no tag.** yidam gives the standing.
+- **You can answer later.** When yidam asks for an answer, the panel has a place for it. You can also change one there.
 
 ## Work on it
 
@@ -172,8 +188,9 @@ runs the command.
 
 **To see the page in a browser**, run `npm run dev` in `app/`. There is no engine in a browser, so the page shows the
 invented project in [`app/example`](app/example), as the engine recorded it. The page's tests read the same recording.
-A save there works only for the edits in [`app/example/edits.json`](app/example/edits.json), which the tests make.
-When you change the example, those edits or an answer of the engine, record it again with a real yidam:
+There, a save works only for the edits in [`app/example/edits.json`](app/example/edits.json), which the tests make, and
+a search only for the words in [`app/example/searches.json`](app/example/searches.json). When you change the example,
+one of those files or an answer of the engine, record it again with a real yidam:
 
 ```sh
 TSOM_RECORD_WITH=/path/to/yidam mise run record
