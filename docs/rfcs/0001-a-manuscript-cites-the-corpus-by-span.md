@@ -172,11 +172,26 @@ claims:
 - a key of yidam's whose value is not of the right kind, or that stands outside the list of claims
 
 tsom reads YAML with the library that yidam uses, and with the same settings for words, so both read the same words.
-tsom keeps the library's caps on size, and a file past a cap fails. A claim in the frontmatter of a Markdown file is not
-built yet. The check stops when it finds one.
+tsom keeps the library's caps on size, and a file past a cap fails.
 
-`tsom adopt` rewrites the older forms once: `rests_on` becomes `cites`, `quote` becomes `span`, `assertion` becomes
+**The frontmatter of a Markdown file can state claims too.** yidam reads it in the same way. tsom reads it as a YAML
+document when it has a `claim`, or a list under `claims`, `cites` or `rests_on`. Other frontmatter is the repository's.
+
+**`tsom adopt` rewrites the older forms once:** `rests_on` becomes `cites`, `quote` becomes `span`, `assertion` becomes
 `claim`. The plank form in Markdown needs no change.
+
+- It reads the files of each work in `tsom.toml`, and it changes only the names of those keys. Every other byte stays.
+- A key is older only where it stands for the new one. `rests_on` with a plain value is the repository's own, as in the
+  ledger. So is `assertion` beside `claim`, and `quote` beside `span`.
+- It reads each result again before it writes. If one file cannot be rewritten, it writes none.
+- `tsom adopt --dry-run` says what would change, and writes nothing.
+- The repository's own code may read the older keys. tsom does not find that code. It says that the code must change.
+- `tsom check` stops when it finds an older form, and names `tsom adopt`.
+
+**Measured.** `tsom adopt` rewrote copies of two corpora: ten files of hb-96 and five of matt-huffman. Only those keys
+changed. An adopted file does not pass for that reason alone. In matt-huffman, 7 of the 20 quotes leave out the bold or
+the links that the node has. Its own gate allows that, and yidam does not. In hb-96, 2 of the 64 quotes are not in the
+node at all.
 
 ### 5. Each claim gets its own tier
 
@@ -309,7 +324,7 @@ one screen, which no audit so far had.
 
 **The engine also runs without a window.** `tsom check` is the same engine as a command, so a repository's CI can hold a
 manuscript to the same gate. `tsom init`, run once by the corpus's keeper, adds `tsom.toml` and the `[object]` and
-`[derive]` lines. `tsom adopt` rewrites the older citation forms once.
+`[derive]` lines. `tsom adopt` rewrites the older citation forms once (section 4).
 
 `tsom init platform` names a folder, and makes it a work of the same name. The work holds the Markdown files and the
 YAML files that the folder has. When `tsom.toml` exists, `tsom init` takes no folder and adds only the lines that
