@@ -21,7 +21,7 @@
 14. The page loads nothing from elsewhere, and its text has a contrast of at least 4.5:1 in light and dark.
 15. Do not change `rigpai/infrastructure` or `rigpai/design` from here. The tsom layer in `rigpai/design` is a later
     step.
-16. Write references to yidam's issues as `goedelsoup/yidam#465`, and to its RFCs as `yidam RFC-0045`.
+16. Write references to yidam's issues as `rigpai/yidam#465`, and to its RFCs as `yidam RFC-0045`.
 
 Run `mise run check` before you commit. Write plainly: short sentences, one instruction in each, and one term for each
 thing. Say "corpus", "manuscript", "anchor" and "node", as the RFC does.

@@ -1,6 +1,6 @@
 # RFC-0001 — A manuscript cites the corpus by span
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Relates to (yidam):** RFC-0034 (local citation), RFC-0045 (derivation check), RFC-0046 (quotation), RFC-0058
   (signal citations), RFC-0063 (span records), RFC-0099 (what 1.0 promises)
 - **Downstream reference cases:** `allen-county-ohio-affordability-2026` (`platform/`, `ledger/`),
