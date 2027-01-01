@@ -87,6 +87,8 @@ The legislature sets the framework, so the largest changes are not local ones.[^
 - A footnote definition sits below its paragraph, so it moves with the paragraph.
 - The file is valid Markdown. GitHub shows each footnote with the node's words, with no tool.
 - The label is the manuscript's own name for the anchor. It never enters a yidam identifier.
+- A cite line inside a code block is an example. tsom does not read it as an anchor. `platform/README.md` in the
+  affordability corpus holds one.
 
 **Anchors are declared and never inferred.** yidam measured guessed quotations at 26 right out of 237.
 
@@ -168,6 +170,29 @@ cites:
 - One weak sentence no longer blocks its neighbours. The ledger and allen-county-ohio already work one claim at a time.
 - A declared refusal in a cited paragraph must be answered. The answer is written in the footnote, or under `answers:`
   in YAML.
+
+**Measured.** A script compiled the affordability corpus (commit `84d7cd0`) this way, and its pinned yidam 0.37.0
+checked the result. yidam read the build folder, and it reported a span with one changed word. It also found that many
+tags do not match:
+
+| | Citations | Tag matches, over the paragraph | Tag matches, by yidam | By yidam, with the defect avoided |
+| --- | --- | --- | --- | --- |
+| `platform/` | 94 | 94 | 34 | 70 |
+| `ledger/` | 80 | 80 | 35 | 40 |
+
+The paragraph column is the rule of the corpus's own gate: a span has the weakest tag in its paragraph. A script applied
+the rule, and the gate itself was not run. yidam disagrees with 105 of the 174 tags, for two reasons:
+
+- **A defect in yidam causes 41.** A tag that opens a paragraph is given to the last sentence of the paragraph above it.
+  The sentence that the author tagged gets no standing. In 4 of the 41, yidam reads `[verified]` where the corpus wrote
+  `[inference]`. yidam 0.39.0 still does this. The last column comes from a copy of the corpus, changed so that no tag
+  reaches back. yidam itself was not patched. Reported as
+  [`rigpai/yidam#3437`](https://github.com/rigpai/yidam/issues/3437).
+- **The scope of a tag causes 64.** yidam reads a tag over one sentence. The cited sentence has no tag of its own, so it
+  counts as open. This is open question 15.
+
+tsom reports what yidam says, so these documents fail `tsom check` until both are settled. tsom does not work around the
+defect, because it computes no standing.
 
 ### 6. Figures use yidam's blocks
 
@@ -335,8 +360,10 @@ word.
 
 1. The standing of a direct quotation. Proposed: a checked quotation of an obtained source counts as verified for what
    the source says. A bare reference gives no standing, so a sentence that has only bare references counts as open.
-2. Whether yidam's `[derive] paths` accepts a folder that starts with a dot and is ignored by git. To be tried first.
-3. The cost of `derive check` over about 900 generated artifacts.
+2. **Answered: yes.** yidam's `[derive] paths` accepts a folder that starts with a dot and is ignored by git. Tried with
+   `.tsom/derive` and yidam 0.37.0 (section 5).
+3. **Answered: under one second.** `derive check` took 0.8 seconds over 950 generated artifacts on one Mac. They were
+   the 95 cite lines in `platform/`, ten copies of each.
 4. The exact words of the cite line, the rules for a label, and how an answer to a refusal is written in a footnote.
 5. The words a locator may use: page, section, paragraph, clause.
 6. The citation-style processor, for the papers phase.
@@ -351,10 +378,18 @@ word.
 13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
 14. Where tsom reads the corpus's pin of yidam from (section 9). A corpus can name a version in `mise.toml`, with its
     hashes in `mise.lock`.
+15. How much text a tag covers: its sentence, as yidam reads it, or its paragraph, as the affordability corpus's gate
+    does (section 5). Either yidam changes its rule, or the corpus tags more of its sentences. tsom cannot settle it,
+    because it computes no standing. The affordability corpus is the unusual one: 88% of its tagged paragraphs open with
+    a tag, against 4% to 8% in the other three reference corpora. Their citations are not checked yet. The defect in
+    section 5 is a separate matter, and yidam should fix it whatever the answer here. Asked as
+    [`rigpai/yidam#3438`](https://github.com/rigpai/yidam/issues/3438).
 
 ## Build order
 
-1. The engine, with `check` and `adopt`, proven on the affordability planks and ledger.
+1. The engine, with `init`, `check` and `adopt`, proven on the affordability planks and ledger. `init` comes first,
+   because yidam reads the build folder only when `[derive] paths` names it. The proof is that tsom gives each of
+   yidam's findings at the right file and line. It is not that the documents pass, which waits on section 5.
 2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check.
 3. Suggestions from a model.
 4. Projects without git words: sign-in, save, versions, latest sources, review.

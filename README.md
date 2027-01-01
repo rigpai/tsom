@@ -73,7 +73,7 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **Everything in the RFC's build order.** The first step is the engine, with `check` and `adopt`.
+- **Everything in the RFC's build order.** The first step is the engine, with `init`, `check` and `adopt`.
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
