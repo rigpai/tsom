@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init` and `tsom check` work for a Markdown file. Nothing else works yet. The app opens a window
-> that shows the engine's version.
+> **Early stage.** `tsom init` and `tsom check` work for Markdown and YAML files. Nothing else works yet. The app opens
+> a window that shows the engine's version.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -44,6 +44,16 @@ The legislature sets the framework.[^framework]
 
 <!-- cite: actor/ohio-general-assembly [inference] -->
 > It is the actor that sets the property tax framework
+```
+
+A YAML file states its claims first. It holds one `claim`, or a list of `claims` that each have a `text`:
+
+```yaml
+claim: The legislature sets the framework.
+cites:
+  - node: actor/ohio-general-assembly
+    tag: inference
+    span: It is the actor that sets the property tax framework
 ```
 
 `tsom init` adds `tsom.toml`, and the lines that `.yidam/config.toml` lacks. `tsom check` prints one line for each
@@ -108,8 +118,9 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **The rest of the RFC's build order.** Step 1 still needs YAML claims, `requires` and `adopt`. tsom does not fetch
-  a yidam yet when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4).
+- **The rest of the RFC's build order.** Step 1 still needs `requires` and `adopt`. tsom does not fetch a yidam
+  yet when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4). tsom does not read a claim
+  in a Markdown file's frontmatter yet.
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in

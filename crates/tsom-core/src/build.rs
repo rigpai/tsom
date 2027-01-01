@@ -22,6 +22,8 @@ struct Artifact<'a> {
     claim: &'a str,
     reach: Reach,
     cites: Vec<Cite<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    answers: Vec<Answered<'a>>,
 }
 
 #[derive(Serialize)]
@@ -32,11 +34,18 @@ struct Cite<'a> {
     span: &'a str,
 }
 
+#[derive(Serialize)]
+struct Answered<'a> {
+    node: &'a str,
+    refusal: &'a str,
+    answer: &'a str,
+}
+
 /// The path of a claim's artifact, relative to the root. yidam's report names an artifact by it.
 ///
 /// A path that is in `taken` gets a number. Two sentences may share a label, and a label may read `line-3`.
 pub(crate) fn artifact_path(file: &str, claim: &Claim, taken: &mut BTreeSet<String>) -> String {
-    let document = file.strip_suffix(".md").unwrap_or(file);
+    let document = file.rsplit_once('.').map_or(file, |(name, _)| name);
     let is_plain = |label: &&String| {
         label
             .chars()
@@ -77,7 +86,7 @@ pub(crate) fn write(
     for (path, (_, claim)) in claims {
         let artifact = Artifact {
             claim: &claim.text,
-            reach,
+            reach: reach.max(claim.reach),
             cites: claim
                 .anchors
                 .iter()
@@ -85,6 +94,15 @@ pub(crate) fn write(
                     node: &anchor.node,
                     tag: anchor.tag.as_deref(),
                     span: &anchor.span,
+                })
+                .collect(),
+            answers: claim
+                .answers
+                .iter()
+                .map(|answer| Answered {
+                    node: &answer.node,
+                    refusal: &answer.refusal,
+                    answer: &answer.answer,
                 })
                 .collect(),
         };
@@ -120,7 +138,7 @@ mod tests {
             text: "So.".to_owned(),
             label: label.map(str::to_owned),
             anchors: vec![anchor("a/b", None), anchor("c/d", Some("open"))],
-            broken: false,
+            ..Claim::default()
         }
     }
 

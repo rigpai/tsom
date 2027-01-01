@@ -37,7 +37,7 @@ pub fn init(root: &Path, folders: &[String]) -> Result<InitReport, Error> {
             manifest::FILE,
             quote(&folders)
         ));
-        (Some(write_manifest(&folders)), folders)
+        (Some(write_manifest(root, &folders)), folders)
     };
 
     let config_path = root.join(".yidam/config.toml");
@@ -109,12 +109,12 @@ fn work_name(folder: &str) -> String {
     folder.rsplit('/').next().unwrap_or(folder).to_owned()
 }
 
-fn write_manifest(folders: &BTreeSet<String>) -> String {
+fn write_manifest(root: &Path, folders: &BTreeSet<String>) -> String {
     let mut works = Table::new();
     works.set_implicit(true);
     for folder in folders {
         let mut work = Table::new();
-        work["files"] = value(Array::from_iter([format!("{folder}/*.md")]));
+        work["files"] = value(Array::from_iter(patterns(root, folder)));
         works.insert(&work_name(folder), Item::Table(work));
     }
     let mut manifest = DocumentMut::new();
@@ -126,6 +126,25 @@ fn write_manifest(folders: &BTreeSet<String>) -> String {
          # [destination.site]\n\
          # reach = \"attributed\"\n"
     )
+}
+
+/// A pattern for each kind of manuscript file in the folder. An empty folder gets Markdown.
+fn patterns(root: &Path, folder: &str) -> Vec<String> {
+    let holds = |kind: &&str| {
+        fs::read_dir(root.join(folder)).is_ok_and(|files| {
+            files
+                .filter_map(Result::ok)
+                .any(|file| file.path().extension().is_some_and(|found| found == *kind))
+        })
+    };
+    let mut kinds: Vec<&str> = ["md", "yml", "yaml"].into_iter().filter(holds).collect();
+    if kinds.is_empty() {
+        kinds.push("md");
+    }
+    kinds
+        .iter()
+        .map(|kind| format!("{folder}/*.{kind}"))
+        .collect()
 }
 
 /// Adds each path to `[table] paths` that an entry there does not already cover. Returns the ones it added.
@@ -211,6 +230,25 @@ mod tests {
         );
         let manifest = Manifest::load(root.path()).unwrap();
         assert_eq!(manifest.work["platform"].files, ["platform/*.md"]);
+    }
+
+    #[test]
+    fn init_names_the_kinds_of_file_that_a_folder_holds() {
+        for (files, patterns) in [
+            (&["a.yml", "b.yml", "c.txt"][..], &["platform/*.yml"][..]),
+            (
+                &["a.yaml", "b.md"][..],
+                &["platform/*.md", "platform/*.yaml"][..],
+            ),
+        ] {
+            let root = repository(None);
+            for file in files {
+                fs::write(root.path().join("platform").join(file), "").unwrap();
+            }
+            run(&root, &["platform"]).unwrap();
+            let manifest = Manifest::load(root.path()).unwrap();
+            assert_eq!(manifest.work["platform"].files, patterns);
+        }
     }
 
     #[test]

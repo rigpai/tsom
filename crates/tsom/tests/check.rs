@@ -213,8 +213,8 @@ fn a_form_that_is_not_built_gives_no_verdict() {
         ),
         (
             "tsom.toml",
-            "[work.m]\nfiles = [\"memo/plank.md\", \"memo/x.yml\"]\n",
-            "memo/x.yml: tsom cannot check a file that is not Markdown",
+            "[work.m]\nfiles = [\"memo/plank.md\", \"memo/x.txt\"]\n",
+            "memo/x.txt: tsom cannot check a file that is neither Markdown nor YAML",
         ),
         (
             "tsom.toml",
@@ -223,7 +223,7 @@ fn a_form_that_is_not_built_gives_no_verdict() {
         ),
     ] {
         let repository = Repository::new();
-        repository.write("memo/x.yml", "claim: c\n");
+        repository.write("memo/x.txt", "claim: c\n");
         repository.write(file, text);
         let refusal = repository.refusal();
         assert!(refusal.contains(reason), "{reason}: {refusal}");
@@ -321,9 +321,17 @@ fn a_finding_on_a_node_that_a_claim_quotes_twice_goes_to_the_sentence() {
         1,
         r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
         {"path":".tsom/derive/memo/plank/a.yml","findings":[
+            {"check":"derive-span-drift","severity":"error","node":"gage/outlet","message":"span"},
             {"check":"derive-span-drift","severity":"error","node":"gage/outlet","message":"span"}]}]}"#,
     );
     let said = repository.tsom(&["check"]);
+    // Each of its two citations failed, so neither finding is a repeat.
+    assert_eq!(
+        said.stdout.matches("derive-span-drift").count(),
+        2,
+        "{}",
+        said.stdout
+    );
     assert!(
         said.stdout
             .starts_with("memo/plank.md:1: error derive-span-drift gage/outlet: "),
@@ -348,6 +356,123 @@ fn a_claim_with_a_broken_cite_line_fails_even_when_its_other_anchor_passes() {
     assert_eq!(said.code, Some(1), "{}", said.stderr);
     assert!(
         said.stdout.contains("1 claim(s) in 1 file(s), 1 failing."),
+        "{}",
+        said.stdout
+    );
+}
+
+/// Two claims. The first answers a refusal, and the second rests on nothing.
+const ENTRY: &str = "id: gage\nclaims:\n  - text: It moved.\n    cites:\n      - node: gage/outlet.yml\n        tag: verified\n        span: |\n          The gage\n          was moved.\n    answers:\n      - node: gage/outlet\n        refusal: Not why.\n        answer: It says when.\n  - text: So.\n    cites: []\n";
+
+/// A corpus with the one YAML document `text`, in a work of its own.
+fn entries(text: &str) -> Repository {
+    let repository = Repository::new();
+    fs::remove_file(repository.path().join("tsom.toml")).unwrap();
+    repository.write("entries/gage.yml", text);
+    let init = repository.tsom(&["init", "entries"]);
+    assert_eq!(init.code, Some(0), "{}", init.stderr);
+    repository
+}
+
+#[test]
+fn a_yaml_document_is_compiled_and_each_finding_gets_its_line() {
+    let repository = entries(ENTRY);
+    repository.yidam_says(
+        1,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
+        {"path":".tsom/derive/entries/gage/line-3.yml","findings":[
+            {"check":"derive-tag-drift","severity":"error","node":"gage/outlet","message":"tag"},
+            {"check":"derive-stale-answer","severity":"error","node":"gage/outlet","message":"stale"}]},
+        {"path":".tsom/derive/entries/gage/line-14.yml","findings":[
+            {"check":"derive-beyond-reach","severity":"error","message":"reach"}]}]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert_eq!(
+        said.stdout,
+        "entries/gage.yml:5: error derive-tag-drift gage/outlet: tag\n\
+         entries/gage.yml:11: error derive-stale-answer gage/outlet: stale\n\
+         entries/gage.yml:14: error derive-beyond-reach: reach\n\
+         2 claim(s) in 1 file(s), 2 failing. Checked by yidam 0.0.1.\n"
+    );
+    let built = |line: usize| {
+        let path = format!(".tsom/derive/entries/gage/line-{line}.yml");
+        let text = fs::read_to_string(repository.path().join(path)).unwrap();
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(
+        built(3),
+        r#"{ "claim": "It moved.", "reach": "internal", "cites": [ { "node": "gage/outlet", "tag": "verified", "span": "The gage\nwas moved." } ], "answers": [ { "node": "gage/outlet", "refusal": "Not why.", "answer": "It says when." } ] }"#
+    );
+    assert_eq!(
+        built(14),
+        r#"{ "claim": "So.", "reach": "internal", "cites": [] }"#
+    );
+}
+
+#[test]
+fn the_stricter_reach_of_the_document_and_the_destination_is_used() {
+    for (destination, document, used) in [
+        ("internal", "public", "public"),
+        ("public", "attributed", "public"),
+    ] {
+        let repository = entries(&format!("reach: {document}\n{ENTRY}"));
+        repository.write(
+            "tsom.toml",
+            &format!("[work.entries]\nfiles = [\"entries/*.yml\"]\n[destination.site]\nreach = \"{destination}\"\n"),
+        );
+        // The report does not matter here. The artifact is written before yidam runs.
+        repository.tsom(&["check"]);
+        let path = repository
+            .path()
+            .join(".tsom/derive/entries/gage/line-4.yml");
+        let built = fs::read_to_string(path).unwrap();
+        assert!(built.contains(&format!("\"reach\": \"{used}\"")), "{built}");
+    }
+}
+
+#[test]
+fn a_yaml_document_with_no_claim_fails() {
+    let repository = entries("examined: []\n");
+    repository.yidam_says(
+        0,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert!(
+        said.stdout
+            .starts_with("entries/gage.yml:1: error claim-missing: "),
+        "{}",
+        said.stdout
+    );
+}
+
+#[test]
+fn two_claims_on_one_line_keep_a_finding_each() {
+    let repository = Repository::new();
+    repository.write(
+        "memo/plank.md",
+        "It moved.[^a] So.[^a]\n\n[^a]: cite: gage/outlet\n    > One.\n",
+    );
+    let reach = r#"{"check":"derive-beyond-reach","severity":"error","message":"reach"}"#;
+    repository.yidam_says(
+        1,
+        &format!(
+            r#"{{"format_version":"1","yidam":{{"version":"0.0.1"}},"derivations":[
+            {{"path":".tsom/derive/memo/plank/a.yml","findings":[{reach}]}},
+            {{"path":".tsom/derive/memo/plank/a.2.yml","findings":[{reach}]}}]}}"#
+        ),
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(
+        said.stdout.matches(":1: error derive-beyond-reach").count(),
+        2,
+        "{}",
+        said.stdout
+    );
+    assert!(
+        said.stdout.contains("2 claim(s) in 1 file(s), 2 failing."),
         "{}",
         said.stdout
     );

@@ -12,6 +12,8 @@ publish.workspace = true
 glob = "0.3.4"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
+# The release that yidam reads YAML with. Another release may read a word differently, so move it when yidam does.
+serde-saphyr = { version = "=3.2.0", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.158"
 thiserror = "2.0.27"
 toml_edit = { version = "0.25.22", features = ["serde"] }
