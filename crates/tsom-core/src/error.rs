@@ -58,6 +58,14 @@ pub enum Error {
     #[error("{place}: tsom cannot check {what} yet, so it gives no verdict")]
     NotBuilt { place: String, what: &'static str },
 
+    #[error(
+        "{place}: this is an older form of a claim. Run `tsom adopt`, which gives its keys their new names"
+    )]
+    Older { place: String },
+
+    #[error("{place}: tsom cannot rewrite this file: {reason}. Nothing was written")]
+    Adopt { place: String, reason: String },
+
     #[error("{} is a symbolic link. tsom empties its build folder, and it does not do that through a link", .0.display())]
     BuildFolderIsLink(PathBuf),
 

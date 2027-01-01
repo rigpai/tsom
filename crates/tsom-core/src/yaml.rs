@@ -1,5 +1,6 @@
 //! Reads the claims of a YAML document, and the citations they rest on (RFC-0001, section 4).
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
@@ -15,14 +16,17 @@ const CLAIM: &str = "claim-unreadable";
 const NO_CITES: &str = "claim-no-cites";
 const ANSWER: &str = "answer-unreadable";
 
+type Document = Result<Spanned<Value>, serde_saphyr::Error>;
+
+fn load(text: &str) -> Document {
+    serde_saphyr::from_str_with_options(text, options())
+}
+
 pub(crate) fn read(text: &str) -> Page {
     let mut page = Page::default();
-    match serde_saphyr::from_str_with_options::<Spanned<Value>>(text, options()) {
+    match load(text) {
         Ok(document) => match document.value {
-            Value::Map(map) => {
-                read_document(&mut page, &map);
-                page.parts = map.parts();
-            }
+            Value::Map(map) => read_document(&mut page, &map),
             Value::Null => page.broken_claim(1, NO_CLAIM, STATES_NONE),
             _ => page.broken_claim(
                 line(&document),
@@ -31,26 +35,120 @@ pub(crate) fn read(text: &str) -> Page {
             ),
         },
         Err(error) => {
-            let line = error.location().map_or(1, |at| to_line(at.line()));
-            page.broken_claim(
-                line,
-                NOT_YAML,
-                format!("this file does not read as one YAML document: {error}"),
-            );
+            let (line, message) = not_yaml(&error);
+            page.broken_claim(line, NOT_YAML, message);
         }
     }
     page
 }
 
-/// The keys of a Markdown file's frontmatter. Frontmatter that does not read has none.
-pub(crate) fn keys(text: &str) -> Vec<Part> {
-    match serde_saphyr::from_str_with_options::<Spanned<Value>>(text, options()) {
+/// Reads the frontmatter of a Markdown file. It states a claim only when it has a key that only a claim has.
+pub(crate) fn read_frontmatter(text: &str) -> Page {
+    match load(text) {
         Ok(Spanned {
             value: Value::Map(map),
             ..
-        }) => map.parts(),
-        _ => Vec::new(),
+        }) if map.states_claim() => read(text),
+        Ok(Spanned {
+            value: Value::Map(map),
+            ..
+        }) => Page {
+            parts: map.parts(),
+            ..Page::default()
+        },
+        // A claim may be in it, so it is not passed over.
+        Err(_) if text.lines().any(starts_claim) => read(text),
+        _ => Page::default(),
     }
+}
+
+/// Whether a line starts what [`Map::states_claim`] looks for. It is for frontmatter that does not read.
+fn starts_claim(line: &str) -> bool {
+    let is_list =
+        |rest: &str| rest.trim().is_empty() || rest.trim_start().starts_with(['[', '#', '&', '*']);
+    line.starts_with("claim:")
+        || ["claims:", "cites:", "rests_on:"]
+            .iter()
+            .filter_map(|key| line.strip_prefix(key))
+            .any(is_list)
+}
+
+/// The line of a parser's error, and what to say of it.
+fn not_yaml(error: &serde_saphyr::Error) -> (usize, String) {
+    let line = error.location().map_or(1, |at| to_line(at.line()));
+    (
+        line,
+        format!("this file does not read as one YAML document: {error}"),
+    )
+}
+
+/// The new text of a document, and its new keys: the older one, the new one, and how many there are.
+pub(crate) type Adopted = (String, Vec<(&'static str, &'static str, usize)>);
+
+/// Gives each older key its new name, or returns `None` when there is none. An error has a line and a reason.
+pub(crate) fn adopt(text: &str, is_frontmatter: bool) -> Result<Option<Adopted>, (usize, String)> {
+    let old = match load(text) {
+        Ok(old) => old,
+        Err(_) if is_frontmatter && !text.lines().any(starts_claim) => return Ok(None),
+        Err(error) => return Err(not_yaml(&error)),
+    };
+    let Value::Map(map) = &old.value else {
+        return Ok(None);
+    };
+    if is_frontmatter && !map.states_claim() {
+        return Ok(None);
+    }
+    // By the place in the text. A YAML alias can lead to one key twice.
+    let mut places = BTreeMap::new();
+    for older in map.older() {
+        let at = older
+            .key
+            .defined
+            .span()
+            .byte_offset()
+            .and_then(|at| usize::try_from(at).ok());
+        let at = at.filter(|&at| {
+            text.get(at..)
+                .and_then(|rest| rest.strip_prefix(older.key.value.as_str()))
+                .is_some_and(|rest| rest.trim_start_matches(' ').starts_with(':'))
+        });
+        let Some(at) = at else {
+            let reason = format!(
+                "`{}` is not written as a plain key. Rename it to `{}` by hand",
+                older.key.value, older.new
+            );
+            return Err((line(older.key), reason));
+        };
+        places.insert(at, older);
+    }
+    if places.is_empty() {
+        return Ok(None);
+    }
+    let (mut new, mut end) = (String::new(), 0);
+    let mut counts = BTreeMap::new();
+    for (at, older) in &places {
+        new.push_str(&text[end..*at]);
+        new.push_str(older.new);
+        end = at + older.old.len();
+        *counts.entry((older.old, older.new)).or_insert(0) += 1;
+    }
+    new.push_str(&text[end..]);
+    let is_right = load(&new).is_ok_and(|new| {
+        new.value.is_renamed_from(&old.value)
+            && new.value.as_map().is_some_and(|map| map.older().is_empty())
+    });
+    if !is_right {
+        let first = places.values().next().map_or(1, |older| line(older.key));
+        return Err((
+            first,
+            "the new names do not fit this file. Rename the keys by hand".to_owned(),
+        ));
+    }
+    let counts = counts
+        .into_iter()
+        .map(|((old, new), count)| (old, new, count))
+        .collect();
+    Ok(Some((new, counts)))
 }
 
 const STATES_NONE: &str = "this file states no claim. It needs `claim` and `cites`, or a list of `claims`. If it is not a part of the manuscript, leave it out of the work in tsom.toml";
@@ -76,13 +174,11 @@ fn options() -> Options {
 
 fn read_document(page: &mut Page, map: &Map) {
     let reach = read_reach(page, map);
-    let older = |map: &Map| {
-        ["assertion", "rests_on"].into_iter().find_map(|key| {
-            let (line, value) = map.get(key)?;
-            // The ledger has a `rests_on` of its own, which is a word.
-            (key == "assertion" || matches!(value, Value::List(_))).then_some(line)
-        })
-    };
+    page.parts = map.parts();
+    if let Some(older) = map.older().first() {
+        page.older = Some(line(older.key));
+        return;
+    }
     let first_claim = page.claims.len();
     match (map.get("claim"), map.get("claims")) {
         (Some(_), Some((line, _))) => page.broken_claim(
@@ -90,14 +186,8 @@ fn read_document(page: &mut Page, map: &Map) {
             CLAIM,
             "this file has both `claim` and `claims`. Put every claim in the list",
         ),
-        (None, None) => match older(map) {
-            Some(line) => page.not_built.push((line, OLDER)),
-            None => page.broken_claim(1, NO_CLAIM, STATES_NONE),
-        },
-        (Some(_), None) => match older(map).filter(|_| map.get("cites").is_none()) {
-            Some(line) => page.not_built.push((line, OLDER)),
-            None => read_claim(page, map, "claim", 1),
-        },
+        (None, None) => page.broken_claim(1, NO_CLAIM, STATES_NONE),
+        (Some(_), None) => read_claim(page, map, "claim", 1),
         (None, Some((_, Value::List(list)))) if !list.is_empty() => {
             for key in ["cites", "answers"] {
                 if let Some((line, _)) = map.get(key) {
@@ -128,8 +218,6 @@ fn read_document(page: &mut Page, map: &Map) {
         claim.reach = claim.reach.max(reach);
     }
 }
-
-const OLDER: &str = "an older form of a claim (`assertion`, `rests_on` or `quote`)";
 
 /// Reads one claim. `words` is the key that holds its text, and `start` is the line where it starts.
 fn read_claim(page: &mut Page, map: &Map, words: &'static str, start: usize) {
@@ -191,16 +279,12 @@ fn read_citation(page: &mut Page, claim: &mut Claim, entry: &Spanned<Value>) {
         return;
     }
     let Some(span) = map.text("span") else {
-        if map.get("quote").is_some() {
-            page.not_built.push((line, OLDER));
-        } else {
-            page.break_at(
-                claim,
-                line,
-                NO_QUOTE,
-                "this citation has no `span`, so it quotes nothing",
-            );
-        }
+        page.break_at(
+            claim,
+            line,
+            NO_QUOTE,
+            "this citation has no `span`, so it quotes nothing",
+        );
         return;
     };
     let node = node.trim();
@@ -266,6 +350,47 @@ enum Value {
 }
 
 impl Value {
+    /// Whether the two hold the same things in the same order, but for keys that [`Map::older`] names.
+    fn is_renamed_from(&self, old: &Self) -> bool {
+        const NAMES: [(&str, &str); 3] = [
+            ("assertion", "claim"),
+            ("rests_on", "cites"),
+            ("quote", "span"),
+        ];
+        match (self, old) {
+            (Self::Null, Self::Null) | (Self::Other, Self::Other) => true,
+            (Self::Text(new), Self::Text(old)) => new == old,
+            (Self::List(new), Self::List(old)) => {
+                new.len() == old.len()
+                    && new
+                        .iter()
+                        .zip(old)
+                        .all(|(new, old)| new.value.is_renamed_from(&old.value))
+            }
+            (Self::Map(new), Self::Map(old)) => {
+                new.0.len() == old.0.len()
+                    && new
+                        .0
+                        .iter()
+                        .zip(&old.0)
+                        .all(|((new_key, new), (old_key, old))| {
+                            let (new_key, old_key) =
+                                (new_key.value.as_str(), old_key.value.as_str());
+                            (new_key == old_key || NAMES.contains(&(old_key, new_key)))
+                                && new.value.is_renamed_from(&old.value)
+                        })
+            }
+            _ => false,
+        }
+    }
+
+    const fn as_list(&self) -> Option<&Vec<Spanned<Self>>> {
+        match self {
+            Self::List(list) => Some(list),
+            _ => None,
+        }
+    }
+
     const fn as_map(&self) -> Option<&Map> {
         match self {
             Self::Map(map) => Some(map),
@@ -290,7 +415,62 @@ impl Value {
 #[derive(Debug, Default)]
 struct Map(Vec<(Spanned<String>, Spanned<Value>)>);
 
+/// A key in an older form, and its new name.
+struct Older<'a> {
+    key: &'a Spanned<String>,
+    old: &'static str,
+    new: &'static str,
+}
+
 impl Map {
+    /// Whether it has a key that only a claim has. Another tool may own a key with a plain value.
+    fn states_claim(&self) -> bool {
+        self.get("claim").is_some()
+            || ["claims", "cites", "rests_on"]
+                .into_iter()
+                .any(|key| self.list(key).is_some())
+    }
+
+    fn list(&self, key: &str) -> Option<&Vec<Spanned<Value>>> {
+        self.get(key)?.1.as_list()
+    }
+
+    /// The older keys of a document. Each one stands where the new one is not.
+    fn older(&self) -> Vec<Older<'_>> {
+        let mut found = Vec::new();
+        let mut citations = Vec::new();
+        if let Some((_, claims)) = self.get("claims") {
+            let claims = claims.as_list().into_iter().flatten();
+            citations.extend(claims.filter_map(|claim| claim.value.as_map()?.list("cites")));
+        } else {
+            if self.get("claim").is_none() {
+                found.extend(self.older_key("assertion", "claim"));
+            }
+            if self.get("cites").is_some() {
+                citations.extend(self.list("cites"));
+            } else if let Some(list) = self.list("rests_on") {
+                found.extend(self.older_key("rests_on", "cites"));
+                citations.push(list);
+            }
+        }
+        for citation in citations.into_iter().flatten() {
+            if let Some(map) = citation
+                .value
+                .as_map()
+                .filter(|map| map.get("span").is_none())
+            {
+                found.extend(map.older_key("quote", "span"));
+            }
+        }
+        found
+    }
+
+    fn older_key(&self, old: &'static str, new: &'static str) -> Option<Older<'_>> {
+        self.get(old)?;
+        let (key, _) = self.0.iter().find(|(key, _)| key.value == old)?;
+        Some(Older { key, old, new })
+    }
+
     /// The line of `key`, and its value. A key with nothing after it is not there.
     fn get(&self, key: &str) -> Option<(usize, &Value)> {
         self.0
@@ -596,11 +776,112 @@ mod tests {
     fn an_older_form_is_named() {
         for (text, line) in [
             ("id: x\nassertion: y\nrests_on: []\n", 2),
+            ("id: x\nassertion: y\ncites: []\n", 2),
             ("id: x\nrests_on:\n  - node: a/b\n", 2),
             ("claim: x\nrests_on:\n  - node: a/b\n", 2),
-            ("claim: x\ncites:\n  - node: a/b\n    quote: words\n", 3),
+            ("claim: x\ncites:\n  - node: a/b\n    quote: words\n", 4),
+            (
+                "claims:\n  - text: x\n    cites:\n      - node: a/b\n        quote: words\n",
+                5,
+            ),
         ] {
-            assert_eq!(read(text).not_built, [(line, OLDER)], "{text}");
+            let page = read(text);
+            assert_eq!(page.older, Some(line), "{text}");
+            assert!(page.claims.is_empty() && page.faults.is_empty(), "{text}");
+        }
+    }
+
+    /// The new text of a document that has an older form.
+    fn adopted(text: &str) -> String {
+        let (new, _) = adopt(text, false).unwrap().unwrap();
+        assert!(read(&new).older.is_none(), "{new}");
+        new
+    }
+
+    #[test]
+    fn an_older_key_gets_its_new_name_and_nothing_else_changes() {
+        let text = "# rests_on: first\r\nquote: mine\r\nassertion : |\r\n  É. rests_on: [quote]\r\nrests_on:\r\n- {node: a/b, quote: \"quote: 🙂\"}\r\n-   quote:   'x'   # quote: y\r\n    node: c/d\r\n    notes: {quote: 1}\r\nassertions: 007\r\n";
+        let new = "# rests_on: first\r\nquote: mine\r\nclaim : |\r\n  É. rests_on: [quote]\r\ncites:\r\n- {node: a/b, span: \"quote: 🙂\"}\r\n-   span:   'x'   # quote: y\r\n    node: c/d\r\n    notes: {quote: 1}\r\nassertions: 007\r\n";
+        assert_eq!(adopted(text), new);
+        let (_, counts) = adopt(text, false).unwrap().unwrap();
+        assert_eq!(
+            counts,
+            [
+                ("assertion", "claim", 1),
+                ("quote", "span", 2),
+                ("rests_on", "cites", 1)
+            ]
+        );
+        assert_eq!(
+            adopted(&format!("\u{feff}{text}")),
+            format!("\u{feff}{new}")
+        );
+    }
+
+    #[test]
+    fn a_key_that_stands_beside_the_new_one_is_the_repositorys() {
+        for text in [
+            "claim: x\ncites: []\nrests_on: []\nassertion: y\n",
+            "claim: x\ncites:\n  - node: a/b\n    span: w\n    quote: q\n",
+            "claims:\n  - text: x\n    cites: []\nrests_on: [a]\nassertion: y\n",
+            "claim: x\nrests_on: verified\n",
+            "examined: []\n",
+            "- x\n",
+            "",
+        ] {
+            assert_eq!(adopt(text, false).unwrap(), None, "{text}");
+            assert_eq!(read(text).older, None, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_alias_is_renamed_where_it_is_written() {
+        let text = "claim: x\nrests_on:\n  - &one\n    node: a/b\n    quote: w\n  - *one\n";
+        assert_eq!(
+            adopted(text),
+            "claim: x\ncites:\n  - &one\n    node: a/b\n    span: w\n  - *one\n"
+        );
+    }
+
+    #[test]
+    fn only_an_older_key_may_differ_in_the_result() {
+        let is_renamed = |new: &str, old: &str| {
+            load(new)
+                .unwrap()
+                .value
+                .is_renamed_from(&load(old).unwrap().value)
+        };
+        let old = "assertion: x\nrests_on:\n  - quote: w\n    n: 1\n";
+        assert!(is_renamed("claim: x\ncites:\n  - span: w\n    n: 1\n", old));
+        for new in [
+            "claims: x\ncites:\n  - span: w\n    n: 1\n",
+            "claim: y\ncites:\n  - span: w\n    n: 1\n",
+            "claim: x\ncites:\n  - span: w\n",
+            "claim: x\ncites:\n  - span: w\n    n: one\n",
+            "claim: x\ncites: []\n",
+        ] {
+            assert!(!is_renamed(new, old), "{new}");
+        }
+    }
+
+    #[test]
+    fn a_rename_that_does_not_fit_is_refused() {
+        for (text, line, reason) in [
+            ("claim:\nassertion: x\nrests_on: []\n", 2, "do not fit"),
+            (
+                "claim: x\n'rests_on': []\n",
+                2,
+                "not written as a plain key",
+            ),
+            (
+                "claim: x\n? rests_on\n: []\n",
+                2,
+                "not written as a plain key",
+            ),
+            ("claim: x\nrests_on: [\n", 2, "does not read"),
+        ] {
+            let (at, why) = adopt(text, false).unwrap_err();
+            assert!(at == line && why.contains(reason), "{text}: {at}: {why}");
         }
     }
 }

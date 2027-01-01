@@ -94,6 +94,11 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
         let path = root.join(file);
         let text = fs::read_to_string(&path).map_err(|source| Error::read(&path, source))?;
         let page = read(&text);
+        if let Some(line) = page.older {
+            return Err(Error::Older {
+                place: format!("{file}:{line}"),
+            });
+        }
         if let Some((line, what)) = page.not_built.first() {
             return Err(Error::NotBuilt {
                 place: format!("{file}:{line}"),

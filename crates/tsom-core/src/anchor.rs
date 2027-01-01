@@ -68,9 +68,30 @@ pub(crate) struct Page {
     pub not_built: Vec<(usize, &'static str)>,
     /// What a destination can require.
     pub parts: Vec<Part>,
+    /// The line of a claim in an older form, which `tsom adopt` rewrites.
+    pub older: Option<usize>,
 }
 
 impl Page {
+    /// Moves every line down, for a text that starts `by` lines into its file.
+    fn shift(&mut self, by: usize) {
+        for claim in &mut self.claims {
+            claim.line += by;
+            claim
+                .anchors
+                .iter_mut()
+                .for_each(|anchor| anchor.line += by);
+            claim
+                .answers
+                .iter_mut()
+                .for_each(|answer| answer.line += by);
+        }
+        self.faults.iter_mut().for_each(|fault| fault.line += by);
+        self.not_built.iter_mut().for_each(|(line, _)| *line += by);
+        self.parts.iter_mut().for_each(|part| part.line += by);
+        self.older = self.older.map(|line| line + by);
+    }
+
     /// A fault that leaves no claim to check.
     pub fn broken_claim(
         &mut self,
@@ -125,12 +146,51 @@ const NO_MARKER: &str = "anchor-no-marker";
 const NO_SENTENCE: &str = "anchor-no-sentence";
 const REPEATED_LABEL: &str = "anchor-repeated-label";
 
+/// Where a Markdown file's frontmatter is.
+pub(crate) struct Frontmatter {
+    /// The YAML between the fences.
+    pub keys: Range<usize>,
+    /// Where the prose starts.
+    end: usize,
+}
+
+/// The frontmatter, which is only ever the first thing in a file. The parser takes any block between two `---` for one,
+/// and an anchor in such a block would be passed over.
+pub(crate) fn frontmatter(text: &str) -> Option<Frontmatter> {
+    let from = text.len() - text.trim_start_matches('\u{feff}').len();
+    let mut events = Parser::new_ext(&text[from..], Options::ENABLE_YAML_STYLE_METADATA_BLOCKS)
+        .into_offset_iter();
+    let (Event::Start(Tag::MetadataBlock(_)), block) = events.next()? else {
+        return None;
+    };
+    if block.start != 0 {
+        return None;
+    }
+    let words: Vec<Range<usize>> = events
+        .map_while(|(event, range)| matches!(event, Event::Text(_)).then_some(range))
+        .collect();
+    Some(Frontmatter {
+        keys: from + words.first()?.start..from + words.last()?.end,
+        end: from + block.end,
+    })
+}
+
 pub(crate) fn read(text: &str) -> Page {
-    let options = Options::ENABLE_FOOTNOTES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
+    let mut page = Page::default();
+    let mut start = 0;
+    if let Some(front) = frontmatter(text) {
+        page = yaml::read_frontmatter(&text[front.keys]);
+        // The keys start on the line after the fence.
+        page.shift(1);
+        start = front.end;
+    }
     let mut reader = Reader {
         text,
-        events: Parser::new_ext(text, options).into_offset_iter().collect(),
-        page: Page::default(),
+        events: Parser::new_ext(&text[start..], Options::ENABLE_FOOTNOTES)
+            .into_offset_iter()
+            .map(|(event, range)| (event, range.start + start..range.end + start))
+            .collect(),
+        page,
         prose: String::new(),
         markers: Vec::new(),
         sentences: Vec::new(),
@@ -202,30 +262,10 @@ impl Reader<'_> {
     fn step(&mut self, at: usize) -> usize {
         let (event, range) = self.events[at].clone();
         match event {
-            // Text in a code block or in the frontmatter is not prose.
+            // Text in a code block is not prose.
             Event::Start(Tag::CodeBlock(_)) => {
                 self.end_block();
                 return self.end_of(at);
-            }
-            Event::Start(Tag::MetadataBlock(_)) => {
-                let first = self.line(range.start);
-                let found = self.text[range].lines().position(is_yaml_claim);
-                if let Some(at) = found {
-                    self.page
-                        .not_built
-                        .push((first + at, "a claim in frontmatter"));
-                }
-                let end = self.end_of(at);
-                let inner = &self.events[at + 1..end - 1];
-                if let (Some((_, from)), Some((_, to))) = (inner.first(), inner.last()) {
-                    // The frontmatter's own first line is the one after its fence.
-                    let keys = yaml::keys(&self.text[from.start..to.end]);
-                    self.page.parts.extend(keys.into_iter().map(|key| Part {
-                        line: key.line + first,
-                        ..key
-                    }));
-                }
-                return end;
             }
             Event::Start(Tag::HtmlBlock) => {
                 self.end_block();
@@ -617,14 +657,6 @@ fn unquote(quote: &str) -> String {
     lines.join("\n").trim().to_owned()
 }
 
-/// Whether a line of frontmatter starts a list that only a claim has. Another tool may own a key with a plain value.
-fn is_yaml_claim(line: &str) -> bool {
-    ["cites:", "claims:", "rests_on:"]
-        .iter()
-        .filter_map(|key| line.strip_prefix(key))
-        .any(|rest| rest.trim().is_empty() || rest.trim_start().starts_with(['[', '#', '&', '*']))
-}
-
 /// Whether the text in `range` holds Pandoc's `[@key]`. The parser may split it after the bracket.
 fn is_reference(text: &str, range: &Range<usize>) -> bool {
     let from = range.start - usize::from(text[..range.start].ends_with('['));
@@ -823,18 +855,74 @@ mod tests {
     }
 
     #[test]
-    fn a_claim_in_frontmatter_is_named() {
-        for key in ["cites:", "claims: # two", "rests_on: [x]"] {
-            let text = format!("---\ntitle: x\n{key}\n  - a\n---\n\nProse.\n");
+    fn a_claim_in_frontmatter_is_read_with_its_lines() {
+        let text = format!(
+            "---\ntitle: x\nclaim: So.\ncites:\n  - node: x/y\n    span: w\nanswers:\n  - node: x/y\n    refusal: r\n    answer: a\n---\n\nIt fell.[^a]\n\n{WORDS}"
+        );
+        assert_eq!(
+            claims(&text),
+            [
+                (3, "So.".to_owned(), None, vec!["x/y".to_owned()]),
+                claim(13, "It fell.", "a", &["x/y"]),
+            ]
+        );
+        let page = read(&text);
+        assert_eq!(
+            (
+                page.claims[0].anchors[0].line,
+                page.claims[0].answers[0].line
+            ),
+            (5, 8)
+        );
+        let marked = format!("\u{feff}{}", text.replace('\n', "\r\n"));
+        assert_eq!(claims(&marked), claims(&text));
+    }
+
+    #[test]
+    fn a_fault_in_frontmatter_has_its_line() {
+        for (keys, line, check) in [
+            ("claim: x\n", 2, "claim-no-cites"),
+            ("a: 1\ncites: []\n", 2, "claim-missing"),
+            ("claims:\n  - text: x\n", 3, "claim-no-cites"),
+            ("a: 1\ncites:\n  - [\n", 4, "yaml-unreadable"),
+        ] {
             assert_eq!(
-                read(&text).not_built,
-                [(3, "a claim in frontmatter")],
-                "{key}"
+                faults(&format!("---\n{keys}---\n\nx\n")),
+                [(line, check)],
+                "{keys}"
             );
         }
-        let text = "---\nrests_on: verified\nclaims: two\nlist:\n  cites: x\n---\n\ncites:\n";
-        let page = read(text);
-        assert!(page.not_built.is_empty() && page.faults.is_empty() && page.claims.is_empty());
+        assert_eq!(read("---\nclaim: x\nrests_on: []\n---\n").older, Some(3));
+    }
+
+    #[test]
+    fn frontmatter_that_states_no_claim_is_the_repositorys() {
+        for keys in [
+            "rests_on: verified\nclaims: two\ncites: x\nassertion: y\n",
+            "list:\n  cites: [x]\n",
+            "a: [\n",
+            "- cites\n",
+        ] {
+            let page = read(&format!("---\n{keys}---\n\nx\n"));
+            assert_eq!(
+                Page {
+                    parts: Vec::new(),
+                    ..page
+                },
+                Page::default(),
+                "{keys}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_block_between_two_rules_is_prose() {
+        let text = "One.\n\n---\n<!-- cite: a/b -->\n> Words.\n\n---\n\nTwo.\n";
+        assert_eq!(anchors(text), [anchor(4, "a/b", None, "Words.")]);
+        assert_eq!(
+            anchors(&format!("\n{}", &text[6..])),
+            [anchor(3, "a/b", None, "Words.")]
+        );
     }
 
     #[test]

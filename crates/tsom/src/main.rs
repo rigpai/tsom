@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
-use tsom_core::{CheckReport, Error};
+use tsom_core::{AdoptReport, CheckReport, Error};
 
 /// The exit codes are yidam's. A gate ran, and the manuscript failed it.
 const FAILED: u8 = 1;
 
-/// The command could not run, so there is no verdict. A command that is not built yet could not run.
+/// The command could not run, so there is no verdict.
 const COULD_NOT_RUN: u8 = 2;
 
 /// A writing tool for prose that cites a yidam corpus.
@@ -47,18 +47,24 @@ enum Command {
         #[command(flatten)]
         root: Root,
     },
-    /// Rewrite older citation forms. Not built yet.
-    Adopt,
+    /// Rewrite the older forms of a claim in every manuscript in tsom.toml.
+    ///
+    /// `rests_on` becomes `cites`, `quote` becomes `span`, and `assertion` becomes `claim`. Nothing else changes. Code of
+    /// your own that reads the older keys must change too.
+    Adopt {
+        /// Say what would change, and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        #[command(flatten)]
+        root: Root,
+    },
 }
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Check { root } => check(&root.root),
         Command::Init { folders, root } => init(&root.root, &folders),
-        Command::Adopt => {
-            eprintln!("tsom adopt is not built yet.");
-            return ExitCode::from(COULD_NOT_RUN);
-        }
+        Command::Adopt { dry_run, root } => adopt(&root.root, dry_run),
     };
     result.unwrap_or_else(|error| {
         eprintln!("tsom: {error}");
@@ -115,6 +121,40 @@ fn init(start: &Path, folders: &[String]) -> Result<ExitCode, Error> {
         print(&format!("{}\n", report.changes.join("\n")));
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn adopt(start: &Path, dry_run: bool) -> Result<ExitCode, Error> {
+    let report = tsom_core::adopt(&tsom_core::find_root(start)?, dry_run)?;
+    print(&render_adopted(&report, dry_run));
+    Ok(ExitCode::SUCCESS)
+}
+
+/// One line for each file, and then what to do next.
+fn render_adopted(report: &AdoptReport, dry_run: bool) -> String {
+    if report.files.is_empty() {
+        return "Nothing to rewrite. No file has an older form.\n".to_owned();
+    }
+    let mut text = String::new();
+    for file in &report.files {
+        let keys: Vec<String> = file
+            .keys
+            .iter()
+            .map(|(old, new, count)| format!("{old} -> {new} ({count})"))
+            .collect();
+        // Writing to a `String` cannot fail.
+        let _ = writeln!(text, "{}: {}", file.file, keys.join(", "));
+    }
+    let count = report.files.len();
+    let _ = writeln!(
+        text,
+        "{count} file(s) {}. Code of your own that reads the older keys must change too.",
+        if dry_run {
+            "would change, and nothing was written"
+        } else {
+            "changed"
+        }
+    );
+    text
 }
 
 /// Prints the answer. A reader that closes early, such as `head`, is not a fault.

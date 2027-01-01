@@ -546,3 +546,63 @@ fn each_work_is_held_to_its_own_destination() {
     assert!(reach("entries/gage/line-1.yml").contains("\"public\""));
     assert!(reach("memo/plank/line-3.yml").contains("\"internal\""));
 }
+
+#[test]
+fn adopt_rewrites_an_older_form_and_check_then_reads_it() {
+    let old = "assertion: So.\nrests_on:\n  - node: gage/outlet\n    quote: Words.\n";
+    let repository = entries(old);
+    let file = repository.path().join("entries/gage.yml");
+    let refusal = repository.refusal();
+    assert!(
+        refusal.contains("entries/gage.yml:1: this is an older form")
+            && refusal.contains("`tsom adopt`"),
+        "{refusal}"
+    );
+
+    let keys =
+        "entries/gage.yml: assertion -> claim (1), quote -> span (1), rests_on -> cites (1)\n";
+    let must = "Code of your own that reads the older keys must change too.\n";
+    let said = repository.tsom(&["adopt", "--dry-run"]);
+    assert_eq!(
+        said.stdout,
+        format!("{keys}1 file(s) would change, and nothing was written. {must}")
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), old);
+
+    let said = repository.tsom(&["adopt"]);
+    assert_eq!(
+        (said.code, said.stdout),
+        (Some(0), format!("{keys}1 file(s) changed. {must}"))
+    );
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "claim: So.\ncites:\n  - node: gage/outlet\n    span: Words.\n"
+    );
+    let said = repository.tsom(&["adopt"]);
+    assert_eq!(
+        said.stdout,
+        "Nothing to rewrite. No file has an older form.\n"
+    );
+
+    repository.yidam_says(
+        0,
+        r#"{"format_version":"1","yidam":{"version":"0.0.1"},"derivations":[
+        {"path":".tsom/derive/entries/gage/line-1.yml","findings":[]}]}"#,
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(0), "{}{}", said.stdout, said.stderr);
+}
+
+#[test]
+fn adopt_that_cannot_run_exits_with_2() {
+    let repository = entries("claim: x\nrests_on: [\n");
+    let said = repository.tsom(&["adopt"]);
+    assert_eq!(said.code, Some(2), "{}", said.stdout);
+    assert!(
+        said.stderr
+            .contains("entries/gage.yml:2: tsom cannot rewrite this file")
+            && said.stdout.is_empty(),
+        "{}",
+        said.stderr
+    );
+}
