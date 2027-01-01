@@ -306,6 +306,67 @@ fn a_finding_on_a_footnote_goes_to_its_cite_line_or_to_its_sentence() {
 }
 
 #[test]
+fn each_claim_of_a_document_has_its_verdict() {
+    let repository = Repository::new();
+    repository.write(
+        "memo/plank.md",
+        &format!("{MEMO}\n[^c]: cite: gage/weir\n    > It is steel.\n"),
+    );
+    let drift =
+        r#"{"check":"derive-tag-drift","severity":"error","node":"gage/outlet","message":"tag"}"#;
+    repository.yidam_says(
+        1,
+        &format!(
+            r#"{{"format_version":"1","yidam":{{"version":"0.0.1"}},"derivations":[
+            {{"path":".tsom/derive/memo/plank/a.yml","tier":"open","findings":[{drift}],
+              "spans":[{{"node":"gage/outlet","span":"x","standing":"open"}}]}},
+            {{"path":".tsom/derive/memo/plank/a.2.yml","tier":"odd","findings":[],
+              "spans":[{{"node":"gage/weir","standing":"open"}}]}},
+            {{"path":".tsom/derive/memo/plank/b.yml","findings":[],
+              "spans":[{{"node":"gage/outlet","standing":"verified"}},{{"node":"gage/weir","standing":null}}]}}]}}"#
+        ),
+    );
+    let report = tsom_core::check(repository.path()).unwrap();
+    let document = tsom_core::read_document(repository.path(), "memo/plank.md").unwrap();
+    let found: Vec<_> = report
+        .verdicts
+        .iter()
+        .map(|verdict| {
+            let claim = &document.claims[verdict.claim];
+            assert_eq!(
+                (claim.line, claim.anchors.len()),
+                (verdict.line, verdict.standings.len())
+            );
+            let standings: Vec<_> = verdict
+                .standings
+                .iter()
+                .map(|standing| standing.as_deref().unwrap_or("-"))
+                .collect();
+            (
+                claim.text.as_str(),
+                verdict.tier.as_deref(),
+                standings.join(" "),
+                verdict.failed,
+                verdict.findings.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("It moved.", Some("open"), "open".to_owned(), true, 1),
+            // yidam's spans are not this claim's anchors, so no standing is given to one.
+            ("It reads in feet.", Some("odd"), "-".to_owned(), false, 0),
+            // One of its cite lines has a fault.
+            ("Both hold.", None, "verified -".to_owned(), true, 0),
+            // No marker points to this footnote, so nothing is left to check.
+            ("", None, String::new(), true, 0),
+        ]
+    );
+    assert_eq!((report.claims, report.failing), (4, 3));
+}
+
+#[test]
 fn an_answer_in_a_footnote_reaches_yidam_and_a_stale_one_goes_to_its_line() {
     let repository = Repository::new();
     repository.write(

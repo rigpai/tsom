@@ -9,14 +9,16 @@ use std::collections::{BTreeMap, btree_map::Entry};
 use std::ops::Range;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use serde::Serialize;
 
+use crate::Error;
 use crate::manifest::Reach;
 use crate::parts::{self, Part};
 use crate::yaml;
 
 /// One node, and the words quoted from it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Anchor {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Anchor {
     /// The line of the cite line, from 1.
     pub line: usize,
     /// `<class>/<name>`, without `.yml`.
@@ -27,8 +29,8 @@ pub(crate) struct Anchor {
 }
 
 /// Why a claim stands although a cited paragraph refuses an inference.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Answer {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Answer {
     /// The line of `refusal:` in a footnote, or of the entry in YAML.
     pub line: usize,
     pub node: String,
@@ -37,8 +39,8 @@ pub(crate) struct Answer {
 }
 
 /// What the manuscript says, and the anchors that it rests on.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Claim {
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Claim {
     /// The line of the marker, or of the cite line when the anchor is in the flow.
     pub line: usize,
     pub text: String,
@@ -49,8 +51,11 @@ pub(crate) struct Claim {
     pub answers: Vec<Answer>,
     /// The reach that its document declares. The destinations may set a stricter one.
     pub reach: Reach,
-    /// Whether [`Page::faults`] holds a fault of this claim.
+    /// Whether its form has a fault. The check names it.
     pub broken: bool,
+    /// Where its first marker is in the text. A claim that no marker makes has none.
+    #[serde(skip)]
+    pub(crate) marker: Option<usize>,
 }
 
 /// A fault in an anchor's form.
@@ -177,26 +182,81 @@ pub(crate) fn frontmatter(text: &str) -> Option<Frontmatter> {
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    Markdown,
+    Yaml,
+}
+
+/// How a manuscript's file is read, by its name.
+pub(crate) fn format(file: &str) -> Result<Format, Error> {
+    match file.rsplit_once('.') {
+        Some((_, "md")) => Ok(Format::Markdown),
+        Some((_, "yml" | "yaml")) => Ok(Format::Yaml),
+        _ => Err(Error::NotBuilt {
+            place: file.to_owned(),
+            what: "a file that is neither Markdown nor YAML",
+        }),
+    }
+}
+
 pub(crate) fn read(text: &str) -> Page {
+    parse(text).page
+}
+
+/// A page, and what it was read from.
+pub(crate) struct Parsed<'a> {
+    text: &'a str,
+    pub page: Page,
+    /// The events after the frontmatter.
+    pub events: Vec<(Event<'a>, Range<usize>)>,
+    /// What tsom made of some events: by the first one, where the next event is, and what it is.
+    pub made: BTreeMap<usize, (usize, Made)>,
+    /// Where the frontmatter ends, or 0.
+    pub front: usize,
+}
+
+pub(crate) enum Made {
+    Anchor(Anchor),
+    Answer(Answer),
+}
+
+impl Parsed<'_> {
+    pub fn line(&self, at: usize) -> usize {
+        line_of(self.text, at)
+    }
+
+    /// The place after the end of the element that starts at `start`.
+    pub fn end_of(&self, start: usize) -> usize {
+        end_of(&self.events, start)
+    }
+}
+
+pub(crate) fn parse(text: &str) -> Parsed<'_> {
     let mut page = Page::default();
-    let mut start = 0;
+    let mut front_end = 0;
+    // A byte order mark is not a word. The first line may be a heading.
+    let mut start = text.len() - text.trim_start_matches('\u{feff}').len();
     if let Some(front) = frontmatter(text) {
         page = yaml::read_frontmatter(&text[front.keys]);
         // The keys start on the line after the fence.
         page.shift(1);
         start = front.end;
+        front_end = front.end;
     }
     let mut reader = Reader {
         text,
-        events: Parser::new_ext(&text[start..], Options::ENABLE_FOOTNOTES)
+        events: Parser::new_ext(&text[start..], OPTIONS)
             .into_offset_iter()
             .map(|(event, range)| (event, range.start + start..range.end + start))
             .collect(),
         page,
         prose: String::new(),
+        code: Vec::new(),
         markers: Vec::new(),
         sentences: Vec::new(),
         footnotes: BTreeMap::new(),
+        made: BTreeMap::new(),
     };
     reader.read();
     reader.page.claims.sort_by_key(|claim| claim.line);
@@ -204,8 +264,19 @@ pub(crate) fn read(text: &str) -> Page {
         .page
         .parts
         .extend(parts::sections(text, &reader.events));
-    reader.page
+    Parsed {
+        text,
+        page: reader.page,
+        events: reader.events,
+        made: reader.made,
+        front: front_end,
+    }
 }
+
+const OPTIONS: Options = Options::ENABLE_FOOTNOTES
+    .union(Options::ENABLE_GFM)
+    .union(Options::ENABLE_TABLES)
+    .union(Options::ENABLE_STRIKETHROUGH);
 
 struct Reader<'a> {
     text: &'a str,
@@ -213,17 +284,22 @@ struct Reader<'a> {
     page: Page,
     /// The words of the block being read, without its markup.
     prose: String,
+    /// Where code stands in `prose`.
+    code: Vec<Range<usize>>,
     /// The markers in `prose`.
     markers: Vec<Marker>,
     /// Every sentence that a marker ends.
     sentences: Vec<Sentence>,
     /// By the label in lower case, because Markdown matches a label in any case.
     footnotes: BTreeMap<String, Footnote>,
+    made: BTreeMap<usize, (usize, Made)>,
 }
 
 struct Marker {
     /// Where it stands in the prose.
     at: usize,
+    /// Where it stands in the text.
+    place: usize,
     line: usize,
     /// `None` when no footnote defines it.
     label: Option<String>,
@@ -231,6 +307,7 @@ struct Marker {
 
 struct Sentence {
     line: usize,
+    marker: usize,
     text: String,
     labels: Vec<Option<String>>,
 }
@@ -275,6 +352,9 @@ impl Reader<'_> {
                 let Some((line, anchor, next)) = self.cite_comment(at) else {
                     return self.end_of(at);
                 };
+                if let Some(anchor) = &anchor {
+                    self.made.insert(at, (next, Made::Anchor(anchor.clone())));
+                }
                 self.page.claims.push(Claim {
                     line,
                     // A block in the flow claims the node's own words.
@@ -307,11 +387,16 @@ impl Reader<'_> {
             }
             Event::FootnoteReference(label) => self.markers.push(Marker {
                 at: self.prose.len(),
+                place: range.start,
                 line: self.line(range.start),
                 label: Some(label.to_lowercase()),
             }),
             Event::Text(words) => return self.words(at, &words, &range),
-            Event::Code(words) => self.prose.push_str(&words),
+            Event::Code(words) => {
+                let from = self.prose.len();
+                self.prose.push_str(&words);
+                self.code.push(from..self.prose.len());
+            }
             Event::SoftBreak | Event::HardBreak => self.prose.push(' '),
             // A comment inside a paragraph. A cite line stands on a line of its own.
             Event::InlineHtml(html) if find_cite_comment(&html).is_some() => {
@@ -328,16 +413,11 @@ impl Reader<'_> {
     fn words(&mut self, at: usize, words: &str, range: &Range<usize>) -> usize {
         let line = self.line(range.start);
         let before = &self.text[..range.start];
-        let in_brackets = before.ends_with('[') && self.text[range.end..].starts_with(']');
-        // The parser gives a marker with no definition as three pieces of text: `[`, `^label` and `]`.
-        if in_brackets
-            && words.len() > 1
-            && words.starts_with('^')
-            && !words.contains(char::is_whitespace)
-        {
+        if is_undefined_marker(self.text, words, range) {
             self.prose.pop();
             self.markers.push(Marker {
                 at: self.prose.len(),
+                place: range.start - 1,
                 line,
                 label: None,
             });
@@ -397,10 +477,16 @@ impl Reader<'_> {
                                 }
                                 footnote.broken = true;
                             }
-                            (Ok(answer), Some(node)) => footnote.answers.push(Answer {
-                                node: String::clone(node),
-                                ..answer
-                            }),
+                            (Ok(answer), Some(node)) => {
+                                let answer = Answer {
+                                    node: String::clone(node),
+                                    ..answer
+                                };
+                                footnote.answers.push(answer.clone());
+                                // `next` is inside the answer's paragraph.
+                                let after = self.end_of(next - 1);
+                                self.made.insert(at, (after, Made::Answer(answer)));
+                            }
                             (Err(slip), _) => slips.push(slip),
                             (Ok(_), None) => {}
                         }
@@ -432,8 +518,13 @@ impl Reader<'_> {
                 }
                 _ => None,
             };
+            let first = at;
             at += 1;
             if let Some((_, anchor, next)) = found {
+                if let Some(anchor) = &anchor {
+                    self.made
+                        .insert(first, (next, Made::Anchor(anchor.clone())));
+                }
                 footnote.broken |= anchor.is_none();
                 node = anchor.as_ref().map(|anchor| anchor.node.clone());
                 footnote.anchors.extend(anchor);
@@ -548,6 +639,7 @@ impl Reader<'_> {
     /// Ends a block of prose, and takes the sentence that each marker in it ends.
     fn end_block(&mut self) {
         let prose = std::mem::take(&mut self.prose);
+        let code = std::mem::take(&mut self.code);
         let mut last = None;
         for marker in std::mem::take(&mut self.markers) {
             match self.sentences.last_mut() {
@@ -559,7 +651,8 @@ impl Reader<'_> {
                 }
                 _ => self.sentences.push(Sentence {
                     line: marker.line,
-                    text: last_sentence(&prose[..marker.at]),
+                    marker: marker.place,
+                    text: last_sentence(&prose[..marker.at], &code),
                     labels: vec![marker.label],
                 }),
             }
@@ -573,6 +666,7 @@ impl Reader<'_> {
             let mut claim = Claim {
                 line: sentence.line,
                 text: sentence.text,
+                marker: Some(sentence.marker),
                 ..Claim::default()
             };
             let mut seen = Vec::new();
@@ -617,25 +711,42 @@ impl Reader<'_> {
         }
     }
 
-    /// The place after the end of the element that starts at `start`.
     fn end_of(&self, start: usize) -> usize {
-        let mut depth = 0;
-        for (at, (event, _)) in self.events.iter().enumerate().skip(start) {
-            match event {
-                Event::Start(_) => depth += 1,
-                Event::End(_) => depth -= 1,
-                _ => {}
-            }
-            if depth == 0 {
-                return at + 1;
-            }
-        }
-        self.events.len()
+        end_of(&self.events, start)
     }
 
     fn line(&self, at: usize) -> usize {
-        self.text[..at].matches('\n').count() + 1
+        line_of(self.text, at)
     }
+}
+
+fn end_of(events: &[(Event, Range<usize>)], start: usize) -> usize {
+    let mut depth = 0;
+    for (at, (event, _)) in events.iter().enumerate().skip(start) {
+        match event {
+            Event::Start(_) => depth += 1,
+            Event::End(_) => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return at + 1;
+        }
+    }
+    events.len()
+}
+
+fn line_of(text: &str, at: usize) -> usize {
+    text[..at].matches('\n').count() + 1
+}
+
+/// Whether `words` are the label of a marker that no footnote defines. The parser gives such a marker as three pieces of
+/// text: `[`, `^label` and `]`.
+pub(crate) fn is_undefined_marker(text: &str, words: &str, range: &Range<usize>) -> bool {
+    text[..range.start].ends_with('[')
+        && text[range.end..].starts_with(']')
+        && words.len() > 1
+        && words.starts_with('^')
+        && !words.contains(char::is_whitespace)
 }
 
 const REFERENCE: &str = "a reference to a source";
@@ -716,12 +827,17 @@ fn find_cite_comment(html: &str) -> Option<usize> {
 }
 
 /// The last sentence of `prose`. It decides what a report shows, and never a verdict.
+fn last_sentence(prose: &str, code: &[Range<usize>]) -> String {
+    let start = sentence_starts(prose, code).last().copied();
+    flatten(&prose[start.unwrap_or(0)..])
+}
+
+/// Where each sentence of `prose` starts, after the first.
 ///
-/// A full stop after a single letter is an initial, and one before a lower-case word ends no sentence.
-fn last_sentence(prose: &str) -> String {
+/// A full stop after a single letter is an initial. One before a lower-case word, or in code, ends no sentence.
+pub(crate) fn sentence_starts(prose: &str, code: &[Range<usize>]) -> Vec<usize> {
     const CLOSERS: [char; 7] = ['"', '\'', '”', '’', ')', ']', '»'];
-    let prose = prose.trim();
-    let mut start = 0;
+    let mut starts = Vec::new();
     for (at, stop) in prose.match_indices(['.', '?', '!', '…']) {
         let after = prose[at + stop.len()..].trim_start_matches(CLOSERS);
         let next = after.trim_start();
@@ -731,11 +847,16 @@ fn last_sentence(prose: &str) -> String {
             .unwrap_or_default();
         let is_initial =
             stop == "." && word.chars().count() == 1 && word.starts_with(char::is_alphabetic);
-        if next.len() < after.len() && !next.starts_with(char::is_lowercase) && !is_initial {
-            start = prose.len() - next.len();
+        if !next.is_empty()
+            && next.len() < after.len()
+            && !next.starts_with(char::is_lowercase)
+            && !is_initial
+            && !code.iter().any(|code| code.contains(&at))
+        {
+            starts.push(prose.len() - next.len());
         }
     }
-    flatten(&prose[start..])
+    starts
 }
 
 pub(crate) fn flatten(text: &str) -> String {
@@ -1351,7 +1472,7 @@ mod tests {
             ("Été. Élan … fin!", "Élan … fin!"),
             ("", ""),
         ] {
-            assert_eq!(last_sentence(prose), last);
+            assert_eq!(last_sentence(prose, &[]), last);
         }
     }
 }

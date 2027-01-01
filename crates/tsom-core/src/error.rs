@@ -31,6 +31,9 @@ pub enum Error {
     #[error("tsom.toml names no work, so there is nothing to check")]
     NoWork,
 
+    #[error("no work in tsom.toml names `{0}`, so tsom does not open it")]
+    NotInAWork(String),
+
     #[error("the work `{work}` names `{pattern}`, and {reason}")]
     Pattern {
         work: String,

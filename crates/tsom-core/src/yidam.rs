@@ -32,7 +32,18 @@ pub(crate) struct Version {
 #[derive(Debug, Deserialize)]
 pub(crate) struct Derivation {
     pub path: String,
+    /// The weakest standing beneath the claim.
+    pub tier: Option<String>,
+    /// One for each citation, in its order.
+    #[serde(default)]
+    pub spans: Vec<Span>,
     pub findings: Vec<Finding>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct Span {
+    pub node: String,
+    pub standing: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

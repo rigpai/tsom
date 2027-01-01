@@ -15,7 +15,7 @@ pub(crate) const FILE: &str = "tsom.toml";
 /// How far a claim travels, weakest first. The names are yidam's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum Reach {
+pub enum Reach {
     #[default]
     Internal,
     Attributed,
