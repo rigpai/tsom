@@ -24,6 +24,20 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 | [`app`](app) | The desktop app: a React page in a [Tauri](https://tauri.app) window, with the engine built in |
 | [`docs/rfcs`](docs/rfcs) | The design, and [how a design changes](docs/rfcs/README.md) |
 
+## Desktop design
+
+The app uses [tsom v0.9.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.9.0).
+The [vendored bundle](vendor/tsom) supplies the layout, fonts, theme and Folio artwork.
+The page loads its assets locally. It shows the engine version. It does not edit a manuscript yet.
+
+To update, verify the tsom archive against the release’s `SHA256SUMS`. Replace `vendor/tsom` with the
+extracted directory. For Tauri, save the app icon with an opaque alpha channel. Run these from the root:
+
+```sh
+magick vendor/tsom/design/assets/app-icon-512.png -strip PNG32:app/src-tauri/icons/icon.png
+mise run check:app
+```
+
 ## Check a manuscript
 
 You need a corpus and its yidam. Run these in the corpus's repository:
@@ -104,7 +118,7 @@ mise run dev     # start the app
 | --- | --- |
 | `mise run check` | Runs the three tasks below |
 | `mise run check:engine` | Checks the Rust formatting, then lints and tests the engine and the `tsom` command |
-| `mise run check:app` | Typechecks, lints and builds the app's page, then lints the app's Rust side |
+| `mise run check:app` | Verifies the design files, then typechecks, lints and builds the app's page, then lints the app's Rust side |
 | `mise run check:deny` | Checks every Rust dependency for advisories, licenses and sources |
 | `mise run dev` | Starts the app, and reloads it when a file changes |
 
@@ -125,8 +139,7 @@ runs the command.
 
 - **The app's identifier** is `ai.rigp.tsom`, in `app/src-tauri/tauri.conf.json`. The system keys the app's saved data
   to it.
-- **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) is a plain grey square, because Tauri
-  needs a file there to compile.
+- **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) uses the light Folio app icon.
 - **MPL-2.0 is allowed for five named crates** in [`deny.toml`](deny.toml): `cssparser`, `cssparser-macros`,
   `dtoa-short`, `option-ext` and `selectors`. Tauri brings them in.
 - **Only the owner moves an RFC to `Accepted` or `Rejected`**, in [`docs/rfcs/README.md`](docs/rfcs/README.md).
@@ -137,8 +150,6 @@ Settle the identifier and the icon before any release.
 
 - **The rest of the RFC's build order.** Step 1 still needs tsom to fetch a yidam
   when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4).
-- **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
-  [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
   `rigpai/infrastructure`.
 - **An installer.** `bundle.active` is `false` in `tauri.conf.json`. Signing and updates are not set up.

@@ -37,6 +37,7 @@ description = "Typecheck, lint and build the app's page, then lint the app's Rus
 depends = ["setup"]
 dir = "app"
 run = [
+  "cd ../vendor/tsom && shasum -a 256 --check SHA256SUMS",
   "npm run -s typecheck",
   "npm run -s lint",
   "npm run -s build",
