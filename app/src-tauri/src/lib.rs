@@ -4,10 +4,12 @@
 //! its own, so the window never waits for it.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::async_runtime::spawn_blocking;
-use tauri_plugin_dialog::DialogExt;
-use tsom_core::{CheckReport, Document, Error, Evidence, Project};
+use tauri::{Manager, State, Window, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tsom_core::{Change, CheckReport, Document, Error, Evidence, Project};
 
 /// Asks the writer for a folder. `None` when they choose none.
 #[tauri::command]
@@ -40,6 +42,73 @@ async fn evidence(root: PathBuf, node: String, span: String) -> Result<Evidence,
     ask(move || tsom_core::evidence(&root, &node, &span)).await
 }
 
+#[tauri::command]
+async fn save(
+    root: PathBuf,
+    file: String,
+    version: String,
+    changes: Vec<Change>,
+) -> Result<Document, String> {
+    ask(move || tsom_core::save(&root, &file, &version, &changes)).await
+}
+
+/// Whether the page holds words that no file has.
+#[derive(Default)]
+struct Held(AtomicBool);
+
+#[tauri::command]
+fn hold_window(is_held: bool, held: State<'_, Held>) {
+    held.0.store(is_held, Ordering::Relaxed);
+}
+
+/// Asks before a window closes over words that no file has. It asks here and not on the page, so that a page that no
+/// longer answers cannot keep its window open.
+fn ask_before_closing(window: &Window, event: &WindowEvent) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
+        return;
+    };
+    if !window.state::<Held>().0.load(Ordering::Relaxed) {
+        return;
+    }
+    api.prevent_close();
+    let closing = window.clone();
+    window
+        .dialog()
+        .message("If you close tsom now, they are lost.")
+        .title("Your changes are not saved")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Close without saving".to_owned(),
+            "Keep writing".to_owned(),
+        ))
+        .parent(window)
+        .show(move |is_closing| {
+            if is_closing {
+                // The app then ends, so nothing is left to tell.
+                closing.destroy().ok();
+            }
+        });
+}
+
+/// The app's menu. The system's own Quit ends an app at once, so this one closes the windows, and each can ask first.
+#[cfg(target_os = "macos")]
+fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    if let Some(first) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        let last = first.items()?.len() - 1;
+        first.remove_at(last)?;
+        first.append(&MenuItem::with_id(
+            app,
+            "quit",
+            "Quit tsom",
+            true,
+            Some("Cmd+Q"),
+        )?)?;
+    }
+    Ok(menu)
+}
+
 /// Asks the engine, and gives the page its answer or its reason.
 async fn ask<T: Send + 'static>(
     call: impl FnOnce() -> Result<T, Error> + Send + 'static,
@@ -56,14 +125,27 @@ async fn ask<T: Send + 'static>(
 ///
 /// Panics when the system cannot start the app.
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu).on_menu_event(|app, event| {
+        if event.id() == "quit" {
+            for window in app.webview_windows().values() {
+                window.close().ok();
+            }
+        }
+    });
+    builder
+        .manage(Held::default())
+        .on_window_event(ask_before_closing)
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             choose_folder,
             open_project,
             read_document,
             check,
-            evidence
+            evidence,
+            save,
+            hold_window
         ])
         .run(tauri::generate_context!())
         .expect("the app starts");

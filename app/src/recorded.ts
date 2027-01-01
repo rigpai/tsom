@@ -1,5 +1,6 @@
 import recording from '../example/recorded/engine.json';
 import type {
+	Change,
 	CheckReport,
 	Engine,
 	Evidence,
@@ -13,6 +14,13 @@ interface Recording {
 	check: CheckReport;
 	/** By the node, a line break and the quoted words. */
 	evidence: Record<string, Evidence>;
+	/** What the engine made of each edit in `app/example/edits.json`. */
+	saves: {
+		file: string;
+		version: string;
+		changes: Change[];
+		document: ManuscriptDocument;
+	}[];
 }
 
 // TypeScript reads each word in a JSON file as any string, so it cannot see that the shapes agree.
@@ -29,6 +37,17 @@ async function find<T>(
 	}
 	return answer;
 }
+
+/** The same text for two values that differ only in the order of their keys. */
+const inOrder = (value: unknown) =>
+	JSON.stringify(value, (_, one: unknown) => {
+		if (typeof one !== 'object' || one === null || Array.isArray(one)) {
+			return one;
+		}
+		const entries = Object.entries(one);
+		entries.sort();
+		return Object.fromEntries(entries);
+	});
 
 /** Says what the engine said of `app/example`, so that the page works in a browser and in its tests. */
 export const recordedEngine: Engine = {
@@ -47,4 +66,15 @@ export const recordedEngine: Engine = {
 			`${node}\n${span}`,
 			`\`${node}\` is not in the recording`,
 		),
+	save: async (_root, file, version, changes) => {
+		const asked = inOrder([file, version, changes]);
+		const answer = recorded.saves.find(
+			(save) => inOrder([save.file, save.version, save.changes]) === asked,
+		);
+		if (answer === undefined) {
+			throw new Error('The recording does not hold this change.');
+		}
+		return answer.document;
+	},
+	holdWindow: async () => {},
 };

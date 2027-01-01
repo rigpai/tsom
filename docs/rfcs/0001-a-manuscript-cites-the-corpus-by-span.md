@@ -504,7 +504,8 @@ word.
     notarization.
 12. **Answered: all of it but the words that the writer changed.** How much of a hand-written file the app can keep byte
     for byte. The engine puts back only the blocks that changed (step 2 in pieces).
-13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
+13. **Answered: ProseMirror.** The rich text engine. It holds a document to a schema, and it runs under the app's content
+    policy in the web views of macOS and Linux (step 2 in pieces).
 14. Where tsom reads the corpus's pin of yidam from (section 9). A corpus can name a version in `mise.toml`, with its
     hashes in `mise.lock`.
 15. How much text a tag covers: its sentence, as yidam reads it, or its paragraph, as the affordability corpus's gate
@@ -562,6 +563,24 @@ Each piece is one pull request, and the app is usable after each from the second
 - The page shows a table, a list, a code block, an image, raw HTML or frontmatter as it is in the file. These are not
   editable in step 2.
 
+**How the page is edited (2.4)**
+
+- ProseMirror holds the headings, paragraphs, quotations and rules. Every other block, each anchor in the flow and each
+  footnote is one piece: the writer can move, copy or delete it, and cannot type in it.
+- The page compares its blocks with the file's and sends only those that differ. With nothing to send, it saves nothing.
+- After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next one.
+- An undo can go back past a save, and it changes the file only at the next save. There is one exception. When a save
+  takes a piece that cannot be edited out of the file, the page forgets what came before. It never knew how that piece
+  was written, so it could not put it back.
+- A claim keeps its verdict only while the check has read the text in the file. After a save the check runs again.
+- A paste keeps only what the page can hold. A footnote's marker stays on its own page, and an anchor from another page
+  arrives as a quotation. So a paste never adds an anchor that the writer did not choose there.
+- The engine says when it would refuse every change to a file, and why. The page then shows the file and does not let
+  the writer type.
+- The app asks before it drops words that are not saved: when another document or folder opens, when the window closes,
+  and at Quit in the app's menu. macOS gives the app no chance to ask at Quit in the Dock, at log-out or at shutdown.
+- "Check again" keeps words that are not saved.
+
 **How the evidence panel is filled (2.2)**
 
 | It shows | From |
@@ -582,8 +601,9 @@ entries of a whole node, and not of one passage, so the panel says that the pass
   and one refusal, with no answer, tier or finding. Its page style is for sentences that are buttons, and not for text
   that a person edits. The app builds its own panel from the bundle's parts. What it needed goes to `rigpai/design` as a
   list afterwards.
-- ProseMirror holds the page in 2.4. Its first task is to run under the app's content policy, in the web view of macOS
-  and of Linux. If it cannot, the piece stops there.
+- ProseMirror holds the page in 2.4. It was tried first under the app's content policy, in the web view of macOS and of
+  Linux (WebKitGTK 2.52). Typing, formatting, undo and paste worked in both, and the policy blocked nothing of it.
+- The toolbar, the questions and the notices are the bundle's `Select`, `Button`, `Tooltip`, `Dialog` and `Toast`.
 - The page gets tests of its own, in the `check:app` task. A recorded project stands in for the engine, so the page can
   be seen and tested in a browser. The project is `app/example`, and it is invented. A test holds the recording to what
   the engine says.

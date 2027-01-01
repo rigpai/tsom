@@ -1,0 +1,198 @@
+[
+	{
+		"file": "memo/summer-flow.md",
+		"changes": [
+			{
+				"from": 0,
+				"to": 2,
+				"blocks": [
+					{
+						"kind": "heading",
+						"level": 1,
+						"runs": [
+							{
+								"kind": "words",
+								"text": "The river is ",
+								"marks": []
+							},
+							{
+								"kind": "words",
+								"text": "lower",
+								"marks": [
+									{
+										"kind": "strong"
+									}
+								]
+							},
+							{
+								"kind": "words",
+								"text": " in summer",
+								"marks": []
+							}
+						]
+					},
+					{
+						"kind": "paragraph",
+						"runs": [
+							{
+								"kind": "words",
+								"text": "The lake drains to the mill through ten miles of river. This memo asks what happened to its ",
+								"marks": []
+							},
+							{
+								"kind": "words",
+								"text": "summer",
+								"marks": [
+									{
+										"kind": "emphasis"
+									}
+								]
+							},
+							{
+								"kind": "words",
+								"text": " flow, and what the town can say about it.",
+								"marks": []
+							}
+						]
+					}
+				]
+			},
+			{
+				"from": 3,
+				"to": 4,
+				"blocks": [
+					{
+						"kind": "paragraph",
+						"runs": [
+							{
+								"kind": "words",
+								"text": "The gage at the outlet moved once, and the move did not change what it reads.",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "gage"
+							},
+							{
+								"kind": "words",
+								"text": " August flow fell by nearly a third in thirty years,",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "flow"
+							},
+							{
+								"kind": "words",
+								"text": " and the river may be dry by 2060.",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "dry"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"file": "memo/summer-flow.md",
+		"changes": [
+			{
+				"from": 1,
+				"to": 2,
+				"blocks": [
+					{
+						"kind": "quote",
+						"paragraphs": [
+							[
+								{
+									"kind": "words",
+									"text": "The lake drains to the mill through nine miles of river. This memo asks what happened to its ",
+									"marks": []
+								},
+								{
+									"kind": "words",
+									"text": "summer",
+									"marks": [
+										{
+											"kind": "emphasis"
+										}
+									]
+								},
+								{
+									"kind": "words",
+									"text": " flow, and what the town can say about it.",
+									"marks": []
+								}
+							]
+						]
+					}
+				]
+			},
+			{
+				"from": 7,
+				"to": 9,
+				"blocks": [
+					{
+						"kind": "heading",
+						"level": 2,
+						"runs": [
+							{
+								"kind": "words",
+								"text": "Causes",
+								"marks": []
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"file": "memo/summer-flow.md",
+		"changes": [
+			{
+				"from": 1,
+				"to": 2,
+				"blocks": [
+					{
+						"kind": "paragraph",
+						"runs": [
+							{
+								"kind": "words",
+								"text": "The lake drains to the mill through nine miles of river. This memo asks what happened to its ",
+								"marks": []
+							},
+							{
+								"kind": "words",
+								"text": "summer",
+								"marks": [
+									{
+										"kind": "emphasis"
+									}
+								]
+							},
+							{
+								"kind": "words",
+								"text": " flow, and what the town can say about it. ",
+								"marks": []
+							}
+						]
+					},
+					{
+						"kind": "kept",
+						"block": 7
+					}
+				]
+			},
+			{
+				"from": 7,
+				"to": 8,
+				"blocks": []
+			}
+		]
+	}
+]

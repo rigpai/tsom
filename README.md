@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app reads a
-> manuscript beside its sources. It does not edit one yet.
+> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app shows a
+> manuscript beside its sources, and edits its text. It does not add an anchor yet.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -120,7 +120,7 @@ finding, with its file and line.
 - **Change your own code too.** If a script or a test reads the older keys, it fails after the change.
 - **A quote may fail after that.** yidam wants the node's exact words, with their bold and links.
 
-## Read a manuscript in the app
+## Read and edit a manuscript in the app
 
 Start the app with `mise run dev`, then open the folder of a corpus whose `tsom.toml` names a work.
 
@@ -131,10 +131,21 @@ Start the app with `mise run dev`, then open the folder of a corpus whose `tsom.
 - **The panel shows yidam's verdict:** the tier of the claim, the standing of each anchor, every finding, and whether
   the claim is strong enough for each destination.
 - **`!` marks a claim that the check failed.** The list of documents counts them.
-- **The check runs when you open a folder**, and when you choose "Check again". Do that after you change a file in
-  another program.
-- **The app writes nothing but the build folder `.tsom`.** A table, a list or other Markdown that the page does not draw
-  is shown as it is in the file.
+- **The check runs when you open a folder**, after each save, and when you choose "Check again". Do that after you change
+  a file in another program.
+
+Type in the page to edit it. The toolbar sets the style of a paragraph, and has bold, italic, strikethrough and code.
+
+- **Nothing is written until you save**, with the Save button, Cmd-S or Ctrl-S. Then only the lines that you edited
+  change. Git is the only history, so commit your work first.
+- **You can move or delete an anchor, a footnote, a table or a list, and not edit it.** Click it to choose it. Change its
+  words in another program for now.
+- **After you save without one of these, an undo cannot bring it back.** Git can.
+- **The app says why when it cannot save.** Your words stay on the page. If another program changed the file, copy what
+  you wrote before you open the file again.
+- **The app asks before it drops words that are not saved.** On macOS it cannot ask when you quit from the Dock, log out
+  or shut down.
+- **A YAML file is shown, and not edited.**
 
 ## Work on it
 
@@ -161,7 +172,8 @@ runs the command.
 
 **To see the page in a browser**, run `npm run dev` in `app/`. There is no engine in a browser, so the page shows the
 invented project in [`app/example`](app/example), as the engine recorded it. The page's tests read the same recording.
-When you change the example or an answer of the engine, record it again with a real yidam:
+A save there works only for the edits in [`app/example/edits.json`](app/example/edits.json), which the tests make.
+When you change the example, those edits or an answer of the engine, record it again with a real yidam:
 
 ```sh
 TSOM_RECORD_WITH=/path/to/yidam mise run record

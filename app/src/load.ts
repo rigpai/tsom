@@ -4,7 +4,8 @@ import { useCallback, useRef, useState } from 'react';
 export type Load<T> =
 	| { state: 'none' }
 	| { state: 'loading' }
-	| { state: 'ready'; value: T }
+	/** `isOld` while the answer to a quiet question is on its way. */
+	| { state: 'ready'; value: T; isOld?: boolean }
 	| { state: 'failed'; reason: string };
 
 /** An error's own words. A command of the app refuses with a string. */
@@ -25,9 +26,11 @@ export function useLoad<T>(): [
 	const start = useCallback(async (ask: () => Promise<T>, isQuiet = false) => {
 		last.current += 1;
 		const turn = last.current;
-		if (!isQuiet) {
-			setLoad({ state: 'loading' });
-		}
+		setLoad((now) =>
+			isQuiet && now.state === 'ready'
+				? { ...now, isOld: true }
+				: { state: 'loading' },
+		);
 		let next: Load<T>;
 		try {
 			next = { state: 'ready', value: await ask() };

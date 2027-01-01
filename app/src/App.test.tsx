@@ -15,7 +15,27 @@ import { recorded, recordedEngine } from './recorded.ts';
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const panel = () =>
 	within(screen.getByRole('complementary', { name: 'Evidence' }));
-const claim = (name: string | RegExp) => screen.getByRole('link', { name });
+/** The first piece of the claim whose words begin so. */
+function claim(name: RegExp): HTMLElement {
+	const pieces = [...document.querySelectorAll<HTMLElement>('.app-claim')];
+	const words = (one: HTMLElement) =>
+		pieces
+			.filter(
+				(piece) =>
+					piece === one ||
+					(one.dataset['claim'] !== undefined &&
+						piece.dataset['claim'] === one.dataset['claim']),
+			)
+			.map((piece) => piece.textContent)
+			.join('');
+	const found = pieces.find(
+		(piece) => piece.id !== '' && name.test(words(piece)),
+	);
+	if (found === undefined) {
+		throw new Error(`no claim ${name}`);
+	}
+	return found;
+}
 
 /** Opens the recorded project at one of its documents, with any part of the engine changed. */
 async function open(title: string | RegExp, changes: Partial<Engine> = {}) {
@@ -167,7 +187,10 @@ describe('the page', () => {
 		);
 		const failed = screen
 			.getAllByTitle('The check failed this claim')
-			.map((mark) => mark.previousElementSibling?.id);
+			.map((mark) => {
+				const before = mark.previousElementSibling as HTMLElement | null;
+				return before?.id || `claim-${before?.dataset['claim']}`;
+			});
 		expect(failed).toEqual(
 			recorded.check.verdicts
 				.filter(
@@ -179,7 +202,8 @@ describe('the page', () => {
 
 	it('opens no address of the manuscript', async () => {
 		await open(MEMO);
-		const links = screen.getAllByRole('link');
+		const links = [...document.querySelectorAll('[href]')];
+		expect(links.length).toBeGreaterThan(0);
 		expect(
 			links.every((link) => link.getAttribute('href')?.startsWith('#')),
 		).toBe(true);
@@ -198,7 +222,7 @@ describe('the page', () => {
 
 	it('lists the claims of a YAML file before the file as it is', async () => {
 		await open('Examined and not used');
-		fireEvent.click(claim('No count of the east shore wells was found.'));
+		fireEvent.click(claim(/^No count of the east shore wells was found\.$/));
 		expect(panel().getByText(/rests on nothing/)).toBeTruthy();
 		expect(screen.getByText(/^title: Examined and not used/)).toBeTruthy();
 	});

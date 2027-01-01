@@ -11,7 +11,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use tsom_core::{Content, Note};
+use tsom_core::{Change, Content, Note};
 
 /// Where the recording says that the project is.
 const ROOT: &str = "/example";
@@ -61,6 +61,7 @@ fn answers(root: &Path) -> Value {
         }
         documents.insert(listed.file.clone(), document);
     }
+    let saves = saves(root);
     let mut project = serde_json::to_value(project).unwrap();
     project["root"] = ROOT.into();
     project["name"] = "example".into();
@@ -69,7 +70,28 @@ fn answers(root: &Path) -> Value {
         "documents": documents,
         "check": check,
         "evidence": evidence,
+        "saves": saves,
     })
+}
+
+/// Each edit of `app/example/edits.json`, made to the files as they were, and the document that the engine gave back.
+///
+/// The page's tests make the same edits, and hold what the page sends to the same file.
+fn saves(root: &Path) -> Vec<Value> {
+    let edits: Vec<Value> =
+        serde_json::from_str(&fs::read_to_string(root.join("edits.json")).unwrap()).unwrap();
+    edits
+        .into_iter()
+        .map(|edit| {
+            let file = edit["file"].as_str().unwrap();
+            let changes: Vec<Change> = serde_json::from_value(edit["changes"].clone()).unwrap();
+            let text = fs::read_to_string(root.join(file)).unwrap();
+            let version = tsom_core::read_document(root, file).unwrap().version;
+            let saved = tsom_core::save(root, file, &version, &changes).unwrap();
+            fs::write(root.join(file), text).unwrap();
+            json!({"file": file, "version": version, "changes": edit["changes"], "document": saved})
+        })
+        .collect()
 }
 
 /// Puts [`ROOT`] in yidam's words for the folder that the recording was made in.
@@ -141,7 +163,7 @@ fn the_recorded_project_is_what_the_engine_says() {
         return;
     }
     let expected: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
-    for part in ["project", "documents", "check", "evidence"] {
+    for part in ["project", "documents", "check", "evidence", "saves"] {
         assert_eq!(
             found[part], expected[part],
             "{part}: `mise run record` records it again"

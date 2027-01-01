@@ -10,9 +10,10 @@ import type {
 	Sentence,
 	Verdict,
 } from './engine.ts';
+import { partsOf } from './page.ts';
 
 /** What every part of the page needs to draw a claim. */
-interface Reading {
+export interface Reading {
 	document: ManuscriptDocument;
 	/** `null` when the check gave none for this text. */
 	verdicts: Verdict[] | null;
@@ -20,21 +21,17 @@ interface Reading {
 	onSelect: (claim: number) => void;
 }
 
-/** The document, with each claim to choose. */
-export function Manuscript(reading: Reading) {
-	return (
-		<article className="ts-manuscript" aria-label="Manuscript">
-			{reading.document.blocks.map((block) => (
-				<BlockView key={block.start} block={block} reading={reading} />
-			))}
-		</article>
-	);
-}
-
 export const idOfClaim = (claim: number) => `claim-${claim}`;
-export const idOfBlock = (block: Block) => `line-${block.line}`;
+export const idOfLine = (line: number) => `line-${line}`;
 
-function BlockView({ block, reading }: { block: Block; reading: Reading }) {
+/** A block that the writer cannot edit: an anchor in the flow, a footnote, or a part shown as it is in the file. */
+export function KeptBlock({
+	block,
+	reading,
+}: {
+	block: Block;
+	reading: Reading;
+}) {
 	const placed = claimsIn(block.content, block.claims);
 	return (
 		<>
@@ -50,13 +47,6 @@ function BlockView({ block, reading }: { block: Block; reading: Reading }) {
 /** The claims that the block shows at their own words. */
 function claimsIn(content: Content, claims: number[]): Set<number> {
 	switch (content.kind) {
-		case 'heading':
-		case 'paragraph':
-			return new Set(content.sentences.flatMap((sentence) => sentence.claims));
-		case 'quote':
-			return new Set(
-				content.paragraphs.flat().flatMap((sentence) => sentence.claims),
-			);
 		case 'footnote':
 			return new Set(
 				content.notes.flatMap((note) =>
@@ -67,8 +57,7 @@ function claimsIn(content: Content, claims: number[]): Set<number> {
 			);
 		case 'anchor':
 			return new Set(claims.slice(0, 1));
-		case 'rule':
-		case 'as_is':
+		default:
 			return new Set();
 	}
 }
@@ -76,37 +65,6 @@ function claimsIn(content: Content, claims: number[]): Set<number> {
 function ContentView({ block, reading }: { block: Block; reading: Reading }) {
 	const { content } = block;
 	switch (content.kind) {
-		case 'heading': {
-			// The styles of the bundle know a title and a heading. The level still says how deep it is.
-			const Tag = `h${content.level}` as 'h1';
-			return (
-				<Tag
-					id={idOfBlock(block)}
-					className={content.level === 1 ? 'ds-title' : 'ds-heading'}
-					data-level={content.level}
-				>
-					<Sentences sentences={content.sentences} reading={reading} />
-				</Tag>
-			);
-		}
-		case 'paragraph':
-			return (
-				<p>
-					<Sentences sentences={content.sentences} reading={reading} />
-				</p>
-			);
-		case 'quote':
-			return (
-				<blockquote>
-					{content.paragraphs.map((sentences, at) => (
-						<p key={at}>
-							<Sentences sentences={sentences} reading={reading} />
-						</p>
-					))}
-				</blockquote>
-			);
-		case 'rule':
-			return <hr />;
 		case 'anchor':
 			return (
 				<AnchorInFlow
@@ -117,24 +75,21 @@ function ContentView({ block, reading }: { block: Block; reading: Reading }) {
 			);
 		case 'footnote':
 			return (
-				<>
-					<details className="app-footnote">
-						<summary>
-							Footnote {content.label}
-							<NodesOf notes={content.notes} />
-						</summary>
-						{content.notes.map((note, at) => (
-							<NoteView key={at} note={note} reading={reading} />
-						))}
-					</details>
-				</>
+				<details className="app-footnote">
+					<summary>
+						Footnote {content.label}
+						<NodesOf notes={content.notes} />
+					</summary>
+					{content.notes.map((note, at) => (
+						<NoteView key={at} note={note} reading={reading} />
+					))}
+				</details>
 			);
 		case 'as_is':
-			return (
-				<>
-					<pre className="app-as-is">{content.text.trimEnd()}</pre>
-				</>
-			);
+			return <pre className="app-as-is">{content.text.trimEnd()}</pre>;
+		default:
+			// The editor shows every other block by itself.
+			return null;
 	}
 }
 
@@ -229,39 +184,6 @@ function Sentences({
 	return sentences.map((sentence, at) => (
 		<SentenceView key={at} sentence={sentence} reading={reading} />
 	));
-}
-
-/** The words that one marker supports, back to the marker before it. */
-interface Part {
-	runs: Run[];
-	claim: number | null;
-}
-
-function partsOf(sentence: Sentence): Part[] {
-	const parts: Part[] = [];
-	let runs: Run[] = [];
-	for (const run of sentence.runs) {
-		const last = parts.at(-1);
-		if (
-			run.kind === 'marker' &&
-			run.claim === null &&
-			runs.length === 0 &&
-			last
-		) {
-			// It stands beside the marker before it, and supports the same words.
-			last.runs.push(run);
-			continue;
-		}
-		runs.push(run);
-		if (run.kind === 'marker' && run.claim !== null) {
-			parts.push({ runs, claim: run.claim });
-			runs = [];
-		}
-	}
-	if (runs.length > 0) {
-		parts.push({ runs, claim: null });
-	}
-	return parts;
 }
 
 function SentenceView({

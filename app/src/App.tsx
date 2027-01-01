@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import logo from '../../vendor/tsom/design/assets/logo.svg?no-inline';
 import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
-import { Button } from '../../vendor/tsom/design/index.js';
+import { Button, Dialog, Toast } from '../../vendor/tsom/design/index.js';
+import { Editor, type Writing } from './Editor.tsx';
 import { EvidencePanel, FindingView } from './EvidencePanel.tsx';
 import type {
 	CheckReport,
@@ -10,8 +11,8 @@ import type {
 	Project,
 } from './engine.ts';
 import { Guide } from './Guide.tsx';
+import { idOfClaim } from './Kept.tsx';
 import { type Load, reasonOf, useLoad } from './load.ts';
-import { idOfClaim, Manuscript } from './Manuscript.tsx';
 import { Outline } from './Outline.tsx';
 import { findingsOfFile, verdictsOf } from './verdicts.ts';
 
@@ -23,6 +24,56 @@ export function App({ engine }: { engine: Engine }) {
 	const [turn, setTurn] = useState(0);
 	const [document, askDocument] = useLoad<ManuscriptDocument>();
 	const [report, askReport] = useLoad<CheckReport>();
+	const writing = useRef<Writing>(null);
+	/** Whether the page holds changes that the file does not. */
+	const [isDirty, setDirty] = useState(false);
+	const [refusal, setRefusal] = useState<string | null>(null);
+	/** What the writer asked for, and would lose their changes by. */
+	const [waiting, setWaiting] = useState<(() => void) | null>(null);
+
+	useEffect(() => {
+		void engine.holdWindow(isDirty);
+	}, [engine, isDirty]);
+
+	/** Saves, and says whether it did. */
+	async function save(): Promise<boolean> {
+		setRefusal(null);
+		try {
+			await writing.current?.save();
+			return true;
+		} catch (error) {
+			setRefusal(reasonOf(error));
+			return false;
+		}
+	}
+
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if ((event.metaKey || event.ctrlKey) && event.key === 's') {
+				event.preventDefault();
+				void save();
+			}
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	});
+
+	/** Does what the writer asked for, once their changes are saved or given up. */
+	function leave(next: () => void) {
+		if (isDirty) {
+			setRefusal(null);
+			setWaiting(() => next);
+		} else {
+			next();
+		}
+	}
+
+	function close() {
+		setDirty(false);
+		setRefusal(null);
+		setWaiting(null);
+		waiting?.();
+	}
 
 	function show(root: string, next: string) {
 		setFile(next);
@@ -57,8 +108,9 @@ export function App({ engine }: { engine: Engine }) {
 	async function checkAgain({ root }: Project) {
 		setProblem(null);
 		setTurn(turn + 1);
-		void askReport(() => engine.check(root));
-		if (file !== null) {
+		void askReport(() => engine.check(root), true);
+		// What the writer typed stays. A save tells them if the file has changed below it.
+		if (file !== null && !isDirty) {
 			void askDocument(() => engine.readDocument(root, file), true);
 		}
 		try {
@@ -113,12 +165,16 @@ export function App({ engine }: { engine: Engine }) {
 					<Button
 						variant="ghost"
 						size="sm"
-						disabled={report.state === 'loading'}
+						disabled={isChecking(report)}
 						onClick={() => void checkAgain(project)}
 					>
 						Check again
 					</Button>
-					<Button variant="subtle" size="sm" onClick={() => void open()}>
+					<Button
+						variant="subtle"
+						size="sm"
+						onClick={() => leave(() => void open())}
+					>
 						Open another folder
 					</Button>
 				</div>
@@ -141,7 +197,7 @@ export function App({ engine }: { engine: Engine }) {
 					)}
 					{text !== null && checked !== null && (
 						<>
-							{verdicts === null && (
+							{verdicts === null && !isChecking(report) && (
 								<Problem>
 									This file is not the one that was checked. Choose “Check
 									again”.
@@ -156,11 +212,23 @@ export function App({ engine }: { engine: Engine }) {
 						</>
 					)}
 					{text !== null && (
-						<Manuscript
+						<Editor
+							ref={writing}
 							document={text}
 							verdicts={verdicts}
 							selected={selected}
-							onSelect={select}
+							onSelect={setSelected}
+							isDirty={isDirty}
+							onDirty={setDirty}
+							onSave={() => void save()}
+							write={(version, changes) =>
+								engine.save(project.root, text.file, version, changes)
+							}
+							onSaved={(saved, claim) => {
+								setSelected(claim);
+								void askDocument(async () => saved, true);
+								void askReport(() => engine.check(project.root), true);
+							}}
 						/>
 					)}
 				</div>
@@ -178,14 +246,60 @@ export function App({ engine }: { engine: Engine }) {
 					document={text}
 					file={file}
 					report={checked}
-					onOpen={(next) => show(project.root, next)}
+					onOpen={(next) => leave(() => show(project.root, next))}
 				/>
 			</main>
+			{refusal !== null && (
+				<div role="alert" className="app-toasts">
+					<Toast
+						type="error"
+						message={`Your changes are not saved. ${refusal}`}
+						onDismiss={() => setRefusal(null)}
+					/>
+				</div>
+			)}
+			<Dialog
+				open={waiting !== null}
+				onClose={() => setWaiting(null)}
+				title="Save your changes?"
+				size="sm"
+				footer={
+					<>
+						<Button variant="ghost" onClick={() => setWaiting(null)}>
+							Keep writing
+						</Button>
+						<Button variant="ghost" onClick={close}>
+							Do not save
+						</Button>
+						<Button
+							onClick={() => {
+								setWaiting(null);
+								void save().then((isSaved) => isSaved && close());
+							}}
+						>
+							Save
+						</Button>
+					</>
+				}
+			>
+				{titleOf(project, file)} has changes that are not in its file yet.
+			</Dialog>
 		</div>
 	);
 }
 
+const isChecking = (report: Load<CheckReport>) =>
+	report.state === 'loading' || (report.state === 'ready' && !!report.isOld);
+
+/** What the list of documents calls a file. */
+const titleOf = ({ works }: Project, file: string | null) =>
+	works.flatMap(({ files }) => files).find((listed) => listed.file === file)
+		?.title ?? 'This document';
+
 function statusOf(report: Load<CheckReport>): string {
+	if (isChecking(report)) {
+		return 'Checking.';
+	}
 	switch (report.state) {
 		case 'none':
 			return '';

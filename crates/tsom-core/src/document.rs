@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::anchor::{self, Anchor, Answer, Claim, Format, Made, Parsed, is_undefined_marker};
-use crate::manifest::Manifest;
+use crate::manifest::{self, Manifest};
 
 /// One file of a work.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -22,6 +22,8 @@ pub struct Document {
     pub file: String,
     /// Tells this text of the file from any other. [`crate::save()`] takes it, and refuses a file that has changed since.
     pub version: String,
+    /// Why [`crate::save()`] would refuse any change to the file. `None` when the writer may edit it.
+    pub locked: Option<&'static str>,
     pub blocks: Vec<Block>,
     /// In the order of [`crate::Verdict::claim`].
     pub claims: Vec<Claim>,
@@ -149,7 +151,24 @@ pub enum Mark {
 /// Returns an error when no work names the file, or when tsom cannot read it.
 pub fn read_document(root: &Path, file: &str) -> Result<Document, Error> {
     let (text, format) = open(root, file)?;
-    Ok(parse(file, format, &text))
+    let mut document = parse(file, format, &text);
+    document.locked = locked(root, file, format)?;
+    Ok(document)
+}
+
+/// Why tsom never writes a file that it can read.
+pub(crate) fn locked(
+    root: &Path,
+    file: &str,
+    format: Format,
+) -> Result<Option<&'static str>, Error> {
+    Ok(if !manifest::is_own(root, &root.join(file))? {
+        Some("it is a link to a file outside the manuscript")
+    } else if format != Format::Markdown {
+        Some("tsom edits only Markdown")
+    } else {
+        None
+    })
 }
 
 /// The text of a file that a work names.
@@ -186,6 +205,7 @@ pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
         Document {
             file: file.to_owned(),
             version: version(text),
+            locked: None,
             blocks: block.into_iter().collect(),
             claims: crate::yaml::read(text).claims,
         }
@@ -195,6 +215,7 @@ pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
         Document {
             file: file.to_owned(),
             version: version(text),
+            locked: None,
             blocks,
             claims: parsed.page.claims,
         }
@@ -932,7 +953,8 @@ mod tests {
         let claim = serde_json::json!({
             "line": 3, "text": "W.", "label": null, "reach": "internal", "broken": false, "answers": [],
             "anchors": [{"line": 3, "node": "a/b", "tag": null, "span": "W."}]});
-        let expected = serde_json::json!({"file": "a.md", "version": "b72accbc0ac8ef4e", "claims": [claim], "blocks": [
+        let expected = serde_json::json!({"file": "a.md", "version": "b72accbc0ac8ef4e", "locked": null,
+            "claims": [claim], "blocks": [
             {"start": 0, "end": 5, "line": 1, "claims": [], "content": {"kind": "paragraph", "sentences": [
                 {"line": 1, "claims": [], "runs": [{"kind": "words", "text": "So.", "marks": []}]}]}},
             {"start": 5, "end": 29, "line": 3, "claims": [0],
