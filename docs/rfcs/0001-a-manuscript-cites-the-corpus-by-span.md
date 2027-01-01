@@ -103,7 +103,7 @@ The legislature sets the framework, so the largest changes are not local ones.[^
 - an anchor's footnote with no marker, or with a label that an earlier footnote has
 - a marker that no sentence stands before
 
-**Proposed: a footnote answers a refusal below the anchor that meets it.** A node can declare a refusal, which is a
+**A footnote answers a refusal below the anchor that meets it.** A node can declare a refusal, which is a
 sentence that says what the node does not establish. The words below are an example:
 
 ```markdown
@@ -131,11 +131,15 @@ Most of the county's subdivisions lost people.[^loss]
   suggests one.
 - GitHub shows the refusal and the answer to every reader of the footnote.
 
-`tsom check` would also fail on each of these:
+`tsom check` also fails on each of these:
 
 - a `refusal:` with no cite line above it, with words after the colon, or with no blockquote next
 - a refusal with no `answer:` next, or an answer with no words
-- an `answer:` that follows no refusal, in a footnote that holds an anchor
+- an `answer:` that follows no refusal
+- a slip such as `Refusal:` or `Answers:`
+
+A footnote with no cite line is a plain note, and its words may start with `refusal:` or `answer:`. Only a `refusal:`
+that stands alone still fails there, because its cite line is missing.
 
 **In the flow there is no answer.** A quoted block has no words of the writer's. Its quote can run on to take in the
 whole refusal, and then yidam asks for no answer. If the quote cannot do that, the writer uses a footnote.
@@ -358,7 +362,7 @@ one screen, which no audit so far had.
 | In the app | Underneath |
 | --- | --- |
 | Cite: search the corpus, pick a passage | Adds an anchor (section 2 or 3) |
-| Answer a refusal | Copies the refusal to the footnote, and the writer types the answer (proposed, section 2) |
+| Answer a refusal | Copies the refusal to the footnote, and the writer types the answer (section 2) |
 | Accept or dismiss a suggestion | Section 10 |
 | Insert a figure from the corpus | A `REGEN` block (section 6) |
 | See what changed in the sources | The engine's status: sentences that a corpus change breaks or weakens |
@@ -487,8 +491,8 @@ word.
    `.tsom/derive` and yidam 0.37.0 (section 5).
 3. **Answered: under one second.** `derive check` took 0.8 seconds over 950 generated artifacts on one Mac. They were
    the 95 cite lines in `platform/`, ten copies of each.
-4. How an answer to a refusal is written in a footnote. Proposed in section 2, and not built. Until the owner accepts a
-   form, a sentence that rests on a declared refusal fails, unless an anchor quotes the whole refusal.
+4. **Answered: below its anchor, as `refusal:` and `answer:`.** How an answer to a refusal is written in a footnote
+   (section 2).
 5. The words a locator may use: page, section, paragraph, clause.
 6. The citation-style processor, for the papers phase.
 7. Whether the engine's status can rest on yidam's two-revision reading (yidam RFC-0085) or needs its own comparison.
