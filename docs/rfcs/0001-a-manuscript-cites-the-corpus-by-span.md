@@ -186,7 +186,8 @@ the rule, and the gate itself was not run. yidam disagrees with 105 of the 174 t
 - **A defect in yidam causes 41.** A tag that opens a paragraph is given to the last sentence of the paragraph above it.
   The sentence that the author tagged gets no standing. In 4 of the 41, yidam reads `[verified]` where the corpus wrote
   `[inference]`. yidam 0.39.0 still does this. The last column comes from a copy of the corpus, changed so that no tag
-  reaches back. yidam itself was not patched.
+  reaches back. yidam itself was not patched. Reported as
+  [`rigpai/yidam#3437`](https://github.com/rigpai/yidam/issues/3437).
 - **The scope of a tag causes 64.** yidam reads a tag over one sentence. The cited sentence has no tag of its own, so it
   counts as open. This is open question 15.
 
@@ -381,7 +382,8 @@ word.
     does (section 5). Either yidam changes its rule, or the corpus tags more of its sentences. tsom cannot settle it,
     because it computes no standing. The affordability corpus is the unusual one: 88% of its tagged paragraphs open with
     a tag, against 4% to 8% in the other three reference corpora. Their citations are not checked yet. The defect in
-    section 5 is a separate matter, and yidam should fix it whatever the answer here.
+    section 5 is a separate matter, and yidam should fix it whatever the answer here. Asked as
+    [`rigpai/yidam#3438`](https://github.com/rigpai/yidam/issues/3438).
 
 ## Build order
 
