@@ -175,15 +175,23 @@ cites:
 checked the result. yidam read the build folder, and it reported a span with one changed word. It also found that many
 tags do not match:
 
-| | Citations | Tag matches, over the paragraph | Tag matches, by yidam |
-| --- | --- | --- | --- |
-| `platform/` | 94 | 94 | 34 |
-| `ledger/` | 80 | 80 | 35 |
+| | Citations | Tag matches, over the paragraph | Tag matches, by yidam | By yidam, with the defect avoided |
+| --- | --- | --- | --- | --- |
+| `platform/` | 94 | 94 | 34 | 70 |
+| `ledger/` | 80 | 80 | 35 | 40 |
 
-The paragraph column is the rule of the corpus's own gate: a span has the weakest tag in its paragraph. A script
-applied the rule, and the gate itself was not run. yidam reads a tag over one sentence, so a later sentence in the same
-paragraph often has no standing and counts as open. tsom reports what yidam says, so these documents fail `tsom check`
-until open question 15 is settled.
+The paragraph column is the rule of the corpus's own gate: a span has the weakest tag in its paragraph. A script applied
+the rule, and the gate itself was not run. yidam disagrees with 105 of the 174 tags, for two reasons:
+
+- **A defect in yidam causes 41.** A tag that opens a paragraph is given to the last sentence of the paragraph above it.
+  The sentence that the author tagged gets no standing. In 4 of the 41, yidam reads `[verified]` where the corpus wrote
+  `[inference]`. yidam 0.39.0 still does this. The last column comes from a copy of the corpus, changed so that no tag
+  reaches back. yidam itself was not patched.
+- **The scope of a tag causes 64.** yidam reads a tag over one sentence. The cited sentence has no tag of its own, so it
+  counts as open. This is open question 15.
+
+tsom reports what yidam says, so these documents fail `tsom check` until both are settled. tsom does not work around the
+defect, because it computes no standing.
 
 ### 6. Figures use yidam's blocks
 
@@ -371,13 +379,15 @@ word.
     hashes in `mise.lock`.
 15. How much text a tag covers: its sentence, as yidam reads it, or its paragraph, as the affordability corpus's gate
     does (section 5). Either yidam changes its rule, or the corpus tags more of its sentences. tsom cannot settle it,
-    because it computes no standing. The other reference corpora are not measured yet.
+    because it computes no standing. The affordability corpus is the unusual one: 88% of its tagged paragraphs open with
+    a tag, against 4% to 8% in the other three reference corpora. Their citations are not checked yet. The defect in
+    section 5 is a separate matter, and yidam should fix it whatever the answer here.
 
 ## Build order
 
 1. The engine, with `init`, `check` and `adopt`, proven on the affordability planks and ledger. `init` comes first,
    because yidam reads the build folder only when `[derive] paths` names it. The proof is that tsom gives each of
-   yidam's findings at the right file and line. It is not that the documents pass, while open question 15 is open.
+   yidam's findings at the right file and line. It is not that the documents pass, which waits on section 5.
 2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check.
 3. Suggestions from a model.
 4. Projects without git words: sign-in, save, versions, latest sources, review.
