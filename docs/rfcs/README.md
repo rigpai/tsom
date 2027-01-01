@@ -7,7 +7,7 @@ until the owner accepts it. It gives the reasons for a change. It is not a recor
 
 | RFC | Title | Status |
 | --- | --- | --- |
-| [0001](0001-a-manuscript-cites-the-corpus-by-span.md) | A manuscript cites the corpus by span | Draft |
+| [0001](0001-a-manuscript-cites-the-corpus-by-span.md) | A manuscript cites the corpus by span | Accepted |
 
 ## Status
 
