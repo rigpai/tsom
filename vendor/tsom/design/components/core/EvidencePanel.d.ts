@@ -1,3 +1,5 @@
+import { ReactNode } from 'react';
+
 export interface Evidence {
   kind: 'anchor' | 'suggestion';
   node: string;
@@ -10,9 +12,17 @@ export interface Evidence {
 }
 
 export interface EvidencePanelProps {
+  children?: never;
   evidence: Evidence | null;
   onAccept?: (suggestion: Evidence) => void;
   onDismiss?: (suggestion: Evidence) => void;
 }
 
-export declare function EvidencePanel(props: EvidencePanelProps): JSX.Element;
+export interface ComposedEvidencePanelProps {
+  children: ReactNode;
+  evidence?: never;
+  onAccept?: never;
+  onDismiss?: never;
+}
+
+export declare function EvidencePanel(props: EvidencePanelProps | ComposedEvidencePanelProps): JSX.Element;

@@ -141,7 +141,7 @@ function Tool({
 				variant="subtle"
 				size="sm"
 				aria-label={name}
-				aria-pressed={isOn}
+				{...(isOn === undefined ? {} : { 'aria-pressed': isOn })}
 				disabled={isOff}
 				onClick={onUse}
 			>

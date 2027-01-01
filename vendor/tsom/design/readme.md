@@ -26,6 +26,12 @@ Import `manuscript.css` once. It includes the parent tokens and styles. Import `
 </main>
 ```
 
+For a claim with several anchors, pass children to [EvidencePanel](components/core/EvidencePanel.prompt.md).
+Use `FactList` for tier and destinations. Show each finding with `EvidenceFinding`. Group a node’s
+`EvidenceQuote`, `StandingMarker` and `EvidenceSource` together. Keep a refusal and its written answer
+separate with `EvidenceRefusal` and `EvidenceAnswer`. The application owns claim navigation, loading
+states, the order of these parts and the decision to accept a suggestion.
+
 - Use Source Serif 4 for manuscript text and quoted passages. Cap the reading column at 58ch.
   Give section headings one step more emphasis than the outline and evidence headings.
   Use Atkinson Hyperlegible Next for the outline, source locators and decisions.
@@ -38,6 +44,18 @@ Import `manuscript.css` once. It includes the parent tokens and styles. Import `
   followed by evidence and the outline.
 
 Run `mise run sample` in the design repository and open `dist/sample/manuscript.html`. Select an
-underlined sentence to inspect its evidence. Accept or dismiss the suggested passage, then reload to
-reset the example. The material is fictional and decisions stay in memory. The preview does not call
+underlined sentence to inspect its evidence. “The second rise” shows two anchors with separate
+standings, a finding and a written answer. Return to “At the crossing” to accept or dismiss the
+suggested passage, then reload to reset the example. The material is fictional and decisions stay in memory. The preview does not call
 a model, read a corpus or edit a manuscript.
+
+## Citing a sentence
+
+Open `dist/sample/cite.html` directly or choose **Find a passage** in the manuscript preview.
+Search for “landing” and use the arrow keys to compare the passages. Only **Add anchor** attaches
+the chosen words. **Back to sentence** restores focus. New anchors stay with that sentence and
+remain separate from earlier checks and pending suggestions. Reopen search to remove them.
+
+The preview uses fictional records and a short local delay. Turn on **Simulate a failed search**
+to see the error state, then turn it off and retry. Reloading resets the example. In the application,
+submit searches explicitly and let the engine supply the original wording, source and standing.

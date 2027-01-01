@@ -298,7 +298,7 @@ export function App({ engine }: { engine: Engine }) {
 				/>
 			</main>
 			{refusal !== null && (
-				<div role="alert" className="app-toasts">
+				<div className="app-toasts">
 					<Toast
 						type="error"
 						message={`Your changes are not saved. ${refusal}`}

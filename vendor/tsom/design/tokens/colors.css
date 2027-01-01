@@ -51,7 +51,7 @@
   --red-200: #f3bcc8;
   --red-50:  #fcebef;
 
-  /* ── Green ── a passed run ────────────────────────────────────────
+  /* Green for verified claims and passed runs.
      Leans to yellow, to stay apart from pine. */
   --green-950: #14240f;
   --green-800: #2b5420;
@@ -59,10 +59,17 @@
   --green-200: #b5d9a8;
   --green-50:  #edf6e9;
 
-  /* ── Amber ── a skipped run, and a warning ──────────────────────── */
+  /* Amber for inferences, skipped runs and warnings. */
   --amber-950: #2a1e08;
   --amber-800: #6b4300;
   --amber-500: #b97a00;
   --amber-200: #ecd098;
   --amber-50:  #fdf3e1;
+
+  /* Blue for an open question. */
+  --blue-950: #131d2c;
+  --blue-800: #173670;
+  --blue-700: #2c4368;
+  --blue-200: #9dbde8;
+  --blue-50:  #e6eef9;
 }

@@ -385,9 +385,7 @@ describe('a save', () => {
 		expect(page().textContent).toContain('ten miles');
 		expect(saved()).toBe('Not saved');
 		expect(asked.checks).toBe(1);
-		await act(async () => {
-			fireEvent.click(within(alert).getByRole('button'));
-		});
+		await click('Dismiss notification');
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 });

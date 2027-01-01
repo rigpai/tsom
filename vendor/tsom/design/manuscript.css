@@ -66,6 +66,17 @@
   padding-inline-start: var(--space-3);
   border-inline-start: var(--border-thick) solid var(--border-accent);
 }
+.ts-evidence-part {
+  border-top: var(--border-thin) solid var(--border-ui);
+  padding-top: var(--stack-gap);
+}
+.ts-evidence-part h3 {
+  margin: 0;
+  font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-display);
+  color: var(--text-primary);
+}
+.ts-anchor { gap: var(--space-2); }
+.ts-evidence .ds-source blockquote { color: var(--text-secondary); }
 .ts-evidence p + blockquote { margin-top: var(--space-2); color: var(--text-secondary); }
 @media (width < 66rem) {
   .ts-workspace { grid-template-columns: minmax(0, 1fr) var(--evidence-width); }
@@ -79,4 +90,28 @@
 }
 @media (width < 26rem) {
   .ts-outline h2 { flex-basis: 100%; margin: 0 0 var(--space-2); }
+}
+
+/* Compare several candidates with the sentence that will receive the anchor. */
+.ts-cite {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+  gap: var(--stack-gap) var(--section-gap);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.ts-cite-target .ds-prose {
+  margin: var(--space-1) 0 0;
+  font-size: var(--manuscript-size);
+}
+.ts-cite-preview {
+  margin-top: var(--section-gap);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--border-ui);
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+@media (width < 48rem) {
+  .ts-cite { grid-template-columns: minmax(0, 1fr); }
 }
