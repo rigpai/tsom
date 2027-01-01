@@ -3,8 +3,10 @@
 //! The `tsom` command and the desktop app both call this crate.
 //! `docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md` holds the design.
 //!
-//! [`init`] sets up a corpus's repository, and [`check`] holds its manuscripts to yidam's check.
+//! [`init`] sets up a corpus's repository, [`adopt`] rewrites the older forms of a claim, and [`check`]
+//! holds its manuscripts to yidam's check.
 
+mod adopt;
 mod anchor;
 mod build;
 mod check;
@@ -17,6 +19,7 @@ mod yidam;
 
 use std::path::{Path, PathBuf};
 
+pub use adopt::{AdoptReport, AdoptedFile, adopt};
 pub use check::{CheckReport, Finder, Finding, check};
 pub use error::Error;
 pub use init::{InitReport, init};

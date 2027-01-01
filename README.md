@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init` and `tsom check` work for Markdown and YAML files. Nothing else works yet. The app opens
-> a window that shows the engine's version.
+> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. Nothing else works yet.
+> The app opens a window that shows the engine's version.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -46,7 +46,8 @@ The legislature sets the framework.[^framework]
 > It is the actor that sets the property tax framework
 ```
 
-A YAML file states its claims first. It holds one `claim`, or a list of `claims` that each have a `text`:
+A YAML file states its claims first, and so can the frontmatter of a Markdown file. It holds one `claim`, or a list of
+`claims` that each have a `text`:
 
 ```yaml
 claim: The legislature sets the framework.
@@ -79,7 +80,14 @@ finding, with its file and line.
 - **tsom never passes over an anchor in silence.** If a file holds a form that is not built yet, such as a quotation
   of a source, the check stops with exit code 2 and names the line.
 
-`tsom adopt` is not built yet.
+### Move from an older form
+
+`tsom adopt` renames the older keys in the files that `tsom.toml` names: `rests_on` to `cites`, `quote` to `span`, and
+`assertion` to `claim`. It changes nothing else in a file. Run it with `--dry-run` first, which writes nothing.
+
+- **Commit your work first**, so that you can see and undo what it changed.
+- **Change your own code too.** If a script or a test reads the older keys, it fails after the change.
+- **A quote may fail after that.** yidam wants the node's exact words, with their bold and links.
 
 ## Work on it
 
@@ -127,9 +135,8 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **The rest of the RFC's build order.** Step 1 still needs `adopt`. tsom does not fetch a yidam yet when it
-  finds none. A footnote cannot answer a refusal yet (the RFC's open question 4). tsom does not read a claim
-  in a Markdown file's frontmatter yet.
+- **The rest of the RFC's build order.** Step 1 still needs tsom to fetch a yidam
+  when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4).
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.
 - **The ruleset** that requires the `Engine`, `App`, `App (macOS)` and `Supply chain` checks, in
