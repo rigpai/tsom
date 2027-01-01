@@ -1,6 +1,6 @@
-//! Writes one derive artifact for each anchor (RFC-0001, section 5).
+//! Writes one derive artifact for each claim (RFC-0001, section 5).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -8,7 +8,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::Error;
-use crate::anchor::Anchor;
+use crate::anchor::Claim;
 use crate::manifest::Reach;
 
 const FOLDER: &str = ".tsom";
@@ -19,9 +19,9 @@ pub(crate) const DERIVE: &str = ".tsom/derive";
 /// What `yidam derive check` reads.
 #[derive(Serialize)]
 struct Artifact<'a> {
-    claim: String,
+    claim: &'a str,
     reach: Reach,
-    cites: [Cite<'a>; 1],
+    cites: Vec<Cite<'a>>,
 }
 
 #[derive(Serialize)]
@@ -32,17 +32,34 @@ struct Cite<'a> {
     span: &'a str,
 }
 
-/// An artifact's path, relative to the root. yidam's report names an artifact by it.
-pub(crate) fn artifact_path(file: &str, line: usize) -> String {
+/// The path of a claim's artifact, relative to the root. yidam's report names an artifact by it.
+///
+/// A path that is in `taken` gets a number. Two sentences may share a label, and a label may read `line-3`.
+pub(crate) fn artifact_path(file: &str, claim: &Claim, taken: &mut BTreeSet<String>) -> String {
     let document = file.strip_suffix(".md").unwrap_or(file);
-    format!("{DERIVE}/{document}/line-{line}.yml")
+    let is_plain = |label: &&String| {
+        label
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    };
+    let name = match claim.label.as_ref().filter(is_plain) {
+        Some(label) => label.clone(),
+        None => format!("line-{}", claim.line),
+    };
+    let mut path = format!("{DERIVE}/{document}/{name}.yml");
+    let mut number = 1;
+    while !taken.insert(path.clone()) {
+        number += 1;
+        path = format!("{DERIVE}/{document}/{name}.{number}.yml");
+    }
+    path
 }
 
-/// Empties the build folder, and writes the artifact of every anchor.
+/// Empties the build folder, and writes the artifact of every claim.
 pub(crate) fn write(
     root: &Path,
     reach: Reach,
-    anchors: &BTreeMap<String, (String, Anchor)>,
+    claims: &BTreeMap<String, (String, Claim)>,
 ) -> Result<(), Error> {
     let folder = root.join(FOLDER);
     if folder.is_symlink() {
@@ -57,16 +74,19 @@ pub(crate) fn write(
     }
     save(&folder.join(".gitignore"), "*\n")?;
     fs::create_dir_all(&derive).map_err(|source| Error::write(&derive, source))?;
-    for (path, (_, anchor)) in anchors {
+    for (path, (_, claim)) in claims {
         let artifact = Artifact {
-            // A block in the flow claims the node's own words.
-            claim: flatten(&anchor.span),
+            claim: &claim.text,
             reach,
-            cites: [Cite {
-                node: &anchor.node,
-                tag: anchor.tag.as_deref(),
-                span: &anchor.span,
-            }],
+            cites: claim
+                .anchors
+                .iter()
+                .map(|anchor| Cite {
+                    node: &anchor.node,
+                    tag: anchor.tag.as_deref(),
+                    span: &anchor.span,
+                })
+                .collect(),
         };
         let path = root.join(path);
         let json = serde_json::to_string_pretty(&artifact)
@@ -74,10 +94,6 @@ pub(crate) fn write(
         save(&path, &format!("{json}\n"))?;
     }
     Ok(())
-}
-
-fn flatten(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn save(path: &Path, text: &str) -> Result<(), Error> {
@@ -90,18 +106,39 @@ fn save(path: &Path, text: &str) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::anchor::Anchor;
 
-    fn one() -> BTreeMap<String, (String, Anchor)> {
-        let anchor = Anchor {
-            line: 3,
-            node: "a/b".to_owned(),
-            tag: None,
+    fn claim(label: Option<&str>) -> Claim {
+        let anchor = |node: &str, tag: Option<&str>| Anchor {
+            line: 5,
+            node: node.to_owned(),
+            tag: tag.map(str::to_owned),
             span: "It is \"so\":\nwords".to_owned(),
         };
-        BTreeMap::from([(
-            artifact_path("memo/one.md", 3),
-            ("memo/one.md".to_owned(), anchor),
-        )])
+        Claim {
+            line: 3,
+            text: "So.".to_owned(),
+            label: label.map(str::to_owned),
+            anchors: vec![anchor("a/b", None), anchor("c/d", Some("open"))],
+            broken: false,
+        }
+    }
+
+    fn one() -> BTreeMap<String, (String, Claim)> {
+        let claim = claim(None);
+        let path = artifact_path("memo/one.md", &claim, &mut BTreeSet::new());
+        BTreeMap::from([(path, ("memo/one.md".to_owned(), claim))])
+    }
+
+    #[test]
+    fn an_artifact_takes_its_label_and_never_the_place_of_another() {
+        let mut taken = BTreeSet::new();
+        let mut name = |label| artifact_path("m/one.md", &claim(label), &mut taken);
+        assert_eq!(name(Some("due")), ".tsom/derive/m/one/due.yml");
+        assert_eq!(name(Some("due")), ".tsom/derive/m/one/due.2.yml");
+        assert_eq!(name(None), ".tsom/derive/m/one/line-3.yml");
+        assert_eq!(name(Some("line-3")), ".tsom/derive/m/one/line-3.2.yml");
+        assert_eq!(name(Some("../é")), ".tsom/derive/m/one/line-3.3.yml");
     }
 
     #[test]
@@ -117,9 +154,12 @@ mod tests {
         assert_eq!(
             artifact,
             serde_json::json!({
-                "claim": "It is \"so\": words",
+                "claim": "So.",
                 "reach": "attributed",
-                "cites": [{ "node": "a/b", "span": "It is \"so\":\nwords" }],
+                "cites": [
+                    { "node": "a/b", "span": "It is \"so\":\nwords" },
+                    { "node": "c/d", "tag": "open", "span": "It is \"so\":\nwords" },
+                ],
             })
         );
         let ignore = fs::read_to_string(root.path().join(".tsom/.gitignore")).unwrap();

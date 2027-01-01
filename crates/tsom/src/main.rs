@@ -33,7 +33,7 @@ struct Root {
 enum Command {
     /// Check every manuscript in tsom.toml against the corpus.
     ///
-    /// Exits with 0 when every anchor passes, 1 when one fails, and 2 when the check could not run.
+    /// Exits with 0 when every claim passes, 1 when one fails, and 2 when the check could not run.
     Check {
         #[command(flatten)]
         root: Root,
@@ -97,11 +97,8 @@ fn render(report: &CheckReport) -> String {
     }
     let _ = writeln!(
         text,
-        "{} anchor(s) in {} file(s), {} failing. Checked by yidam {}.",
-        report.anchors,
-        report.files,
-        report.failing(),
-        report.yidam
+        "{} claim(s) in {} file(s), {} failing. Checked by yidam {}.",
+        report.claims, report.files, report.failing, report.yidam
     );
     text
 }

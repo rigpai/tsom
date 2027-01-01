@@ -79,19 +79,29 @@ The legislature sets the framework, so the largest changes are not local ones.[^
     > exemption, the assessment ratio
 ```
 
-- The footnote marker ends the sentence it supports. That sentence is the claim.
+- The footnote marker ends the sentence it supports. That sentence is the claim. A marker inside a sentence supports the
+  words before it.
+- Markers side by side support one sentence, and all their anchors are its evidence. Two sentences may share a footnote.
+  Each is a claim of its own.
 - A cite line names a node as `<class>/<name>`. A trailing `.yml` is allowed and ignored, as in a yidam `cites:` entry.
   The app writes the name without it. The plank form with `.yml` stays valid and needs no change.
 - The tag is optional. When written, yidam holds it to the standing the corpus gives the span.
-- A footnote may hold more than one anchor.
+- A footnote may hold more than one anchor, and other words beside them. Each cite line is a paragraph of its own, and
+  the blockquote comes next. Everything after the footnote's first line is indented by four spaces, as GitHub asks.
 - A footnote definition sits below its paragraph, so it moves with the paragraph.
 - The file is valid Markdown. GitHub shows each footnote with the node's words, with no tool.
-- The label is the manuscript's own name for the anchor. It never enters a yidam identifier.
+- The label is the manuscript's own name for the anchor. It never enters a yidam identifier. Any label that Markdown
+  allows is allowed here.
 - A cite line inside a code block is an example. tsom does not read it as an anchor. `platform/README.md` in the
   affordability corpus holds one.
 
-**An anchor is never skipped in silence.** `tsom check` fails on a cite line that it cannot read, and on a cite line
-that no blockquote follows.
+**An anchor is never skipped in silence.** `tsom check` fails on each of these:
+
+- a cite line that it cannot read, or that no blockquote follows
+- a cite line in the prose that is neither a comment nor in a footnote
+- a marker with no definition, whatever it was for
+- an anchor's footnote with no marker, or with a label that an earlier footnote has
+- a marker that no sentence stands before
 
 **Anchors are declared and never inferred.** yidam measured guessed quotations at 26 right out of 237.
 
@@ -170,13 +180,15 @@ cites:
 - The build folder is ignored by git. It holds a `.gitignore` of its own, so the repository's file does not change.
   `yidam derive check` reads working-tree files, so it needs no commit. Each check empties the folder and writes
   it again.
-- An anchor with no label takes its line number: `.tsom/derive/platform/ten-points-phased-to-zero/line-17.yml`. tsom
-  writes each artifact as JSON, which is also YAML.
+- An artifact takes the label of its first footnote. A quoted block has no label, so it takes its line number:
+  `.tsom/derive/platform/ten-points-phased-to-zero/line-17.yml`. So does a label that is not plain letters, digits, `-`
+  and `_`. tsom writes each artifact as JSON, which is also YAML.
 - The reach is the strictest that any destination in `tsom.toml` sets. With no destination it is `internal`, which
   admits every standing.
 - yidam reports on each artifact it read. If an artifact is missing from the report, the check could not run.
 - `[derive] paths` in the corpus's config names the build folder. `tsom init` adds that line (section 8).
-- yidam's report gives each artifact a tier and each span a standing. tsom maps them back to a file and a line.
+- yidam's report gives each artifact a tier and each span a standing. tsom maps them back to a file and a line. A
+  finding about a node goes to that node's cite line. A finding about the claim goes to the sentence.
 - One weak sentence no longer blocks its neighbours. The ledger and allen-county-ohio already work one claim at a time.
 - A declared refusal in a cited paragraph must be answered. The answer is written in the footnote, or under `answers:`
   in YAML.
@@ -378,7 +390,8 @@ word.
    `.tsom/derive` and yidam 0.37.0 (section 5).
 3. **Answered: under one second.** `derive check` took 0.8 seconds over 950 generated artifacts on one Mac. They were
    the 95 cite lines in `platform/`, ten copies of each.
-4. The exact words of the cite line, the rules for a label, and how an answer to a refusal is written in a footnote.
+4. How an answer to a refusal is written in a footnote. Until this is settled, a sentence that rests on a declared
+   refusal fails, unless its anchor quotes the refusal. The cite line and the label are settled in section 2.
 5. The words a locator may use: page, section, paragraph, clause.
 6. The citation-style processor, for the papers phase.
 7. Whether the engine's status can rest on yidam's two-revision reading (yidam RFC-0085) or needs its own comparison.

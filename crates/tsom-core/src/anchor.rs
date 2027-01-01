@@ -1,12 +1,16 @@
-//! Reads the anchors of a Markdown manuscript (RFC-0001, section 2).
+//! Reads the claims of a Markdown manuscript, and the anchors they rest on (RFC-0001, section 2).
 //!
-//! Only the form in the flow is read: a cite line, then a blockquote of the node's words. The other forms are found
-//! and named, so that a check never passes over one in silence.
+//! An anchor stands in the flow or in a footnote. In the flow, the quoted block is the claim. In a footnote, the claim
+//! is the sentence that the marker ends. A form that tsom does not read yet is found and named, so that a check never
+//! passes over one in silence.
 
-use pulldown_cmark::{Event, OffsetIter, Options, Parser, Tag, TagEnd};
+use std::collections::{BTreeMap, btree_map::Entry};
+use std::ops::Range;
 
-/// One anchor: a node, and the words quoted from it.
-#[derive(Debug, PartialEq, Eq)]
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+/// One node, and the words quoted from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Anchor {
     /// The line of the cite line, from 1.
     pub line: usize,
@@ -15,6 +19,20 @@ pub(crate) struct Anchor {
     pub tag: Option<String>,
     /// The quoted words as written, without the blockquote's markers.
     pub span: String,
+}
+
+/// What the manuscript says, and the anchors that it rests on.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Claim {
+    /// The line of the marker, or of the cite line when the anchor is in the flow.
+    pub line: usize,
+    pub text: String,
+    /// The label of its first footnote. An anchor in the flow has none.
+    pub label: Option<String>,
+    /// Empty when a fault leaves nothing to check.
+    pub anchors: Vec<Anchor>,
+    /// Whether [`Page::faults`] holds a fault of this claim.
+    pub broken: bool,
 }
 
 /// A fault in an anchor's form.
@@ -27,7 +45,7 @@ pub(crate) struct Fault {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Page {
-    pub anchors: Vec<Anchor>,
+    pub claims: Vec<Claim>,
     pub faults: Vec<Fault>,
     /// A form that tsom does not read yet: its line, and what it is.
     pub not_built: Vec<(usize, &'static str)>,
@@ -35,127 +53,420 @@ pub(crate) struct Page {
 
 const UNREADABLE: &str = "anchor-unreadable";
 const NO_QUOTE: &str = "anchor-no-quote";
+const NO_FOOTNOTE: &str = "anchor-no-footnote";
+const NO_DEFINITION: &str = "marker-no-definition";
+const NO_MARKER: &str = "anchor-no-marker";
+const NO_SENTENCE: &str = "anchor-no-sentence";
+const REPEATED_LABEL: &str = "anchor-repeated-label";
 
 pub(crate) fn read(text: &str) -> Page {
     let options = Options::ENABLE_FOOTNOTES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
-    let mut events = Parser::new_ext(text, options).into_offset_iter().peekable();
-    let mut page = Page::default();
-    // Text in a code block or in the frontmatter is not prose.
-    let mut not_prose = false;
-    while let Some((event, range)) = events.next() {
-        let line = line_of(text, range.start);
+    let mut reader = Reader {
+        text,
+        events: Parser::new_ext(text, options).into_offset_iter().collect(),
+        page: Page::default(),
+        prose: String::new(),
+        markers: Vec::new(),
+        sentences: Vec::new(),
+        footnotes: BTreeMap::new(),
+    };
+    reader.read();
+    reader.page.claims.sort_by_key(|claim| claim.line);
+    reader.page
+}
+
+struct Reader<'a> {
+    text: &'a str,
+    events: Vec<(Event<'a>, Range<usize>)>,
+    page: Page,
+    /// The words of the block being read, without its markup.
+    prose: String,
+    /// The markers in `prose`.
+    markers: Vec<Marker>,
+    /// Every sentence that a marker ends.
+    sentences: Vec<Sentence>,
+    /// By the label in lower case, because Markdown matches a label in any case.
+    footnotes: BTreeMap<String, Footnote>,
+}
+
+struct Marker {
+    /// Where it stands in the prose.
+    at: usize,
+    line: usize,
+    /// `None` when no footnote defines it.
+    label: Option<String>,
+}
+
+struct Sentence {
+    line: usize,
+    text: String,
+    labels: Vec<Option<String>>,
+}
+
+#[derive(Default)]
+struct Footnote {
+    line: usize,
+    /// Empty, and not broken, for a note that holds no anchor.
+    anchors: Vec<Anchor>,
+    broken: bool,
+    used: bool,
+}
+
+impl Footnote {
+    fn is_anchor(&self) -> bool {
+        self.broken || !self.anchors.is_empty()
+    }
+}
+
+impl Reader<'_> {
+    fn read(&mut self) {
+        let mut at = 0;
+        while at < self.events.len() {
+            at = self.step(at);
+        }
+        self.end_block();
+        self.resolve();
+    }
+
+    /// Reads the event at `at`, and returns where the next one is.
+    fn step(&mut self, at: usize) -> usize {
+        let (event, range) = self.events[at].clone();
         match event {
-            Event::Start(Tag::CodeBlock(_) | Tag::MetadataBlock(_)) => not_prose = true,
-            Event::End(TagEnd::CodeBlock | TagEnd::MetadataBlock(_)) => not_prose = false,
+            // Text in a code block or in the frontmatter is not prose.
+            Event::Start(Tag::CodeBlock(_) | Tag::MetadataBlock(_)) => {
+                self.end_block();
+                return self.end_of(at);
+            }
             Event::Start(Tag::HtmlBlock) => {
-                let html = &text[range];
-                let Some(at) = find_cite_line(html) else {
-                    continue;
+                self.end_block();
+                let Some((line, anchor, next)) = self.cite_comment(at) else {
+                    return self.end_of(at);
                 };
-                let line = line + line_of(html, at) - 1;
-                let Some((node, tag)) = read_cite_line(html) else {
-                    page.faults.push(unreadable(line));
-                    continue;
-                };
-                skip_to(&mut events, TagEnd::HtmlBlock);
-                let quote = events
-                    .next_if(|(event, _)| matches!(event, Event::Start(Tag::BlockQuote(_))))
-                    .map(|(_, range)| {
-                        skip_quote(&mut events);
-                        unquote(&text[range])
-                    })
-                    .filter(|span| !span.is_empty());
-                match quote {
-                    Some(span) => page.anchors.push(Anchor {
-                        line,
-                        node,
-                        tag,
-                        span,
-                    }),
-                    None => page.faults.push(Fault {
-                        line,
-                        check: NO_QUOTE,
-                        message: "no blockquote follows this cite line, so the anchor quotes nothing",
-                    }),
+                self.page.claims.push(Claim {
+                    line,
+                    // A block in the flow claims the node's own words.
+                    text: anchor
+                        .as_ref()
+                        .map(|anchor| flatten(&anchor.span))
+                        .unwrap_or_default(),
+                    label: None,
+                    broken: anchor.is_none(),
+                    anchors: anchor.into_iter().collect(),
+                });
+                return next;
+            }
+            Event::Start(Tag::FootnoteDefinition(label)) => {
+                self.end_block();
+                if self.footnote(at, &label) {
+                    return self.end_of(at);
                 }
             }
+            Event::Start(Tag::Paragraph) => {
+                self.end_block();
+                if read_cite(&self.text[range.clone()]).is_some() {
+                    self.broken_claim(
+                        self.line(range.start),
+                        NO_FOOTNOTE,
+                        "this cite line stands in the prose. Put it in a footnote, or in a comment above its blockquote",
+                    );
+                }
+            }
+            Event::FootnoteReference(label) => self.markers.push(Marker {
+                at: self.prose.len(),
+                line: self.line(range.start),
+                label: Some(label.to_lowercase()),
+            }),
+            Event::Text(words) => return self.words(at, &words, &range),
+            Event::Code(words) => self.prose.push_str(&words),
+            Event::SoftBreak | Event::HardBreak => self.prose.push(' '),
             // A comment inside a paragraph. A cite line stands on a line of its own.
-            Event::InlineHtml(html) if find_cite_line(&html).is_some() => {
-                page.faults.push(unreadable(line));
+            Event::InlineHtml(html) if find_cite_comment(&html).is_some() => {
+                self.broken_claim(self.line(range.start), UNREADABLE, NOT_READ);
             }
-            Event::Start(Tag::FootnoteDefinition(_)) => {
-                let body = text[range]
-                    .split_once("]:")
-                    .map_or("", |(_, body)| body.trim_start());
-                if body.starts_with("cite:") || body.starts_with("source:") {
-                    page.not_built.push((line, "an anchor in a footnote"));
+            Event::Start(tag) if !is_inline(&tag.to_end()) => self.end_block(),
+            Event::End(tag) if !is_inline(&tag) => self.end_block(),
+            _ => {}
+        }
+        at + 1
+    }
+
+    fn words(&mut self, at: usize, words: &str, range: &Range<usize>) -> usize {
+        let line = self.line(range.start);
+        let before = &self.text[..range.start];
+        let in_brackets = before.ends_with('[') && self.text[range.end..].starts_with(']');
+        // The parser gives a marker with no definition as three pieces of text: `[`, `^label` and `]`.
+        if in_brackets
+            && words.len() > 1
+            && words.starts_with('^')
+            && !words.contains(char::is_whitespace)
+        {
+            self.prose.pop();
+            self.markers.push(Marker {
+                at: self.prose.len(),
+                line,
+                label: None,
+            });
+            self.fault(
+                line,
+                NO_DEFINITION,
+                "no footnote defines this marker, so nothing supports the sentence",
+            );
+            return at + 2;
+        }
+        if before.ends_with("^[") && means_cite(words) {
+            self.broken_claim(
+                line,
+                NO_FOOTNOTE,
+                "this cite line stands in an inline note. Put it in a footnote with a label",
+            );
+        }
+        if is_reference(self.text, range) {
+            self.page.not_built.push((line, REFERENCE));
+        }
+        self.prose.push_str(words);
+        at + 1
+    }
+
+    /// Reads a footnote. Returns whether it holds an anchor. One that holds none is prose.
+    fn footnote(&mut self, start: usize, label: &str) -> bool {
+        let line = self.line(self.events[start].1.start);
+        let end = self.end_of(start);
+        let mut footnote = Footnote {
+            line,
+            ..Footnote::default()
+        };
+        let mut references = Vec::new();
+        let mut at = start + 1;
+        while at < end {
+            let (event, range) = self.events[at].clone();
+            let found = match event {
+                Event::Start(Tag::CodeBlock(_)) => {
+                    at = self.end_of(at);
+                    continue;
                 }
+                Event::Start(Tag::HtmlBlock) => self.cite_comment(at),
+                Event::Start(Tag::Paragraph) => {
+                    let cite = read_cite(&self.text[range.clone()]);
+                    cite.map(|cite| self.quote(cite, self.line(range.start), self.end_of(at)))
+                }
+                // Words that mean to be a cite line, and are not a paragraph that reads as one.
+                Event::Text(words) if means_cite(&words) => {
+                    self.fault(self.line(range.start), UNREADABLE, NOT_READ);
+                    footnote.broken = true;
+                    None
+                }
+                Event::Text(words) if words.starts_with("source:") => {
+                    let line = self.line(range.start);
+                    self.page.not_built.push((line, "a quotation of a source"));
+                    None
+                }
+                Event::Text(_) if is_reference(self.text, &range) => {
+                    references.push((self.line(range.start), REFERENCE));
+                    None
+                }
+                _ => None,
+            };
+            at += 1;
+            if let Some((_, anchor, next)) = found {
+                footnote.broken |= anchor.is_none();
+                footnote.anchors.extend(anchor);
+                at = next;
             }
-            Event::Text(_) if !not_prose && is_reference(text, range.start, range.end) => {
-                page.not_built.push((line, "a reference to a source"));
+        }
+        let is_anchor = footnote.is_anchor();
+        if is_anchor {
+            self.page.not_built.extend(references);
+        }
+        let key = label.to_lowercase();
+        // Markdown reads the first footnote of a label, and drops the others.
+        if let Entry::Vacant(place) = self.footnotes.entry(key) {
+            place.insert(footnote);
+        } else if is_anchor {
+            self.broken_claim(
+                line,
+                REPEATED_LABEL,
+                "an earlier footnote has this label, so no marker reaches this one",
+            );
+        }
+        is_anchor
+    }
+
+    /// Reads the comment at `start`. Returns its line, its anchor if it has no fault, and where the next event is.
+    /// Returns `None` when it does not mean to be a cite line.
+    fn cite_comment(&mut self, start: usize) -> Option<(usize, Option<Anchor>, usize)> {
+        let range = self.events[start].1.clone();
+        let html = &self.text[range.clone()];
+        let line = self.line(range.start + find_cite_comment(html)?);
+        let after = self.end_of(start);
+        let cite = html
+            .trim()
+            .strip_prefix("<!--")
+            .and_then(|html| html.strip_suffix("-->"))
+            .and_then(read_cite);
+        let Some(cite) = cite else {
+            self.fault(line, UNREADABLE, NOT_READ);
+            return Some((line, None, after));
+        };
+        Some(self.quote(cite, line, after))
+    }
+
+    /// Reads the blockquote at `at`, which a cite line needs.
+    fn quote(&mut self, cite: Cite, line: usize, at: usize) -> (usize, Option<Anchor>, usize) {
+        if let Some((Event::Start(Tag::BlockQuote(_)), range)) = self.events.get(at) {
+            let span = unquote(&self.text[range.clone()]);
+            if !span.is_empty() {
+                let anchor = Anchor {
+                    line,
+                    node: cite.node,
+                    tag: cite.tag,
+                    span,
+                };
+                return (line, Some(anchor), self.end_of(at));
             }
-            _ => {}
+        }
+        self.fault(
+            line,
+            NO_QUOTE,
+            "no blockquote follows this cite line, so the anchor quotes nothing. In a footnote, indent it by four spaces",
+        );
+        (line, None, at)
+    }
+
+    /// Ends a block of prose, and takes the sentence that each marker in it ends.
+    fn end_block(&mut self) {
+        let prose = std::mem::take(&mut self.prose);
+        let mut last = None;
+        for marker in std::mem::take(&mut self.markers) {
+            match self.sentences.last_mut() {
+                // Markers side by side end one sentence.
+                Some(sentence)
+                    if last.is_some_and(|last| prose[last..marker.at].trim().is_empty()) =>
+                {
+                    sentence.labels.push(marker.label);
+                }
+                _ => self.sentences.push(Sentence {
+                    line: marker.line,
+                    text: last_sentence(&prose[..marker.at]),
+                    labels: vec![marker.label],
+                }),
+            }
+            last = Some(marker.at);
         }
     }
-    page
-}
 
-type Events<'a> = std::iter::Peekable<OffsetIter<'a>>;
-
-fn skip_to(events: &mut Events, end: TagEnd) {
-    for (event, _) in events.by_ref() {
-        if event == Event::End(end) {
-            return;
+    /// Joins each sentence to the anchors of its footnotes.
+    fn resolve(&mut self) {
+        for sentence in std::mem::take(&mut self.sentences) {
+            let mut claim = Claim {
+                line: sentence.line,
+                text: sentence.text,
+                ..Claim::default()
+            };
+            let mut seen = Vec::new();
+            for label in sentence.labels {
+                let Some(label) = label else {
+                    claim.broken = true;
+                    continue;
+                };
+                let Some(footnote) = self.footnotes.get_mut(&label) else {
+                    continue;
+                };
+                if !footnote.is_anchor() || seen.contains(&label) {
+                    continue;
+                }
+                footnote.used = true;
+                claim.broken |= footnote.broken;
+                claim.anchors.extend(footnote.anchors.iter().cloned());
+                claim.label.get_or_insert_with(|| label.clone());
+                seen.push(label);
+            }
+            if claim.label.is_some() && claim.text.is_empty() {
+                claim.broken = true;
+                self.fault(
+                    claim.line,
+                    NO_SENTENCE,
+                    "no sentence stands before this marker. Put the marker at the end of the sentence it supports",
+                );
+            }
+            if claim.broken || !claim.anchors.is_empty() {
+                self.page.claims.push(claim);
+            }
         }
+        for footnote in std::mem::take(&mut self.footnotes).into_values() {
+            if footnote.is_anchor() && !footnote.used {
+                self.broken_claim(
+                    footnote.line,
+                    NO_MARKER,
+                    "no marker in the prose points to this footnote, so it supports nothing",
+                );
+            }
+        }
+    }
+
+    fn fault(&mut self, line: usize, check: &'static str, message: &'static str) {
+        self.page.faults.push(Fault {
+            line,
+            check,
+            message,
+        });
+    }
+
+    /// A fault that leaves no claim to check.
+    fn broken_claim(&mut self, line: usize, check: &'static str, message: &'static str) {
+        self.fault(line, check, message);
+        self.page.claims.push(Claim {
+            line,
+            broken: true,
+            ..Claim::default()
+        });
+    }
+
+    /// The place after the end of the element that starts at `start`.
+    fn end_of(&self, start: usize) -> usize {
+        let mut depth = 0;
+        for (at, (event, _)) in self.events.iter().enumerate().skip(start) {
+            match event {
+                Event::Start(_) => depth += 1,
+                Event::End(_) => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                return at + 1;
+            }
+        }
+        self.events.len()
+    }
+
+    fn line(&self, at: usize) -> usize {
+        self.text[..at].matches('\n').count() + 1
     }
 }
 
-/// Passes over the rest of a blockquote. One may hold another.
-fn skip_quote(events: &mut Events) {
-    let mut depth = 1;
-    for (event, _) in events.by_ref() {
-        match event {
-            Event::Start(Tag::BlockQuote(_)) => depth += 1,
-            Event::End(TagEnd::BlockQuote(_)) => depth -= 1,
-            _ => {}
-        }
-        if depth == 0 {
-            return;
-        }
-    }
+const REFERENCE: &str = "a reference to a source";
+const NOT_READ: &str =
+    "this cite line does not read. It is `cite: <class>/<name> [<tag>]`, on a line of its own";
+
+const fn is_inline(tag: &TagEnd) -> bool {
+    matches!(
+        tag,
+        TagEnd::Emphasis
+            | TagEnd::Strong
+            | TagEnd::Strikethrough
+            | TagEnd::Superscript
+            | TagEnd::Subscript
+            | TagEnd::Link
+            | TagEnd::Image
+    )
 }
 
-fn unreadable(line: usize) -> Fault {
-    Fault {
-        line,
-        check: UNREADABLE,
-        message: "this cite line does not read. Write `<!-- cite: <class>/<name> [<tag>] -->` on a line of its own",
-    }
+struct Cite {
+    node: String,
+    tag: Option<String>,
 }
 
-fn line_of(text: &str, at: usize) -> usize {
-    text[..at].matches('\n').count() + 1
-}
-
-/// Where a comment that means to be a cite line starts.
-fn find_cite_line(html: &str) -> Option<usize> {
-    html.match_indices("<!--").map(|(at, _)| at).find(|at| {
-        let body = html[at + 4..].trim_start();
-        body.get(..4)
-            .is_some_and(|word| word.eq_ignore_ascii_case("cite"))
-            && body[4..].trim_start().starts_with(':')
-    })
-}
-
-/// The node and the tag of a cite line that is the whole of `html`.
-fn read_cite_line(html: &str) -> Option<(String, Option<String>)> {
-    let body = html
-        .trim()
-        .strip_prefix("<!--")?
-        .strip_suffix("-->")?
-        .trim()
-        .strip_prefix("cite:")?
-        .trim();
+/// Reads `cite: <class>/<name> [<tag>]`, when that is the whole of `line`.
+fn read_cite(line: &str) -> Option<Cite> {
+    let body = line.trim().strip_prefix("cite:")?.trim();
     let (node, tag) = match body.split_once('[') {
         Some((node, tag)) => (node.trim_end(), Some(tag.strip_suffix(']')?)),
         None => (body, None),
@@ -167,8 +478,56 @@ fn read_cite_line(html: &str) -> Option<(String, Option<String>)> {
             && !word
                 .contains(|c: char| c.is_whitespace() || matches!(c, '/' | '[' | ']' | '<' | '>'))
     };
-    (is_word(class) && is_word(name) && tag.is_none_or(is_word))
-        .then(|| (node.to_owned(), tag.map(str::to_owned)))
+    (is_word(class) && is_word(name) && tag.is_none_or(is_word)).then(|| Cite {
+        node: node.to_owned(),
+        tag: tag.map(str::to_owned),
+    })
+}
+
+/// Whether the words start as a cite line does, in any case and with a slip that a person makes.
+fn means_cite(words: &str) -> bool {
+    let words = words.trim_start();
+    words
+        .get(..4)
+        .is_some_and(|word| word.eq_ignore_ascii_case("cite"))
+        && words[4..]
+            .trim_start_matches(['s', 'S'])
+            .trim_start()
+            .starts_with(':')
+}
+
+/// Where a comment that means to be a cite line starts.
+fn find_cite_comment(html: &str) -> Option<usize> {
+    html.match_indices("<!--")
+        .map(|(at, _)| at)
+        .find(|at| means_cite(&html[at + 4..]))
+}
+
+/// The last sentence of `prose`. It decides what a report shows, and never a verdict.
+///
+/// A full stop after a single letter is an initial, and one before a lower-case word ends no sentence.
+fn last_sentence(prose: &str) -> String {
+    const CLOSERS: [char; 7] = ['"', '\'', '”', '’', ')', ']', '»'];
+    let prose = prose.trim();
+    let mut start = 0;
+    for (at, stop) in prose.match_indices(['.', '?', '!', '…']) {
+        let after = prose[at + stop.len()..].trim_start_matches(CLOSERS);
+        let next = after.trim_start();
+        let word = prose[..at]
+            .rsplit(|c: char| !c.is_alphanumeric())
+            .next()
+            .unwrap_or_default();
+        let is_initial =
+            stop == "." && word.chars().count() == 1 && word.starts_with(char::is_alphabetic);
+        if next.len() < after.len() && !next.starts_with(char::is_lowercase) && !is_initial {
+            start = prose.len() - next.len();
+        }
+    }
+    flatten(&prose[start..])
+}
+
+fn flatten(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A blockquote's words: each line without its marker. The words themselves are never changed.
@@ -183,10 +542,10 @@ fn unquote(quote: &str) -> String {
     lines.join("\n").trim().to_owned()
 }
 
-/// Whether the text at `start..end` holds Pandoc's `[@key]`. The parser may split it after the bracket.
-fn is_reference(text: &str, start: usize, end: usize) -> bool {
-    let from = start - usize::from(text[..start].ends_with('['));
-    text[from..end]
+/// Whether the text in `range` holds Pandoc's `[@key]`. The parser may split it after the bracket.
+fn is_reference(text: &str, range: &Range<usize>) -> bool {
+    let from = range.start - usize::from(text[..range.start].ends_with('['));
+    text[from..range.end]
         .split("[@")
         .skip(1)
         .any(|key| key.starts_with(char::is_alphanumeric))
@@ -205,18 +564,69 @@ mod tests {
         }
     }
 
+    /// The faults of a page on which nothing is left to check.
     fn faults(text: &str) -> Vec<(usize, &'static str)> {
         let page = read(text);
-        assert!(page.anchors.is_empty(), "{text}: {:?}", page.anchors);
+        for claim in &page.claims {
+            assert!(
+                claim.broken && claim.anchors.is_empty(),
+                "{text}: {claim:?}"
+            );
+        }
         page.faults.iter().map(|f| (f.line, f.check)).collect()
     }
+
+    /// The anchors of a page that has no fault.
+    fn anchors(text: &str) -> Vec<Anchor> {
+        let page = read(text);
+        assert!(
+            page.faults.is_empty() && page.not_built.is_empty(),
+            "{text}: {page:?}"
+        );
+        page.claims
+            .into_iter()
+            .flat_map(|claim| claim.anchors)
+            .collect()
+    }
+
+    /// Each claim of a page that has no fault: its line, its words, its label, and the nodes it rests on.
+    fn claims(text: &str) -> Vec<(usize, String, Option<String>, Vec<String>)> {
+        let page = read(text);
+        assert!(
+            page.faults.is_empty() && page.not_built.is_empty(),
+            "{text}: {page:?}"
+        );
+        page.claims
+            .into_iter()
+            .map(|claim| {
+                assert!(!claim.broken);
+                let nodes = claim
+                    .anchors
+                    .into_iter()
+                    .map(|anchor| anchor.node)
+                    .collect();
+                (claim.line, claim.text, claim.label, nodes)
+            })
+            .collect()
+    }
+
+    fn claim(
+        line: usize,
+        text: &str,
+        label: &str,
+        nodes: &[&str],
+    ) -> (usize, String, Option<String>, Vec<String>) {
+        let nodes = nodes.iter().map(|&node| node.to_owned()).collect();
+        (line, text.to_owned(), Some(label.to_owned()), nodes)
+    }
+
+    const WORDS: &str = "[^a]: cite: x/y.yml [open]\n    > One\n    > two.\n";
 
     #[test]
     fn a_cite_line_and_its_blockquote_are_an_anchor() {
         let text = "---\ntitle: One\n---\n\nProse.\n\n<!-- cite: actor/assembly.yml [inference] -->\n> It **sets** the\n> framework — \"all\" of it.\n\nMore.\n\n<!-- cite: actor/county -->\n> Two.\n";
-        let page = read(text);
         assert_eq!(
-            page.anchors,
+            anchors(text),
             [
                 anchor(
                     7,
@@ -227,28 +637,30 @@ mod tests {
                 anchor(13, "actor/county", None, "Two."),
             ]
         );
-        assert!(page.faults.is_empty() && page.not_built.is_empty());
     }
 
     #[test]
     fn a_quote_keeps_its_paragraphs_lists_and_inner_quotes() {
-        let page = read("<!-- cite: a/b -->\n> One.\n>\n> - two\n> > three\n\n> Another quote.\n");
         assert_eq!(
-            page.anchors,
+            anchors("<!-- cite: a/b -->\n> One.\n>\n> - two\n> > three\n\n> Another quote.\n"),
             [anchor(1, "a/b", None, "One.\n\n- two\n> three")]
         );
     }
 
     #[test]
     fn an_anchor_in_a_list_is_read() {
-        let page = read("- item\n\n  <!-- cite: a/b -->\n  > One\n  > two.\n");
-        assert_eq!(page.anchors, [anchor(3, "a/b", None, "One\ntwo.")]);
+        assert_eq!(
+            anchors("- item\n\n  <!-- cite: a/b -->\n  > One\n  > two.\n"),
+            [anchor(3, "a/b", None, "One\ntwo.")]
+        );
     }
 
     #[test]
     fn windows_line_ends_are_read() {
-        let page = read("x\r\n\r\n<!-- cite: a/b [open] -->\r\n> One\r\n> two.\r\n");
-        assert_eq!(page.anchors, [anchor(3, "a/b", Some("open"), "One\ntwo.")]);
+        assert_eq!(
+            anchors("x\r\n\r\n<!-- cite: a/b [open] -->\r\n> One\r\n> two.\r\n"),
+            [anchor(3, "a/b", Some("open"), "One\ntwo.")]
+        );
     }
 
     #[test]
@@ -266,8 +678,10 @@ mod tests {
 
     #[test]
     fn an_anchor_after_a_code_block_is_still_read() {
-        let page = read("    ```\n\n<!-- cite: a/b -->\n> words\n");
-        assert_eq!(page.anchors, [anchor(3, "a/b", None, "words")]);
+        assert_eq!(
+            anchors("    ```\n\n<!-- cite: a/b -->\n> words\n"),
+            [anchor(3, "a/b", None, "words")]
+        );
     }
 
     #[test]
@@ -311,14 +725,168 @@ mod tests {
 
     #[test]
     fn the_forms_that_are_not_built_are_named() {
-        let text = "A claim.[^a]\n\nAnother [@acfr-2025, p. 94].\n\n[^a]: cite: a/b [open]\n    > words\n\n[^n]: A note.\n";
+        let text = "A claim.[^a]\n\nAnother [@acfr-2025, p. 94].\n\n[^a]: source: acfr-2025, p. 94\n    > words\n\n[^n]: A note, [@x].\n";
         assert_eq!(
             read(text).not_built,
             [
-                (3, "a reference to a source"),
-                (5, "an anchor in a footnote")
+                (3, REFERENCE),
+                (5, "a quotation of a source"),
+                (8, REFERENCE)
             ]
         );
+        let beside = format!("So.[^a]\n\n{WORDS}\n    See [@x].\n");
+        assert_eq!(read(&beside).not_built, [(7, REFERENCE)]);
         assert_eq!(read("Mail a [@ sign](x) or a@b.c.\n"), Page::default());
+    }
+
+    #[test]
+    fn a_footnote_supports_the_sentence_that_its_marker_ends() {
+        let text = format!("First. The *second*\nholds `x`.[^A] Third.\n\n{WORDS}");
+        assert_eq!(
+            claims(&text),
+            [claim(2, "The second holds x.", "a", &["x/y"])]
+        );
+        assert_eq!(
+            anchors(&text),
+            [anchor(4, "x/y", Some("open"), "One\ntwo.")]
+        );
+    }
+
+    #[test]
+    fn a_marker_inside_a_sentence_supports_the_words_before_it() {
+        let text = format!(
+            "It fell. It rose[^a] and fell.[^b]\n\n{WORDS}\n[^b]: cite: z/w\n    > Three.\n"
+        );
+        assert_eq!(
+            claims(&text),
+            [
+                claim(1, "It rose", "a", &["x/y"]),
+                claim(1, "It rose and fell.", "b", &["z/w"])
+            ]
+        );
+    }
+
+    #[test]
+    fn markers_side_by_side_support_one_sentence() {
+        let text = format!(
+            "One.[^n][^a] [^b][^a]\n\n{WORDS}\n[^b]: cite: z/w\n    > Three.\n\n[^n]: A note.\n"
+        );
+        assert_eq!(claims(&text), [claim(1, "One.", "a", &["x/y", "z/w"])]);
+    }
+
+    #[test]
+    fn two_sentences_may_share_a_footnote() {
+        let text = format!("One.[^a] Two.[^a]\n\n{WORDS}");
+        assert_eq!(
+            claims(&text),
+            [
+                claim(1, "One.", "a", &["x/y"]),
+                claim(1, "Two.", "a", &["x/y"])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_footnote_may_hold_two_anchors_and_other_words() {
+        let text = format!(
+            "- One.[^a]\n\n{WORDS}\n    The log agrees.\n\n    cite: z/w\n    > Three.\n\n    <!-- cite: q/r -->\n    > Four.\n"
+        );
+        assert_eq!(
+            claims(&text),
+            [claim(1, "One.", "a", &["x/y", "z/w", "q/r"])]
+        );
+        let lines: Vec<usize> = anchors(&text).iter().map(|anchor| anchor.line).collect();
+        assert_eq!(lines, [3, 9, 12]);
+    }
+
+    #[test]
+    fn a_note_with_no_anchor_is_prose() {
+        assert_eq!(
+            read("One.[^n]\n\n[^n]: See p. 4.\n\n[^m]: Unused.\n"),
+            Page::default()
+        );
+        let text = format!("One.[^n]\n\n[^n]: It fell.[^a]\n\n{WORDS}");
+        assert_eq!(claims(&text), [claim(3, "It fell.", "a", &["x/y"])]);
+        let code = "One.[^n]\n\n[^n]: Write this:\n\n        cite: a/b\n";
+        assert_eq!(read(code), Page::default());
+    }
+
+    #[test]
+    fn a_footnote_with_a_fault_breaks_its_claim() {
+        for (note, line, check) in [
+            ("[^a]: cite: x/y\n", 3, NO_QUOTE),
+            ("[^a]: cite: x/y\n> not indented\n", 3, NO_QUOTE),
+            ("[^a]: cite: x\n    > words\n", 3, UNREADABLE),
+            ("[^a]: Cites: x/y\n    > words\n", 3, UNREADABLE),
+            ("[^a]: A note.\n    cite: x/y\n    > words\n", 4, UNREADABLE),
+            ("[^a]: - cite: x/y\n      > words\n", 3, UNREADABLE),
+            ("[^a]: <!-- cite: x -->\n    > words\n", 3, UNREADABLE),
+        ] {
+            let text = format!("One.[^a]\n\n{note}");
+            assert_eq!(faults(&text), [(line, check)], "{note}");
+            assert_eq!(read(&text).claims.len(), 1, "{note}");
+        }
+        // The anchor that reads is still checked.
+        let page = read(&format!("One.[^a]\n\n{WORDS}\n    cite: z\n"));
+        assert_eq!(page.claims.len(), 1);
+        assert!(page.claims[0].broken && page.claims[0].anchors.len() == 1);
+    }
+
+    #[test]
+    fn a_marker_and_a_footnote_need_each_other() {
+        assert_eq!(faults("One.[^no] Two.\n"), [(1, NO_DEFINITION)]);
+        assert_eq!(
+            read("Code `[^no]`, \\[^no], and [^ no].\n"),
+            Page::default()
+        );
+        assert_eq!(faults(&format!("One.\n\n{WORDS}")), [(3, NO_MARKER)]);
+        let page = read(&format!("One.[^no][^a]\n\n{WORDS}"));
+        assert_eq!(page.claims.len(), 1);
+        assert!(page.claims[0].broken && page.claims[0].text == "One.");
+    }
+
+    #[test]
+    fn a_second_footnote_with_the_same_label_is_a_fault() {
+        for first in [WORDS, "[^A]: A note.\n"] {
+            let page = read(&format!("One.[^a]\n\n{first}\n{WORDS}"));
+            let found: Vec<&str> = page.faults.iter().map(|fault| fault.check).collect();
+            assert_eq!(found, [REPEATED_LABEL], "{first}");
+        }
+    }
+
+    #[test]
+    fn a_marker_with_no_sentence_before_it_is_a_fault() {
+        let page = read(&format!("[^a] One.\n\n{WORDS}"));
+        assert_eq!(page.faults[0].check, NO_SENTENCE);
+        assert!(page.claims.len() == 1 && page.claims[0].broken);
+    }
+
+    #[test]
+    fn a_cite_line_in_the_prose_is_a_fault() {
+        assert_eq!(
+            faults("One.\n\ncite: x/y [open]\n> words\n"),
+            [(3, NO_FOOTNOTE)]
+        );
+        assert_eq!(faults("One.^[cite: x/y] Two.\n"), [(1, NO_FOOTNOTE)]);
+        assert_eq!(read("Cite: the statute, in full.\n"), Page::default());
+    }
+
+    #[test]
+    fn a_sentence_starts_after_the_one_before_it() {
+        for (prose, last) in [
+            ("One. Two.", "Two."),
+            ("Is it? \"Yes.\" So", "So"),
+            ("He said (at last.) Then", "Then"),
+            (
+                "The U.S. Census of J. Smith counts $3.5 million.",
+                "The U.S. Census of J. Smith counts $3.5 million.",
+            ),
+            ("See p. 94 e.g. here", "See p. 94 e.g. here"),
+            ("It was 1954. The gage moved", "The gage moved"),
+            ("Été. Élan … fin!", "Élan … fin!"),
+            ("", ""),
+        ] {
+            assert_eq!(last_sentence(prose), last);
+        }
     }
 }
