@@ -7,16 +7,104 @@ body {
 	font: var(--text-base) / var(--leading-normal) var(--font-ui);
 }
 
-main.ds-page {
-	max-width: 46rem;
+.ds-page {
 	overflow-wrap: anywhere;
 }
-
-p {
+.ds-masthead span {
+	margin-inline-end: auto;
+}
+.ds-masthead p {
 	margin: 0;
 }
-
+.jump {
+	display: none;
+}
+a {
+	color: var(--text-link);
+	text-underline-offset: 0.18em;
+}
+a:hover {
+	color: var(--text-link-hover);
+}
+:target {
+	scroll-margin-top: var(--space-4);
+}
+:focus-visible {
+	outline: var(--border-thick) solid var(--border-focus);
+	outline-offset: var(--space-1);
+}
+.ts-manuscript {
+	min-width: 0;
+}
+.ts-manuscript h2:target {
+	color: var(--text-accent);
+}
 code {
-	font-family: var(--font-mono);
-	font-size: var(--text-sm);
+	font: var(--text-sm) / var(--leading-normal) var(--font-mono);
+}
+pre {
+	margin: var(--space-3) 0 0;
+	padding: var(--space-inset-xs);
+	white-space: pre-wrap;
+	background: var(--surface-overlay);
+	color: var(--text-primary);
+	border-radius: var(--radius-sm);
+	line-height: var(--leading-normal);
+}
+pre code {
+	-webkit-user-select: all;
+	user-select: all;
+}
+.example {
+	padding: var(--panel-inset);
+	border: var(--border-thin) solid var(--border-ui);
+	border-radius: var(--radius-xl);
+	background: var(--surface-raised);
+	box-shadow: var(--shadow-xs);
+}
+.example strong {
+	display: block;
+	margin-bottom: var(--space-1);
+}
+.example summary {
+	color: var(--text-accent);
+	cursor: pointer;
+	font-weight: var(--weight-medium);
+}
+.example summary:hover {
+	text-decoration: underline;
+}
+.example code {
+	font-size: var(--text-xs);
+}
+@media (width >= 66rem) {
+	.ts-outline {
+		position: sticky;
+		top: var(--space-4);
+	}
+}
+@media (width >= 48rem) {
+	.example {
+		position: sticky;
+		top: var(--space-4);
+	}
+	.example > a {
+		display: none;
+	}
+}
+@media (width < 48rem) {
+	.ds-masthead :is(p, output) {
+		flex-basis: 100%;
+	}
+	.jump {
+		display: block;
+	}
+	.ts-workspace {
+		max-width: var(--manuscript-measure);
+		margin-inline: auto;
+	}
+	.ts-outline {
+		border-top: var(--border-thin) solid var(--border-ui);
+		padding-top: var(--space-4);
+	}
 }

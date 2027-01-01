@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. Nothing else works yet.
-> The app opens a window that shows the engine's version.
+> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files.
+> The app shows a read-only guide and the engine version.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -28,7 +28,8 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 
 The app uses [tsom v0.9.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.9.0).
 The [vendored bundle](vendor/tsom) supplies the layout, fonts, theme and Folio artwork.
-The page loads its assets locally. It shows the engine version. It does not edit a manuscript yet.
+The page loads its assets locally. Use the outline to navigate the guide. Expand the Markdown footnote
+to see how to cite a node. The example comes from this README. The app does not open or edit manuscripts yet.
 
 To update, verify the tsom archive against the release’s `SHA256SUMS`. Replace `vendor/tsom` with the
 extracted directory. For Tauri, save the app icon with an opaque alpha channel. Run these from the root:
