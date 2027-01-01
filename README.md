@@ -61,12 +61,21 @@ finding, with its file and line.
 
 | Exit code | What it means |
 | --- | --- |
-| `0` | Every claim passed |
-| `1` | A claim failed |
+| `0` | Every claim passed, and every required part is there |
+| `1` | A claim failed, or a required part is missing or empty |
 | `2` | The check could not run, so there is no verdict |
 
 - **yidam gives the verdict.** tsom looks for it in `.yidam/bin`, then `YIDAM_BIN`, then `PATH`, then the mise shims.
 - **Set a reach in `tsom.toml`.** With no destination, a claim of any standing passes.
+- **A destination can require keys and sections.** A file that states a claim fails when one is missing or empty:
+
+  ```toml
+  [destination.feed]
+  reach = "attributed"
+  works = ["ledger"]      # without this line, every work goes there
+  requires = ["limits"]   # a key in YAML or in frontmatter, or the words of a heading
+  ```
+
 - **tsom never passes over an anchor in silence.** If a file holds a form that is not built yet, such as a quotation
   of a source, the check stops with exit code 2 and names the line.
 
@@ -118,8 +127,8 @@ Settle the identifier and the icon before any release.
 
 **Work that is left**
 
-- **The rest of the RFC's build order.** Step 1 still needs `requires` and `adopt`. tsom does not fetch a yidam
-  yet when it finds none. A footnote cannot answer a refusal yet (the RFC's open question 4). tsom does not read a claim
+- **The rest of the RFC's build order.** Step 1 still needs `adopt`. tsom does not fetch a yidam yet when it
+  finds none. A footnote cannot answer a refusal yet (the RFC's open question 4). tsom does not read a claim
   in a Markdown file's frontmatter yet.
 - **The design.** The page uses a small plain stylesheet, [`app/src/app.css`](app/src/app.css). A tsom layer in
   [`rigpai/design`](https://github.com/rigpai/design) comes later, and the page then uses its bundle.

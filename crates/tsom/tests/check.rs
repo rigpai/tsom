@@ -216,11 +216,6 @@ fn a_form_that_is_not_built_gives_no_verdict() {
             "[work.m]\nfiles = [\"memo/plank.md\", \"memo/x.txt\"]\n",
             "memo/x.txt: tsom cannot check a file that is neither Markdown nor YAML",
         ),
-        (
-            "tsom.toml",
-            "[work.m]\nfiles = [\"memo/*.md\"]\n[destination.d]\nreach = \"public\"\nrequires = [\"limits\"]\n",
-            "cannot check `requires`",
-        ),
     ] {
         let repository = Repository::new();
         repository.write("memo/x.txt", "claim: c\n");
@@ -476,4 +471,78 @@ fn two_claims_on_one_line_keep_a_finding_each() {
         "{}",
         said.stdout
     );
+}
+
+#[test]
+fn a_file_that_lacks_a_required_part_fails() {
+    let repository = Repository::new();
+    repository.write("memo/README.md", "# No claim here\n");
+    repository.write(
+        "tsom.toml",
+        "[work.memo]\nfiles = [\"memo/*.md\"]\n\
+         [destination.print]\nreach = \"internal\"\nrequires = [\"limits\"]\n\
+         [destination.site]\nreach = \"internal\"\nrequires = [\"limits\", \"sources\"]\n",
+    );
+    // PLANK has neither part.
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert_eq!(
+        said.stdout,
+        "memo/plank.md:1: error required-missing: the destinations `print` and `site` require `limits`, and this file has no such key or section\n\
+         memo/plank.md:1: error required-missing: the destination `site` requires `sources`, and this file has no such key or section\n\
+         2 claim(s) in 2 file(s), 0 failing. 1 file(s) lack a required part. Checked by yidam 0.0.1.\n"
+    );
+
+    repository.write(
+        "memo/plank.md",
+        &format!("{PLANK}\n## Limits\n\nSome.\n\n## Sources\n\n## Sources\n"),
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert!(
+        said.stdout.starts_with("memo/plank.md:15: error required-empty: the destination `site` requires `sources`, and it is empty here\n2 claim(s)"),
+        "{}",
+        said.stdout
+    );
+
+    // One section of that name with words is enough.
+    repository.write(
+        "memo/plank.md",
+        &format!("{PLANK}\n## Limits\n\nSome.\n\n## Sources\n\n## Sources\n\nOne.\n"),
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(0), "{}{}", said.stdout, said.stderr);
+}
+
+#[test]
+fn each_work_is_held_to_its_own_destination() {
+    let repository = entries("claim: So.\ncites: []\n");
+    repository.write(
+        "tsom.toml",
+        "[work.memo]\nfiles = [\"memo/*.md\"]\n[work.entries]\nfiles = [\"entries/*.yml\"]\n\
+         [destination.feed]\nreach = \"public\"\nrequires = [\"limits\"]\nworks = [\"entries\"]\n",
+    );
+    repository.yidam_says(
+        0,
+        &TWO_PASS.replace(
+            "\"derivations\":[",
+            "\"derivations\":[{\"path\":\".tsom/derive/entries/gage/line-1.yml\",\"findings\":[]},",
+        ),
+    );
+    let said = repository.tsom(&["check"]);
+    assert_eq!(said.code, Some(1), "{}", said.stderr);
+    assert!(
+        said.stdout.starts_with(
+            "entries/gage.yml:1: error required-missing: the destination `feed` requires `limits`"
+        ),
+        "{}",
+        said.stdout
+    );
+    assert_eq!(said.stdout.lines().count(), 2, "{}", said.stdout);
+    let reach = |artifact: &str| {
+        let path = repository.path().join(".tsom/derive").join(artifact);
+        fs::read_to_string(path).unwrap()
+    };
+    assert!(reach("entries/gage/line-1.yml").contains("\"public\""));
+    assert!(reach("memo/plank/line-3.yml").contains("\"internal\""));
 }

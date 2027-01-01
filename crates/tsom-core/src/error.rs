@@ -38,6 +38,9 @@ pub enum Error {
         reason: &'static str,
     },
 
+    #[error("the destination `{destination}` in tsom.toml cannot be right: {reason}")]
+    Destination { destination: String, reason: String },
+
     #[error("`{folder}` cannot be a work: {reason}")]
     Folder {
         folder: String,

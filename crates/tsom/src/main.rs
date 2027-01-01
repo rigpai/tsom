@@ -95,9 +95,13 @@ fn render(report: &CheckReport) -> String {
             finding.file, finding.line, finding.severity, finding.check, finding.message
         );
     }
+    let lacking = match report.lacking {
+        0 => String::new(),
+        files => format!(" {files} file(s) lack a required part."),
+    };
     let _ = writeln!(
         text,
-        "{} claim(s) in {} file(s), {} failing. Checked by yidam {}.",
+        "{} claim(s) in {} file(s), {} failing.{lacking} Checked by yidam {}.",
         report.claims, report.files, report.failing, report.yidam
     );
     text
