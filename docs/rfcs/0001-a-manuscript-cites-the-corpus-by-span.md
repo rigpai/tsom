@@ -502,8 +502,8 @@ word.
 10. How the app signs in to GitHub: a GitHub App owned by `rigpai`, with the device flow.
 11. Which systems the first release supports, and the code signing each needs. macOS needs an Apple Developer ID and
     notarization.
-12. How much of a hand-written file the app can keep byte for byte. Proposed: all of it but the words that the writer
-    changed, because the engine puts back only the blocks that changed (step 2 in pieces).
+12. **Answered: all of it but the words that the writer changed.** How much of a hand-written file the app can keep byte
+    for byte. The engine puts back only the blocks that changed (step 2 in pieces).
 13. The rich text engine. ProseMirror is the candidate, because it holds a document to a schema.
 14. Where tsom reads the corpus's pin of yidam from (section 9). A corpus can name a version in `mise.toml`, with its
     hashes in `mise.lock`.
@@ -530,7 +530,7 @@ Steps 1 to 4 are the first release. Step 2 is usable by a person with a checkout
 
 ### Step 2 in pieces
 
-**Proposed.** Each piece is one pull request, and the app is usable after each from the second on.
+Each piece is one pull request, and the app is usable after each from the second on.
 
 | | Piece | It is done when |
 | --- | --- | --- |
@@ -542,14 +542,15 @@ Steps 1 to 4 are the first release. Step 2 is usable by a person with a checkout
 
 **How a file is kept (2.1 and 2.3)**
 
+- The app saves when the writer asks, and never while they type. Until step 4, git is the only history.
 - The engine reads and writes Markdown. The page holds only the tree, and sends back the blocks that changed.
 - A block that did not change keeps its bytes. The engine never writes a whole file again.
 - In a block that changed, the words that stayed keep their line breaks and their markup.
 - Before it writes, the engine reads the new text again. If that is not the document on the page, it writes nothing.
 - If the file changed on disk after it was opened, the engine writes nothing, and the app says so.
 - The engine writes only a file that a work in `tsom.toml` names, and never one under `.yidam`.
-- The page shows a table, a list, a code block, raw HTML or frontmatter as it is in the file. These are not editable in
-  step 2.
+- The page shows a table, a list, a code block, an image, raw HTML or frontmatter as it is in the file. These are not
+  editable in step 2.
 
 **How the evidence panel is filled (2.2)**
 
