@@ -103,6 +103,55 @@ The legislature sets the framework, so the largest changes are not local ones.[^
 - an anchor's footnote with no marker, or with a label that an earlier footnote has
 - a marker that no sentence stands before
 
+**Proposed: a footnote answers a refusal below the anchor that meets it.** A node can declare a refusal, which is a
+sentence that says what the node does not establish. The words below are an example:
+
+```markdown
+Most of the county's subdivisions lost people.[^loss]
+
+[^loss]: cite: period/depopulation [verified]
+    > Eleven of the county's thirteen civil subdivisions lost population between 2020 and 2024.
+
+    refusal:
+    > It does not establish that the decline has ended.
+
+    answer: The sentence reports the loss, and says nothing of its trend.
+```
+
+- `refusal:` is a paragraph of its own. The blockquote after it holds the refusal in the node's exact words, with their
+  bold and links.
+- `answer:` starts the next paragraph. The rest of that paragraph is the answer, in the writer's own words.
+- So a blockquote always holds the corpus's words, and the writer's words are never in one.
+- A refusal belongs to the node of the nearest cite line above it in the footnote. It names no node of its own.
+- An anchor may have more than one refusal. Each has its own answer.
+- An answer serves every sentence that the footnote supports. With markers side by side, it serves the whole claim.
+- tsom writes each pair to the artifact's `answers`. yidam decides whether the refusal is declared, and whether it
+  needed an answer.
+- The answer is the writer's. The app copies the refusal from the node, and a person writes the answer. No model
+  suggests one.
+- GitHub shows the refusal and the answer to every reader of the footnote.
+
+`tsom check` would also fail on each of these:
+
+- a `refusal:` with no cite line above it, with words after the colon, or with no blockquote next
+- a refusal with no `answer:` next, or an answer with no words
+- an `answer:` that follows no refusal, in a footnote that holds an anchor
+
+**In the flow there is no answer.** A quoted block has no words of the writer's. Its quote can run on to take in the
+whole refusal, and then yidam asks for no answer. If the quote cannot do that, the writer uses a footnote.
+
+**Tried with yidam 0.39.0**, on a copy of a node that was given a refusal for the trial:
+
+| In the artifact | yidam says |
+| --- | --- |
+| The refusal word for word, with any line breaks, and an answer | Passes |
+| The refusal without its bold, in another case, or only a part of it | Unanswered, and a stale answer |
+| An empty answer | Unanswered |
+| The whole refusal quoted as a span, alone or inside a longer one, and no answer | Passes |
+| An answer to a refusal in a paragraph that is not cited | A stale answer |
+
+None of the reference corpora has a `refuses:` entry yet, so no real document can try the form.
+
 **Anchors are declared and never inferred.** yidam measured guessed quotations at 26 right out of 237.
 
 ### 3. A sentence may cite a source directly
@@ -309,6 +358,7 @@ one screen, which no audit so far had.
 | In the app | Underneath |
 | --- | --- |
 | Cite: search the corpus, pick a passage | Adds an anchor (section 2 or 3) |
+| Answer a refusal | Copies the refusal to the footnote, and the writer types the answer (proposed, section 2) |
 | Accept or dismiss a suggestion | Section 10 |
 | Insert a figure from the corpus | A `REGEN` block (section 6) |
 | See what changed in the sources | The engine's status: sentences that a corpus change breaks or weakens |
@@ -412,6 +462,12 @@ word.
 - **A model that drafts whole passages.** The most automated, and the most likely to outrun its sources.
 - **Spans in frontmatter.** yidam could check the file with no compile step. The words sit far from the sentence, and a
   moved paragraph leaves them behind. One file would also have one tier.
+- **A refusal on one line with its key**, as `refusal: It does not…`. Shorter. The corpus's words then look like the
+  writer's.
+- **An answer with no copy of the refusal.** The least to write. tsom would have to find the refusal in the node, and
+  an answer would pass to a new refusal that the writer never read.
+- **Only quoting the refusal as a second anchor.** It needs no new form, and it already works. The reader sees the
+  refusal, and never why the sentence survives it.
 - **A sidecar file of spans.** The file is cleanest. Each change is split over two files that can fall out of step.
 - **One tier for each file or section.** Simpler. One open sentence then blocks every settled sentence beside it, which
   a decision record in a reference corpus already found too blunt.
@@ -431,8 +487,8 @@ word.
    `.tsom/derive` and yidam 0.37.0 (section 5).
 3. **Answered: under one second.** `derive check` took 0.8 seconds over 950 generated artifacts on one Mac. They were
    the 95 cite lines in `platform/`, ten copies of each.
-4. How an answer to a refusal is written in a footnote. Until this is settled, a sentence that rests on a declared
-   refusal fails, unless its anchor quotes the refusal. The cite line and the label are settled in section 2.
+4. How an answer to a refusal is written in a footnote. Proposed in section 2, and not built. Until the owner accepts a
+   form, a sentence that rests on a declared refusal fails, unless an anchor quotes the whole refusal.
 5. The words a locator may use: page, section, paragraph, clause.
 6. The citation-style processor, for the papers phase.
 7. Whether the engine's status can rest on yidam's two-revision reading (yidam RFC-0085) or needs its own comparison.
