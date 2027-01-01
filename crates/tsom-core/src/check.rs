@@ -4,20 +4,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use crate::anchor::{Claim, Page};
-use crate::manifest::Manifest;
+use serde::Serialize;
+
+use crate::anchor::{Claim, Format};
+use crate::manifest::{Manifest, Reach};
 use crate::parts::Part;
 use crate::{Error, anchor, build, yaml, yidam};
 
 /// Who found something. tsom's own checks cover only the form of a claim, and the parts that a destination requires.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Finder {
     Tsom,
     Yidam,
 }
 
 /// One thing the check says about one claim, or about one of its anchors.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Finding {
     /// The manuscript's file, relative to the root.
     pub file: String,
@@ -39,8 +42,27 @@ impl Finding {
     }
 }
 
+/// What the check says of one claim.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Verdict {
+    pub file: String,
+    /// The claim's place in [`crate::Document::claims`].
+    pub claim: usize,
+    pub line: usize,
+    /// The reach that the claim was held to.
+    pub reach: Reach,
+    /// As yidam said it. `None` when nothing was left to check.
+    pub tier: Option<String>,
+    /// The standing of each anchor, in the claim's order. `None` when yidam said none.
+    pub standings: Vec<Option<String>>,
+    /// Whether the claim has an error, in its form or from yidam.
+    pub failed: bool,
+    /// What yidam said of this claim. Two claims may share an anchor, and each then has its findings.
+    pub findings: Vec<Finding>,
+}
+
 /// The verdict on every work in `tsom.toml`.
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct CheckReport {
     pub files: usize,
     pub claims: usize,
@@ -50,6 +72,8 @@ pub struct CheckReport {
     pub lacking: usize,
     /// In the order of the files, then of the lines.
     pub findings: Vec<Finding>,
+    /// One for each claim, in the order of the files, then of the claims.
+    pub verdicts: Vec<Verdict>,
     /// The version of the yidam that gave the verdict.
     pub yidam: String,
     /// What yidam said beside its report.
@@ -77,23 +101,19 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     let mut claims = BTreeMap::new();
     let mut taken = BTreeSet::new();
     let mut findings = Vec::new();
-    let (mut count, mut failing) = (0, 0);
+    let mut verdicts: Vec<Verdict> = Vec::new();
+    // By the path of the claim's artifact.
+    let mut places = BTreeMap::new();
     let mut lacking = 0;
     for (file, works) in &files {
         let demands = manifest.demands(works);
-        let read: fn(&str) -> Page = match file.rsplit_once('.') {
-            Some((_, "md")) => anchor::read,
-            Some((_, "yml" | "yaml")) => yaml::read,
-            _ => {
-                return Err(Error::NotBuilt {
-                    place: file.clone(),
-                    what: "a file that is neither Markdown nor YAML",
-                });
-            }
-        };
+        let format = anchor::format(file)?;
         let path = root.join(file);
         let text = fs::read_to_string(&path).map_err(|source| Error::read(&path, source))?;
-        let page = read(&text);
+        let page = match format {
+            Format::Markdown => anchor::read(&text),
+            Format::Yaml => yaml::read(&text),
+        };
         if let Some(line) = page.older {
             return Err(Error::Older {
                 place: format!("{file}:{line}"),
@@ -105,7 +125,6 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 what,
             });
         }
-        count += page.claims.len();
         findings.extend(page.faults.into_iter().map(|fault| Finding {
             file: file.clone(),
             line: fault.line,
@@ -125,14 +144,24 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             lacking += usize::from(!lacks.is_empty());
             findings.extend(lacks);
         }
-        for mut claim in page.claims {
+        for (at, mut claim) in page.claims.into_iter().enumerate() {
             claim.reach = claim.reach.max(demands.reach);
+            verdicts.push(Verdict {
+                file: file.clone(),
+                claim: at,
+                line: claim.line,
+                reach: claim.reach,
+                tier: None,
+                standings: vec![None; claim.anchors.len()],
+                failed: claim.broken,
+                findings: Vec::new(),
+            });
             if claim.broken && claim.anchors.is_empty() {
                 // Its fault is found, and nothing is left for yidam to check.
-                failing += 1;
                 continue;
             }
             let path = build::artifact_path(file, &claim, &mut taken);
+            places.insert(path.clone(), verdicts.len() - 1);
             claims.insert(path, (file.clone(), claim));
         }
     }
@@ -152,15 +181,7 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             continue;
         };
         unreported.remove(&derivation.path);
-        if claim.broken
-            || derivation
-                .findings
-                .iter()
-                .any(|finding| finding.severity == ERROR)
-        {
-            failing += 1;
-        }
-        let found: Vec<Finding> = derivation
+        let of_claim: Vec<Finding> = derivation
             .findings
             .into_iter()
             .map(|finding| Finding {
@@ -172,6 +193,19 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 node: finding.node,
                 message: finding.message,
             })
+            .collect();
+        if let Some(verdict) = places.get(&derivation.path).map(|at| &mut verdicts[*at]) {
+            verdict.failed |= of_claim.iter().any(Finding::is_error);
+            verdict.tier = derivation.tier;
+            let cited = claim.anchors.iter().map(|anchor| &anchor.node);
+            if derivation.spans.iter().map(|span| &span.node).eq(cited) {
+                let standings = derivation.spans.into_iter().map(|span| span.standing);
+                verdict.standings = standings.collect();
+            }
+            verdict.findings.clone_from(&of_claim);
+        }
+        let found: Vec<Finding> = of_claim
+            .into_iter()
             // Two sentences may share a footnote, and yidam then says the same thing of its anchor for each. A claim that
             // quotes one node twice may get the same words twice too, and those are two findings.
             .filter(|finding| finding.line == claim.line || !said.contains(&key_of(finding)))
@@ -188,10 +222,11 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     Ok(CheckReport {
         files: files.len(),
-        claims: count,
-        failing,
+        claims: verdicts.len(),
+        failing: verdicts.iter().filter(|verdict| verdict.failed).count(),
         lacking,
         findings,
+        verdicts,
         yidam: report.yidam.version,
         notes: report.notes,
     })

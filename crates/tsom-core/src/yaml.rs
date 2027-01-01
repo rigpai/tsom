@@ -635,6 +635,7 @@ mod tests {
                     answer: "It says when.".to_owned(),
                 }],
                 reach: Reach::Public,
+                marker: None,
                 broken: false,
             }]
         );
