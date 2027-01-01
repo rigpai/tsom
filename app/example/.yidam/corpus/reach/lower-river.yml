@@ -1,0 +1,17 @@
+class: reach
+label: The lower river
+description: |
+  The lower river runs nine miles from the lake's outlet to the mill dam.
+  [verified]
+
+  In August its mean flow was **212 cubic feet per second in the 1980s** and
+  148 in the 2010s, by the
+  [station record](../../catalog/station-record.md). [verified] The figures do
+  not establish that the flow will keep falling. [verified]
+properties:
+  claim_tag: verified
+refuses:
+  - span: The figures do not establish that the flow will keep falling.
+links:
+  - target: ../gage/mill-dam.yml
+    relationship: ends-at

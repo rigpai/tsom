@@ -1,0 +1,296 @@
+import { useEffect, useId, useRef } from 'react';
+import { Badge, Button, Card } from '../../vendor/tsom/design/index.js';
+import type {
+	Anchor,
+	Claim,
+	Engine,
+	Evidence,
+	Finding,
+	Verdict,
+} from './engine.ts';
+import { type Load, useLoad } from './load.ts';
+
+interface PanelProps {
+	engine: Engine;
+	root: string;
+	claims: Claim[];
+	/** `null` when the check gave none for this text. */
+	verdicts: Verdict[] | null;
+	selected: number | null;
+	/** Changes when the writer asks for the check again, so that the nodes are read again too. */
+	turn: number;
+	onSelect: (claim: number) => void;
+}
+
+/** The sentence in hand, beside what it rests on. yidam gives each verdict here, and the page only shows it. */
+export function EvidencePanel(props: PanelProps) {
+	const heading = useId();
+	const { claims, selected, verdicts, onSelect } = props;
+	const claim = selected === null ? undefined : claims[selected];
+	const verdict = selected === null ? undefined : verdicts?.[selected];
+	const last = claims.length - 1;
+	const top = useRef<HTMLDivElement>(null);
+	// The panel scrolls by itself, and each claim starts at its top.
+	useEffect(() => {
+		const panel = top.current?.parentElement;
+		if (selected !== null && panel) {
+			panel.scrollTop = 0;
+		}
+	}, [selected]);
+	return (
+		<Card
+			as="aside"
+			aria-labelledby={heading}
+			className="ts-evidence ds-stack app-panel"
+		>
+			<div
+				id="evidence"
+				tabIndex={-1}
+				ref={top}
+				className="ds-row app-panel-head"
+			>
+				<h2 id={heading} className="ds-heading">
+					Evidence
+				</h2>
+				{claims.length > 0 && (
+					<div className="ds-row">
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={selected === null || selected === 0}
+							onClick={() => onSelect((selected ?? 0) - 1)}
+						>
+							Previous
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={selected !== null && selected >= last}
+							onClick={() => onSelect(selected === null ? 0 : selected + 1)}
+						>
+							Next
+						</Button>
+					</div>
+				)}
+			</div>
+			<div className="ds-stack" aria-live="polite">
+				{claim === undefined ? (
+					<p>
+						{claims.length === 0
+							? 'No sentence in this document has an anchor.'
+							: 'Choose an underlined sentence to see what it rests on.'}
+					</p>
+				) : (
+					<ClaimEvidence
+						key={`${props.turn} ${selected}`}
+						{...props}
+						claim={claim}
+						verdict={verdict}
+						place={`Claim ${(selected ?? 0) + 1} of ${claims.length}, line ${claim.line}`}
+					/>
+				)}
+			</div>
+		</Card>
+	);
+}
+
+function ClaimEvidence({
+	engine,
+	root,
+	claim,
+	verdict,
+	place,
+}: PanelProps & {
+	claim: Claim;
+	verdict: Verdict | undefined;
+	place: string;
+}) {
+	return (
+		<>
+			<p>{place}</p>
+			{verdict !== undefined && <Standing verdict={verdict} />}
+			{verdict?.findings.map((finding, at) => (
+				<FindingView key={at} finding={finding} />
+			))}
+			{claim.anchors.length === 0 && !claim.broken && (
+				<p>This claim says that it rests on nothing.</p>
+			)}
+			{claim.anchors.map((anchor, at) => (
+				<AnchorEvidence
+					key={at}
+					engine={engine}
+					root={root}
+					anchor={anchor}
+					standing={verdict?.standings[at]}
+				/>
+			))}
+			{claim.answers.map((answer) => (
+				<section key={answer.line} className="app-part">
+					<h3>Refusal</h3>
+					<p>{answer.node}</p>
+					<blockquote className="ts-quote">{answer.refusal}</blockquote>
+					<h3>The writer’s answer</h3>
+					<p className="app-own">{answer.answer}</p>
+				</section>
+			))}
+		</>
+	);
+}
+
+/** How strong the claim is, and where that is enough. */
+function Standing({ verdict }: { verdict: Verdict }) {
+	return (
+		<dl className="app-facts">
+			<div>
+				<dt>Tier</dt>
+				<dd>
+					{verdict.tier === null ? (
+						'yidam gave none'
+					) : (
+						<Badge>{verdict.tier}</Badge>
+					)}
+				</dd>
+			</div>
+			{verdict.destinations.map(({ destination, reach, admits }) => (
+				<div key={destination}>
+					<dt>
+						{destination} ({reach})
+					</dt>
+					<dd>
+						{admits === null
+							? 'Not said'
+							: admits
+								? 'Strong enough'
+								: 'Too weak'}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+export function FindingView({ finding }: { finding: Finding }) {
+	return (
+		<div className="app-finding" data-severity={finding.severity}>
+			<strong>
+				{finding.severity.charAt(0).toUpperCase() + finding.severity.slice(1)}{' '}
+				from {finding.finder}
+			</strong>
+			<p>{finding.message}</p>
+			<code>{finding.check}</code>
+		</div>
+	);
+}
+
+function AnchorEvidence({
+	engine,
+	root,
+	anchor,
+	standing,
+}: {
+	engine: Engine;
+	root: string;
+	anchor: Anchor;
+	standing: string | null | undefined;
+}) {
+	const [evidence, ask] = useLoad<Evidence>();
+	const { node, span } = anchor;
+	useEffect(() => {
+		void ask(() => engine.evidence(root, node, span));
+	}, [ask, engine, root, node, span]);
+	return (
+		<section className="app-part">
+			<h3>
+				{evidence.state === 'ready' && evidence.value.label !== null
+					? evidence.value.label
+					: node}
+			</h3>
+			<p className="app-node">{node}</p>
+			<blockquote className="ts-quote">{span}</blockquote>
+			<dl className="app-facts">
+				{standing !== undefined && (
+					<div>
+						<dt>Standing</dt>
+						<dd>
+							{standing === null ? (
+								'yidam gave none'
+							) : (
+								<Badge>{standing}</Badge>
+							)}
+						</dd>
+					</div>
+				)}
+				{anchor.tag !== null && (
+					<div>
+						<dt>Cited as</dt>
+						<dd>
+							<Badge>{anchor.tag}</Badge>
+						</dd>
+					</div>
+				)}
+			</dl>
+			<Around evidence={evidence} span={span} />
+		</section>
+	);
+}
+
+function Around({
+	evidence,
+	span,
+}: {
+	evidence: Load<Evidence>;
+	span: string;
+}) {
+	switch (evidence.state) {
+		case 'none':
+		case 'loading':
+			return <p>Reading the node.</p>;
+		case 'failed':
+			return <p role="alert">The node could not be read. {evidence.reason}</p>;
+		case 'ready': {
+			const { passage, sources } = evidence.value;
+			return (
+				<>
+					<div>
+						<h4>In the node</h4>
+						{passage === null ? (
+							<p>No paragraph of the node holds these words.</p>
+						) : (
+							<blockquote className="app-passage">
+								<Passage passage={passage} span={span} />
+							</blockquote>
+						)}
+					</div>
+					{sources.length > 0 && (
+						<div>
+							<h4>Sources that the node names</h4>
+							<ul>
+								{sources.map((source) => (
+									<li key={source}>{source}</li>
+								))}
+							</ul>
+							<p>The passage may rest on only some of them.</p>
+						</div>
+					)}
+				</>
+			);
+		}
+	}
+}
+
+/** The node's paragraph, with the quoted words marked. Both wrap their lines where they like. */
+function Passage({ passage, span }: { passage: string; span: string }) {
+	const flat = passage.split(/\s+/).join(' ');
+	const words = span.trim().split(/\s+/).join(' ');
+	const at = flat.indexOf(words);
+	if (at < 0) {
+		return flat;
+	}
+	return (
+		<>
+			{flat.slice(0, at)}
+			<mark>{words}</mark>
+			{flat.slice(at + words.length)}
+		</>
+	);
+}

@@ -4,7 +4,9 @@
 //! `docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md` holds the design.
 //!
 //! [`init`] sets up a corpus's repository, [`adopt`] rewrites the older forms of a claim, and [`check`]
-//! holds its manuscripts to yidam's check. [`read_document`] gives the app one file as a tree.
+//! holds its manuscripts to yidam's check. The app
+//! starts with [`open_project`], [`read_document`] gives it one file as a tree, and [`evidence`] gives it what stands
+//! around an anchor's words.
 
 mod adopt;
 mod anchor;
@@ -12,9 +14,11 @@ mod build;
 mod check;
 mod document;
 mod error;
+mod evidence;
 mod init;
 mod manifest;
 mod parts;
+mod project;
 mod yaml;
 mod yidam;
 
@@ -22,11 +26,13 @@ use std::path::{Path, PathBuf};
 
 pub use adopt::{AdoptReport, AdoptedFile, adopt};
 pub use anchor::{Anchor, Answer, Claim};
-pub use check::{CheckReport, Finder, Finding, Verdict, check};
+pub use check::{Admission, CheckReport, Finder, Finding, Verdict, check};
 pub use document::{AsIs, Block, Content, Document, Mark, Note, Run, Sentence, read_document};
 pub use error::Error;
+pub use evidence::{Evidence, evidence};
 pub use init::{InitReport, init};
 pub use manifest::Reach;
+pub use project::{ListedFile, Project, WorkFiles, open_project};
 
 /// Returns the engine's version.
 #[must_use]

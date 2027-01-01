@@ -119,6 +119,8 @@ pub enum Run {
     Marker {
         label: String,
         is_defined: bool,
+        /// The claim that it makes. Of markers side by side, only the first makes one. A plain note's makes none.
+        claim: Option<usize>,
     },
     /// A line break that the writer asked for.
     Break,
@@ -151,7 +153,7 @@ pub fn read_document(root: &Path, file: &str) -> Result<Document, Error> {
     Ok(parse(file, format, &text))
 }
 
-fn parse(file: &str, format: Format, text: &str) -> Document {
+pub(crate) fn parse(file: &str, format: Format, text: &str) -> Document {
     let mut document = if format == Format::Yaml {
         let block = (!text.is_empty()).then(|| Block {
             start: 0,
@@ -467,7 +469,11 @@ impl<'a> Builder<'a> {
                     let label = label[1..].to_owned();
                     let is_defined = false;
                     words.push(
-                        Run::Marker { label, is_defined },
+                        Run::Marker {
+                            label,
+                            is_defined,
+                            claim,
+                        },
                         self.parsed.line(range.start),
                         claim,
                     );
@@ -476,6 +482,7 @@ impl<'a> Builder<'a> {
                 Event::FootnoteReference(label) => Run::Marker {
                     label: label.to_string(),
                     is_defined: true,
+                    claim: self.markers.get(&range.start).copied(),
                 },
                 Event::Text(text) => Run::Words {
                     text: text.to_string(),
@@ -495,7 +502,7 @@ impl<'a> Builder<'a> {
                 },
             };
             let claim = match run {
-                Run::Marker { .. } => self.markers.get(&range.start).copied(),
+                Run::Marker { claim, .. } => claim,
                 _ => None,
             };
             words.push(run, self.parsed.line(range.start), claim);
@@ -634,10 +641,11 @@ mod tests {
         }
     }
 
-    fn marker(label: &str, is_defined: bool) -> Run {
+    fn marker(label: &str, is_defined: bool, claim: Option<usize>) -> Run {
         Run::Marker {
             label: label.to_owned(),
             is_defined,
+            claim,
         }
     }
 
@@ -758,10 +766,10 @@ mod tests {
                 &[0, 1],
                 &[
                     marked("It rose", &strong),
-                    marker("a", true),
+                    marker("a", true, Some(0)),
                     words(" then"),
-                    marker("B", true),
-                    marker("a", true),
+                    marker("B", true, Some(1)),
+                    marker("a", true, None),
                     words(". "),
                 ],
             ),
@@ -777,7 +785,7 @@ mod tests {
                     words(" at & *so*"),
                     Run::Break,
                     words("here."),
-                    marker("x", false),
+                    marker("x", false, Some(2)),
                     words(" "),
                 ],
             ),

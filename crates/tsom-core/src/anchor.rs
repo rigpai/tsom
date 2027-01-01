@@ -56,6 +56,9 @@ pub struct Claim {
     /// Where its first marker is in the text. A claim that no marker makes has none.
     #[serde(skip)]
     pub(crate) marker: Option<usize>,
+    /// The places of its faults in [`Page::faults`].
+    #[serde(skip)]
+    pub(crate) faults: Vec<usize>,
 }
 
 /// A fault in an anchor's form.
@@ -132,15 +135,22 @@ impl Page {
         message: impl Into<Cow<'static, str>>,
     ) {
         claim.broken = true;
-        self.fault(line, check, message);
+        claim.faults.push(self.fault(line, check, message));
     }
 
-    fn fault(&mut self, line: usize, check: &'static str, message: impl Into<Cow<'static, str>>) {
+    /// Returns the fault's place.
+    fn fault(
+        &mut self,
+        line: usize,
+        check: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) -> usize {
         self.faults.push(Fault {
             line,
             check,
             message: message.into(),
         });
+        self.faults.len() - 1
     }
 }
 
@@ -303,13 +313,16 @@ struct Marker {
     line: usize,
     /// `None` when no footnote defines it.
     label: Option<String>,
+    /// Its fault, when it has no label.
+    fault: Option<usize>,
 }
 
 struct Sentence {
     line: usize,
     marker: usize,
     text: String,
-    labels: Vec<Option<String>>,
+    labels: Vec<String>,
+    faults: Vec<usize>,
 }
 
 #[derive(Default)]
@@ -319,6 +332,8 @@ struct Footnote {
     anchors: Vec<Anchor>,
     answers: Vec<Answer>,
     broken: bool,
+    /// The places of its faults in [`Page::faults`].
+    faults: Vec<usize>,
     used: bool,
 }
 
@@ -349,6 +364,7 @@ impl Reader<'_> {
             }
             Event::Start(Tag::HtmlBlock) => {
                 self.end_block();
+                let first = self.page.faults.len();
                 let Some((line, anchor, next)) = self.cite_comment(at) else {
                     return self.end_of(at);
                 };
@@ -364,6 +380,7 @@ impl Reader<'_> {
                         .unwrap_or_default(),
                     label: None,
                     broken: anchor.is_none(),
+                    faults: (first..self.page.faults.len()).collect(),
                     anchors: anchor.into_iter().collect(),
                     ..Claim::default()
                 });
@@ -390,6 +407,7 @@ impl Reader<'_> {
                 place: range.start,
                 line: self.line(range.start),
                 label: Some(label.to_lowercase()),
+                fault: None,
             }),
             Event::Text(words) => return self.words(at, &words, &range),
             Event::Code(words) => {
@@ -415,17 +433,18 @@ impl Reader<'_> {
         let before = &self.text[..range.start];
         if is_undefined_marker(self.text, words, range) {
             self.prose.pop();
+            let fault = self.page.fault(
+                line,
+                NO_DEFINITION,
+                "no footnote defines this marker, so nothing supports the sentence",
+            );
             self.markers.push(Marker {
                 at: self.prose.len(),
                 place: range.start - 1,
                 line,
                 label: None,
+                fault: Some(fault),
             });
-            self.page.fault(
-                line,
-                NO_DEFINITION,
-                "no footnote defines this marker, so nothing supports the sentence",
-            );
             return at + 2;
         }
         if before.ends_with("^[") && means_cite(words) {
@@ -450,6 +469,7 @@ impl Reader<'_> {
             line,
             ..Footnote::default()
         };
+        let first_fault = self.page.faults.len();
         let mut references = Vec::new();
         // Faults that count only beside an anchor. A plain note may start with the same words.
         let mut slips = Vec::new();
@@ -539,6 +559,8 @@ impl Reader<'_> {
                 self.page.fault(line, ANSWER, message);
             }
         }
+        footnote.faults = (first_fault..self.page.faults.len()).collect();
+        let faults = footnote.faults.clone();
         let key = label.to_lowercase();
         // Markdown reads the first footnote of a label, and drops the others.
         if let Entry::Vacant(place) = self.footnotes.entry(key) {
@@ -549,8 +571,16 @@ impl Reader<'_> {
                 REPEATED_LABEL,
                 "an earlier footnote has this label, so no marker reaches this one",
             );
+            self.add_faults(faults);
         }
         is_anchor
+    }
+
+    /// Gives the claim that was just made the faults of its footnote.
+    fn add_faults(&mut self, faults: Vec<usize>) {
+        if let Some(claim) = self.page.claims.last_mut() {
+            claim.faults.extend(faults);
+        }
     }
 
     /// Reads the paragraph at `start` as a refusal, and the blockquote and the answer after it. Returns the answer with no
@@ -647,13 +677,15 @@ impl Reader<'_> {
                 Some(sentence)
                     if last.is_some_and(|last| prose[last..marker.at].trim().is_empty()) =>
                 {
-                    sentence.labels.push(marker.label);
+                    sentence.labels.extend(marker.label);
+                    sentence.faults.extend(marker.fault);
                 }
                 _ => self.sentences.push(Sentence {
                     line: marker.line,
                     marker: marker.place,
                     text: last_sentence(&prose[..marker.at], &code),
-                    labels: vec![marker.label],
+                    labels: marker.label.into_iter().collect(),
+                    faults: marker.fault.into_iter().collect(),
                 }),
             }
             last = Some(marker.at);
@@ -667,14 +699,12 @@ impl Reader<'_> {
                 line: sentence.line,
                 text: sentence.text,
                 marker: Some(sentence.marker),
+                broken: !sentence.faults.is_empty(),
+                faults: sentence.faults,
                 ..Claim::default()
             };
             let mut seen = Vec::new();
             for label in sentence.labels {
-                let Some(label) = label else {
-                    claim.broken = true;
-                    continue;
-                };
                 let Some(footnote) = self.footnotes.get_mut(&label) else {
                     continue;
                 };
@@ -683,15 +713,15 @@ impl Reader<'_> {
                 }
                 footnote.used = true;
                 claim.broken |= footnote.broken;
+                claim.faults.extend(&footnote.faults);
                 claim.anchors.extend(footnote.anchors.iter().cloned());
                 claim.answers.extend(footnote.answers.iter().cloned());
                 claim.label.get_or_insert_with(|| label.clone());
                 seen.push(label);
             }
             if claim.label.is_some() && claim.text.is_empty() {
-                claim.broken = true;
-                self.page.fault(
-                    claim.line,
+                self.page.break_claim(
+                    &mut claim,
                     NO_SENTENCE,
                     "no sentence stands before this marker. Put the marker at the end of the sentence it supports",
                 );
@@ -707,6 +737,7 @@ impl Reader<'_> {
                     NO_MARKER,
                     "no marker in the prose points to this footnote, so it supports nothing",
                 );
+                self.add_faults(footnote.faults);
             }
         }
     }
@@ -897,9 +928,20 @@ mod tests {
         }
     }
 
+    fn assert_each_fault_has_its_claim(page: &Page, text: &str) {
+        for claim in &page.claims {
+            assert_eq!(claim.broken, !claim.faults.is_empty(), "{text}: {claim:?}");
+        }
+        for at in 0..page.faults.len() {
+            let is_held = page.claims.iter().any(|claim| claim.faults.contains(&at));
+            assert!(is_held, "{text}: {:?}", page.faults[at]);
+        }
+    }
+
     /// The faults of a page on which nothing is left to check.
     fn faults(text: &str) -> Vec<(usize, &'static str)> {
         let page = read(text);
+        assert_each_fault_has_its_claim(&page, text);
         for claim in &page.claims {
             assert!(
                 claim.broken && claim.anchors.is_empty(),
@@ -1228,6 +1270,7 @@ mod tests {
                 .map(|f| (f.line, f.check, &*f.message))
                 .collect();
             assert_eq!(found, [(line, ANSWER, message)], "{rest}");
+            assert_each_fault_has_its_claim(&page, rest);
             let claim = &page.claims[0];
             assert!(
                 claim.broken && claim.anchors.len() == 1 && claim.answers.is_empty(),

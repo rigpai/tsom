@@ -1,0 +1,11 @@
+class: gage
+label: The mill dam gage
+description: |
+  The gage at the mill dam has read the river since 2004.
+  [verified] It stands nine miles below the lake, by the
+  [station record](../../catalog/station-record.md). [verified]
+properties:
+  claim_tag: verified
+links:
+  - target: ../reach/lower-river.yml
+    relationship: measures

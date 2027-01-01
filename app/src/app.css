@@ -7,17 +7,26 @@ body {
 	font: var(--text-base) / var(--leading-normal) var(--font-ui);
 }
 
+code,
+pre {
+	font-family: var(--font-mono);
+	font-size: 0.875em;
+}
+
 .ds-page {
 	overflow-wrap: anywhere;
 }
-.ds-masthead span {
-	margin-inline-end: auto;
+.app-jump {
+	display: none;
 }
-.ds-masthead p {
+.app-welcome .ds-masthead p {
 	margin: 0;
 }
-.jump {
-	display: none;
+.app-welcome .ds-masthead picture {
+	margin-inline-end: auto;
+}
+.app-welcome .ds-masthead .app-problem {
+	flex-basis: 100%;
 }
 a {
 	color: var(--text-link);
@@ -27,22 +36,24 @@ a:hover {
 	color: var(--text-link-hover);
 }
 :target {
-	scroll-margin-top: var(--space-4);
+	scroll-margin-top: var(--space-24);
 }
 :focus-visible {
 	outline: var(--border-thick) solid var(--border-focus);
 	outline-offset: var(--space-1);
 }
-.ts-manuscript {
-	min-width: 0;
-}
-.ts-manuscript h2:target {
+
+/* Getting started */
+.app-guide h2:target {
 	color: var(--text-accent);
 }
-code {
+.app-guide .ts-manuscript {
+	min-width: 0;
+}
+.app-guide code {
 	font: var(--text-sm) / var(--leading-normal) var(--font-mono);
 }
-pre {
+.app-guide pre {
 	margin: var(--space-3) 0 0;
 	padding: var(--space-inset-xs);
 	white-space: pre-wrap;
@@ -51,7 +62,7 @@ pre {
 	border-radius: var(--radius-sm);
 	line-height: var(--leading-normal);
 }
-pre code {
+.app-guide pre code {
 	-webkit-user-select: all;
 	user-select: all;
 }
@@ -77,34 +88,351 @@ pre code {
 .example code {
 	font-size: var(--text-xs);
 }
+
 @media (width >= 66rem) {
-	.ts-outline {
+	.app-guide .ts-outline {
 		position: sticky;
-		top: var(--space-4);
+		top: var(--space-20);
 	}
 }
 @media (width >= 48rem) {
 	.example {
 		position: sticky;
-		top: var(--space-4);
+		top: var(--space-20);
 	}
 	.example > a {
 		display: none;
 	}
 }
 @media (width < 48rem) {
-	.ds-masthead :is(p, output) {
-		flex-basis: 100%;
+	.app-jump {
+		display: flex;
+		gap: var(--space-4);
 	}
-	.jump {
-		display: block;
-	}
-	.ts-workspace {
+	.app-guide {
 		max-width: var(--manuscript-measure);
 		margin-inline: auto;
 	}
 	.ts-outline {
 		border-top: var(--border-thin) solid var(--border-ui);
 		padding-top: var(--space-4);
+	}
+}
+
+/* The page */
+.ds-masthead {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding-top: var(--space-3);
+	background: var(--surface-base);
+}
+.ds-page {
+	padding-top: 0;
+}
+.app-status {
+	flex: 1;
+}
+.app-page {
+	display: grid;
+	gap: var(--space-4);
+	justify-self: center;
+	width: 100%;
+	max-width: var(--manuscript-measure);
+	font-size: var(--manuscript-size);
+}
+.app-page > :not(.ts-manuscript) {
+	font-size: var(--text-sm);
+}
+.ts-manuscript {
+	width: 100%;
+}
+.ts-manuscript :is(h1, h2, h3, h4, h5, h6) {
+	scroll-margin-top: var(--space-20);
+}
+.ts-manuscript [data-level]:not([data-level="1"]) {
+	margin-top: var(--section-gap);
+}
+.ts-manuscript :is([data-level="3"], [data-level="4"]) {
+	font-size: var(--text-xl);
+}
+.ts-manuscript :is([data-level="5"], [data-level="6"]) {
+	font-size: var(--text-lg);
+}
+.ts-manuscript blockquote {
+	margin: var(--space-4) 0 0;
+	padding-inline-start: var(--space-4);
+	border-inline-start: var(--border-thick) solid var(--border-ui-strong);
+}
+.ts-manuscript hr {
+	margin: var(--section-gap) 0;
+	border: 0;
+	border-top: var(--border-thin) solid var(--border-ui);
+}
+.ts-manuscript sup {
+	margin-inline-start: 0.15em;
+	font: var(--text-xs) / 1 var(--font-ui);
+	color: var(--text-secondary);
+}
+.app-as-is {
+	margin: var(--space-4) 0 0;
+	padding: var(--space-3) var(--space-4);
+	overflow-x: auto;
+	background: var(--surface-overlay);
+	color: var(--text-primary);
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
+	white-space: pre-wrap;
+}
+.app-address {
+	text-decoration: underline;
+	text-decoration-color: var(--border-ui-strong);
+}
+
+/* A claim. Its tint says only that the panel is about it, and the mark beside it that the check failed it. */
+.app-claim {
+	scroll-margin: var(--space-20);
+	color: inherit;
+	text-decoration: underline dotted var(--control-border);
+	text-underline-offset: 0.2em;
+}
+.app-claim:hover {
+	text-decoration-style: solid;
+}
+.app-claim[data-read="true"] {
+	background: var(--surface-accent);
+	color: var(--text-accent);
+	box-shadow: 0 var(--border-thin) var(--border-accent);
+	text-decoration: none;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.app-claim[data-read="true"] sup {
+	color: inherit;
+}
+.app-failed {
+	display: inline-block;
+	min-width: 1.1em;
+	margin-inline: 0.25em;
+	border: var(--border-thin) solid var(--run-failed-border);
+	border-radius: var(--radius-full);
+	background: var(--run-failed-bg);
+	color: var(--run-failed-fg);
+	font: var(--weight-semibold) 0.75em / 1.4 var(--font-ui);
+	text-align: center;
+	vertical-align: 0.1em;
+}
+.app-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.app-anchor {
+	margin: var(--space-4) 0 0;
+}
+.app-anchor blockquote {
+	margin: 0;
+	border-color: var(--border-accent);
+}
+:is(.app-anchor, .app-footnote) figcaption {
+	padding-inline-start: var(--space-4);
+	font: var(--text-sm) / var(--leading-normal) var(--font-ui);
+	color: var(--text-secondary);
+}
+.app-footnote {
+	margin-top: var(--space-2);
+	font: var(--text-sm) / var(--leading-normal) var(--font-ui);
+	color: var(--text-secondary);
+}
+.app-footnote summary {
+	cursor: pointer;
+}
+.app-footnote figure {
+	margin: 0;
+}
+.app-footnote blockquote {
+	margin-top: var(--space-2);
+	color: var(--text-primary);
+}
+
+/* The documents */
+.app-outline {
+	gap: var(--space-6);
+}
+.app-outline h2 {
+	margin: 0 0 var(--space-2);
+	font:
+		var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-ui);
+	color: var(--text-primary);
+}
+.app-outline ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.app-outline button {
+	display: block;
+	width: 100%;
+	padding: var(--space-2);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+.app-outline button:hover {
+	text-decoration: underline;
+}
+.app-outline button[aria-current="true"] {
+	background: var(--surface-accent);
+	color: var(--text-accent);
+}
+.app-count {
+	display: block;
+	color: var(--run-failed-fg);
+	font-size: var(--text-xs);
+}
+.app-outline .app-headings a {
+	display: block;
+	padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+.app-headings [data-level="3"] {
+	padding-inline-start: var(--space-3);
+}
+
+/* The evidence. Both sides stay in sight while the page scrolls. */
+.app-panel,
+.app-outline {
+	position: sticky;
+	top: var(--space-20);
+	max-height: calc(100vh - var(--space-24));
+	overflow-y: auto;
+}
+.app-panel-head {
+	justify-content: space-between;
+}
+.app-panel :is(h3, h4) {
+	margin: 0;
+	font:
+		var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-ui);
+	color: var(--text-primary);
+}
+.app-part {
+	display: grid;
+	gap: var(--space-2);
+	padding-top: var(--space-4);
+	border-top: var(--border-thin) solid var(--border-ui);
+}
+.app-node {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+}
+.app-panel ul {
+	margin: 0;
+	padding-inline-start: var(--space-4);
+}
+/* The line breaks of a file say nothing. */
+.ts-evidence blockquote {
+	white-space: normal;
+}
+.ts-evidence .app-passage {
+	color: var(--text-secondary);
+}
+.app-passage mark {
+	background: var(--surface-accent);
+	color: var(--text-accent);
+}
+.app-own {
+	color: var(--text-primary);
+}
+.app-facts {
+	display: grid;
+	gap: var(--space-1);
+	margin: 0;
+}
+.app-facts > div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+.app-facts dd {
+	margin: 0;
+	color: var(--text-primary);
+}
+.app-finding {
+	display: grid;
+	gap: var(--space-1);
+	padding: var(--space-3);
+	border: var(--border-thin) solid var(--border-ui);
+	border-radius: var(--radius-md);
+	background: var(--surface-overlay);
+	color: var(--text-primary);
+}
+.app-finding p {
+	margin: 0;
+}
+.app-finding[data-severity="error"] {
+	border-color: var(--run-failed-border);
+	background: var(--run-failed-bg);
+	color: var(--run-failed-fg);
+}
+.ts-evidence .app-finding[data-severity="error"] strong {
+	color: inherit;
+}
+.app-problem {
+	margin: 0 0 var(--space-4);
+	white-space: pre-wrap;
+	color: var(--run-failed-fg);
+}
+.app-notes {
+	margin-bottom: var(--space-4);
+	font-size: var(--text-sm);
+}
+.app-notes pre {
+	white-space: pre-wrap;
+}
+
+/* With less room, the documents stand above the page, and then the three stand one below another. */
+@media (width < 66rem) {
+	.ds-masthead {
+		position: static;
+	}
+	.app-panel {
+		top: var(--space-4);
+		max-height: calc(100vh - var(--space-8));
+	}
+	.app-outline {
+		position: static;
+		display: block;
+		max-height: none;
+	}
+}
+@media (48rem <= width < 66rem) {
+	.app-outline {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+		align-items: start;
+		gap: var(--stack-gap);
+	}
+	.app-outline .app-headings {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.app-outline .app-headings a {
+		padding-inline: var(--space-2);
+	}
+}
+@media (width < 48rem) {
+	.app-status {
+		flex-basis: 100%;
+	}
+	.app-panel {
+		position: static;
+		max-height: none;
 	}
 }
