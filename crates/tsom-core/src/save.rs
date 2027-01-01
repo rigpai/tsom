@@ -16,7 +16,6 @@ use crate::anchor::{self, Format, Parsed};
 use crate::build;
 use crate::document::{self, AsIs, Block, Content, Document, Note, Run};
 use crate::inline::{self, Atom, Care, Home, Passage, What, Writer};
-use crate::manifest;
 
 /// Some blocks of a document, side by side, and what stands there now.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -64,12 +63,8 @@ pub fn save(root: &Path, file: &str, version: &str, changes: &[Change]) -> Resul
         place: format!("{file}:{line}"),
         reason,
     };
-    if !manifest::is_own(root, &path)? {
-        let reason = "it is a link to a file outside the manuscript";
+    if let Some(reason) = document::locked(root, file, format)? {
         return Err(refuse(1, reason.to_owned()));
-    }
-    if format != Format::Markdown {
-        return Err(refuse(1, "tsom edits only Markdown".to_owned()));
     }
     if document::version(&text) != version {
         return Err(Error::Changed(file.to_owned()));
@@ -1187,6 +1182,9 @@ mod tests {
         assert!(error.contains("no work in tsom.toml names"), "{error}");
         let error = says(root.path(), "memo/b.yml", &document::version("claim: x\n"));
         assert!(error.contains("only Markdown"), "{error}");
+        let locked = |file| document::read_document(root.path(), file).unwrap().locked;
+        assert_eq!(locked("memo/b.yml"), Some("tsom edits only Markdown"));
+        assert_eq!(locked("memo/a.md"), None);
     }
 
     #[cfg(unix)]
@@ -1200,6 +1198,8 @@ mod tests {
         symlink(&node, root.path().join("memo/node.md")).unwrap();
         let error = says(root.path(), "memo/node.md", &version);
         assert!(error.contains("outside the manuscript"), "{error}");
+        let opened = document::read_document(root.path(), "memo/node.md").unwrap();
+        assert!(opened.locked.unwrap().contains("outside the manuscript"));
         assert_eq!(fs::read_to_string(&node).unwrap(), "One.\n");
 
         fs::write(root.path().join("real.md"), "One.\n").unwrap();

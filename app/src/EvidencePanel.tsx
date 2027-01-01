@@ -8,8 +8,8 @@ import type {
 	Finding,
 	Verdict,
 } from './engine.ts';
+import { idOfClaim } from './Kept.tsx';
 import { type Load, useLoad } from './load.ts';
-import { idOfClaim } from './Manuscript.tsx';
 
 interface PanelProps {
 	engine: Engine;

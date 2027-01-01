@@ -89,9 +89,31 @@ export interface Block {
 export interface ManuscriptDocument {
 	/** Tells this text of the file from any other. */
 	version: string;
+	/** Why the writer cannot edit the file, or `null` when they can. */
+	locked: string | null;
 	file: string;
 	blocks: Block[];
 	claims: Claim[];
+}
+
+/** A run of a changed block. The engine finds out what a marker marks. */
+export type DraftRun =
+	Exclude<Run, { kind: 'marker' }> | { kind: 'marker'; label: string };
+
+/** A block as the page has it now. */
+export type Draft =
+	| { kind: 'heading'; level: number; runs: DraftRun[] }
+	| { kind: 'paragraph'; runs: DraftRun[] }
+	| { kind: 'quote'; paragraphs: DraftRun[][] }
+	| { kind: 'rule' }
+	/** A block of the file as it was, by its place in the document's blocks. */
+	| { kind: 'kept'; block: number };
+
+/** Some blocks of the document, side by side, and what stands there now. */
+export interface Change {
+	from: number;
+	to: number;
+	blocks: Draft[];
 }
 
 export interface Finding {
@@ -142,6 +164,15 @@ export interface Engine {
 	readDocument(root: string, file: string): Promise<ManuscriptDocument>;
 	check(root: string): Promise<CheckReport>;
 	evidence(root: string, node: string, span: string): Promise<Evidence>;
+	/** Writes the changes that were made to this version of the file, and gives the document that the file is now. */
+	save(
+		root: string,
+		file: string,
+		version: string,
+		changes: Change[],
+	): Promise<ManuscriptDocument>;
+	/** While the page holds changes that no file has, closing the window asks first. */
+	holdWindow(isHeld: boolean): Promise<void>;
 }
 
 /** The engine in the app. */
@@ -151,4 +182,7 @@ export const tauriEngine: Engine = {
 	readDocument: (root, file) => invoke('read_document', { root, file }),
 	check: (root) => invoke('check', { root }),
 	evidence: (root, node, span) => invoke('evidence', { root, node, span }),
+	save: (root, file, version, changes) =>
+		invoke('save', { root, file, version, changes }),
+	holdWindow: (isHeld) => invoke('hold_window', { isHeld }),
 };

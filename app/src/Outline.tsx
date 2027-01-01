@@ -1,5 +1,5 @@
 import type { CheckReport, ManuscriptDocument, Project } from './engine.ts';
-import { idOfBlock } from './Manuscript.tsx';
+import { idOfLine } from './Kept.tsx';
 import { failingIn } from './verdicts.ts';
 
 /** The documents of each work, and the headings of the one that is open. */
@@ -63,7 +63,7 @@ function Headings({ document }: { document: ManuscriptDocument }) {
 		block.content.kind === 'heading' && block.content.level > 1
 			? [
 					{
-						id: idOfBlock(block),
+						id: idOfLine(block.line),
 						level: block.content.level,
 						words: block.content.sentences
 							.flatMap((sentence) => sentence.runs)
