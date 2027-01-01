@@ -126,6 +126,8 @@ Start the app with `mise run dev`, then open the folder of a corpus whose `tsom.
 
 - **Choose an underlined sentence or quote.** The panel beside it shows the quoted words, the node's paragraph around
   them, and the sources that the node names. A quote in the flow is a claim of its own.
+- **On narrow screens**, use Previous and Next to stay in Evidence. Choose “Back to sentence” to return to the
+  selected words in the manuscript.
 - **The panel shows yidam's verdict:** the tier of the claim, the standing of each anchor, every finding, and whether
   the claim is strong enough for each destination.
 - **`!` marks a claim that the check failed.** The list of documents counts them.
