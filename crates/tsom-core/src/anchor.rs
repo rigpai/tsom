@@ -4,10 +4,13 @@
 //! is the sentence that the marker ends. A form that tsom does not read yet is found and named, so that a check never
 //! passes over one in silence.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::ops::Range;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+use crate::manifest::Reach;
 
 /// One node, and the words quoted from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +24,15 @@ pub(crate) struct Anchor {
     pub span: String,
 }
 
+/// Why a claim stands although a cited paragraph refuses an inference. Only a YAML document holds one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Answer {
+    pub line: usize,
+    pub node: String,
+    pub refusal: String,
+    pub answer: String,
+}
+
 /// What the manuscript says, and the anchors that it rests on.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Claim {
@@ -29,8 +41,11 @@ pub(crate) struct Claim {
     pub text: String,
     /// The label of its first footnote. An anchor in the flow has none.
     pub label: Option<String>,
-    /// Empty when a fault leaves nothing to check.
+    /// Empty when a fault leaves nothing to check, or when a YAML claim says that it rests on nothing.
     pub anchors: Vec<Anchor>,
+    pub answers: Vec<Answer>,
+    /// The reach that its document declares. The destinations may set a stricter one.
+    pub reach: Reach,
     /// Whether [`Page::faults`] holds a fault of this claim.
     pub broken: bool,
 }
@@ -40,7 +55,7 @@ pub(crate) struct Claim {
 pub(crate) struct Fault {
     pub line: usize,
     pub check: &'static str,
-    pub message: &'static str,
+    pub message: Cow<'static, str>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -51,8 +66,55 @@ pub(crate) struct Page {
     pub not_built: Vec<(usize, &'static str)>,
 }
 
-const UNREADABLE: &str = "anchor-unreadable";
-const NO_QUOTE: &str = "anchor-no-quote";
+impl Page {
+    /// A fault that leaves no claim to check.
+    pub fn broken_claim(
+        &mut self,
+        line: usize,
+        check: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) {
+        let mut claim = Claim {
+            line,
+            ..Claim::default()
+        };
+        self.break_claim(&mut claim, check, message);
+        self.claims.push(claim);
+    }
+
+    /// A fault at the claim's own line.
+    pub fn break_claim(
+        &mut self,
+        claim: &mut Claim,
+        check: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) {
+        self.break_at(claim, claim.line, check, message);
+    }
+
+    /// A fault of `claim` at another line.
+    pub fn break_at(
+        &mut self,
+        claim: &mut Claim,
+        line: usize,
+        check: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) {
+        claim.broken = true;
+        self.fault(line, check, message);
+    }
+
+    fn fault(&mut self, line: usize, check: &'static str, message: impl Into<Cow<'static, str>>) {
+        self.faults.push(Fault {
+            line,
+            check,
+            message: message.into(),
+        });
+    }
+}
+
+pub(crate) const UNREADABLE: &str = "anchor-unreadable";
+pub(crate) const NO_QUOTE: &str = "anchor-no-quote";
 const NO_FOOTNOTE: &str = "anchor-no-footnote";
 const NO_DEFINITION: &str = "marker-no-definition";
 const NO_MARKER: &str = "anchor-no-marker";
@@ -133,8 +195,18 @@ impl Reader<'_> {
         let (event, range) = self.events[at].clone();
         match event {
             // Text in a code block or in the frontmatter is not prose.
-            Event::Start(Tag::CodeBlock(_) | Tag::MetadataBlock(_)) => {
+            Event::Start(Tag::CodeBlock(_)) => {
                 self.end_block();
+                return self.end_of(at);
+            }
+            Event::Start(Tag::MetadataBlock(_)) => {
+                let first = self.line(range.start);
+                let found = self.text[range].lines().position(is_yaml_claim);
+                if let Some(at) = found {
+                    self.page
+                        .not_built
+                        .push((first + at, "a claim in frontmatter"));
+                }
                 return self.end_of(at);
             }
             Event::Start(Tag::HtmlBlock) => {
@@ -152,6 +224,7 @@ impl Reader<'_> {
                     label: None,
                     broken: anchor.is_none(),
                     anchors: anchor.into_iter().collect(),
+                    ..Claim::default()
                 });
                 return next;
             }
@@ -164,7 +237,7 @@ impl Reader<'_> {
             Event::Start(Tag::Paragraph) => {
                 self.end_block();
                 if read_cite(&self.text[range.clone()]).is_some() {
-                    self.broken_claim(
+                    self.page.broken_claim(
                         self.line(range.start),
                         NO_FOOTNOTE,
                         "this cite line stands in the prose. Put it in a footnote, or in a comment above its blockquote",
@@ -181,7 +254,8 @@ impl Reader<'_> {
             Event::SoftBreak | Event::HardBreak => self.prose.push(' '),
             // A comment inside a paragraph. A cite line stands on a line of its own.
             Event::InlineHtml(html) if find_cite_comment(&html).is_some() => {
-                self.broken_claim(self.line(range.start), UNREADABLE, NOT_READ);
+                self.page
+                    .broken_claim(self.line(range.start), UNREADABLE, NOT_READ);
             }
             Event::Start(tag) if !is_inline(&tag.to_end()) => self.end_block(),
             Event::End(tag) if !is_inline(&tag) => self.end_block(),
@@ -206,7 +280,7 @@ impl Reader<'_> {
                 line,
                 label: None,
             });
-            self.fault(
+            self.page.fault(
                 line,
                 NO_DEFINITION,
                 "no footnote defines this marker, so nothing supports the sentence",
@@ -214,7 +288,7 @@ impl Reader<'_> {
             return at + 2;
         }
         if before.ends_with("^[") && means_cite(words) {
-            self.broken_claim(
+            self.page.broken_claim(
                 line,
                 NO_FOOTNOTE,
                 "this cite line stands in an inline note. Put it in a footnote with a label",
@@ -251,7 +325,8 @@ impl Reader<'_> {
                 }
                 // Words that mean to be a cite line, and are not a paragraph that reads as one.
                 Event::Text(words) if means_cite(&words) => {
-                    self.fault(self.line(range.start), UNREADABLE, NOT_READ);
+                    self.page
+                        .fault(self.line(range.start), UNREADABLE, NOT_READ);
                     footnote.broken = true;
                     None
                 }
@@ -282,7 +357,7 @@ impl Reader<'_> {
         if let Entry::Vacant(place) = self.footnotes.entry(key) {
             place.insert(footnote);
         } else if is_anchor {
-            self.broken_claim(
+            self.page.broken_claim(
                 line,
                 REPEATED_LABEL,
                 "an earlier footnote has this label, so no marker reaches this one",
@@ -304,7 +379,7 @@ impl Reader<'_> {
             .and_then(|html| html.strip_suffix("-->"))
             .and_then(read_cite);
         let Some(cite) = cite else {
-            self.fault(line, UNREADABLE, NOT_READ);
+            self.page.fault(line, UNREADABLE, NOT_READ);
             return Some((line, None, after));
         };
         Some(self.quote(cite, line, after))
@@ -324,7 +399,7 @@ impl Reader<'_> {
                 return (line, Some(anchor), self.end_of(at));
             }
         }
-        self.fault(
+        self.page.fault(
             line,
             NO_QUOTE,
             "no blockquote follows this cite line, so the anchor quotes nothing. In a footnote, indent it by four spaces",
@@ -382,7 +457,7 @@ impl Reader<'_> {
             }
             if claim.label.is_some() && claim.text.is_empty() {
                 claim.broken = true;
-                self.fault(
+                self.page.fault(
                     claim.line,
                     NO_SENTENCE,
                     "no sentence stands before this marker. Put the marker at the end of the sentence it supports",
@@ -394,31 +469,13 @@ impl Reader<'_> {
         }
         for footnote in std::mem::take(&mut self.footnotes).into_values() {
             if footnote.is_anchor() && !footnote.used {
-                self.broken_claim(
+                self.page.broken_claim(
                     footnote.line,
                     NO_MARKER,
                     "no marker in the prose points to this footnote, so it supports nothing",
                 );
             }
         }
-    }
-
-    fn fault(&mut self, line: usize, check: &'static str, message: &'static str) {
-        self.page.faults.push(Fault {
-            line,
-            check,
-            message,
-        });
-    }
-
-    /// A fault that leaves no claim to check.
-    fn broken_claim(&mut self, line: usize, check: &'static str, message: &'static str) {
-        self.fault(line, check, message);
-        self.page.claims.push(Claim {
-            line,
-            broken: true,
-            ..Claim::default()
-        });
     }
 
     /// The place after the end of the element that starts at `start`.
@@ -526,7 +583,7 @@ fn last_sentence(prose: &str) -> String {
     flatten(&prose[start..])
 }
 
-fn flatten(text: &str) -> String {
+pub(crate) fn flatten(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -540,6 +597,14 @@ fn unquote(quote: &str) -> String {
         })
         .collect();
     lines.join("\n").trim().to_owned()
+}
+
+/// Whether a line of frontmatter starts a list that only a claim has. Another tool may own a key with a plain value.
+fn is_yaml_claim(line: &str) -> bool {
+    ["cites:", "claims:", "rests_on:"]
+        .iter()
+        .filter_map(|key| line.strip_prefix(key))
+        .any(|rest| rest.trim().is_empty() || rest.trim_start().starts_with(['[', '#', '&', '*']))
 }
 
 /// Whether the text in `range` holds Pandoc's `[@key]`. The parser may split it after the bracket.
@@ -737,6 +802,20 @@ mod tests {
         let beside = format!("So.[^a]\n\n{WORDS}\n    See [@x].\n");
         assert_eq!(read(&beside).not_built, [(7, REFERENCE)]);
         assert_eq!(read("Mail a [@ sign](x) or a@b.c.\n"), Page::default());
+    }
+
+    #[test]
+    fn a_claim_in_frontmatter_is_named() {
+        for key in ["cites:", "claims: # two", "rests_on: [x]"] {
+            let text = format!("---\ntitle: x\n{key}\n  - a\n---\n\nProse.\n");
+            assert_eq!(
+                read(&text).not_built,
+                [(3, "a claim in frontmatter")],
+                "{key}"
+            );
+        }
+        let text = "---\nrests_on: verified\nclaims: two\nlist:\n  cites: x\n---\n\ncites:\n";
+        assert_eq!(read(text), Page::default());
     }
 
     #[test]

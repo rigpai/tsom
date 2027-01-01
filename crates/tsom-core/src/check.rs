@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use crate::anchor::Claim;
+use crate::anchor::{Claim, Page};
 use crate::manifest::Manifest;
-use crate::{Error, anchor, build, yidam};
+use crate::{Error, anchor, build, yaml, yidam};
 
 /// Who found something. tsom's own checks cover only the form of an anchor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub enum Finder {
 pub struct Finding {
     /// The manuscript's file, relative to the root.
     pub file: String,
-    /// From 1. The cite line, when the finding is about one anchor. Otherwise the sentence's.
+    /// From 1. The cite line, when the finding is about one anchor. Otherwise the line of the claim.
     pub line: usize,
     pub finder: Finder,
     /// The check's name, such as `derive-span-drift`.
@@ -77,15 +77,19 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     let mut findings = Vec::new();
     let (mut count, mut failing) = (0, 0);
     for file in &files {
-        if !file.ends_with(".md") {
-            return Err(Error::NotBuilt {
-                place: file.clone(),
-                what: "a file that is not Markdown",
-            });
-        }
+        let read: fn(&str) -> Page = match file.rsplit_once('.') {
+            Some((_, "md")) => anchor::read,
+            Some((_, "yml" | "yaml")) => yaml::read,
+            _ => {
+                return Err(Error::NotBuilt {
+                    place: file.clone(),
+                    what: "a file that is neither Markdown nor YAML",
+                });
+            }
+        };
         let path = root.join(file);
         let text = fs::read_to_string(&path).map_err(|source| Error::read(&path, source))?;
-        let page = anchor::read(&text);
+        let page = read(&text);
         if let Some((line, what)) = page.not_built.first() {
             return Err(Error::NotBuilt {
                 place: format!("{file}:{line}"),
@@ -100,10 +104,10 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             check: fault.check.to_owned(),
             severity: ERROR.to_owned(),
             node: None,
-            message: fault.message.to_owned(),
+            message: fault.message.into_owned(),
         }));
         for claim in page.claims {
-            if claim.anchors.is_empty() {
+            if claim.broken && claim.anchors.is_empty() {
                 // Its fault is found, and nothing is left for yidam to check.
                 failing += 1;
                 continue;
@@ -121,6 +125,7 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     }
 
     // `[derive] paths` may name the corpus's own artifacts too. Those are not the manuscript's.
+    let mut said = BTreeSet::new();
     let mut unreported = claims.keys().collect::<BTreeSet<_>>();
     for derivation in report.derivations {
         let Some((file, claim)) = claims.get(&derivation.path) else {
@@ -135,15 +140,24 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
         {
             failing += 1;
         }
-        findings.extend(derivation.findings.into_iter().map(|finding| Finding {
-            file: file.clone(),
-            line: line_of(claim, finding.node.as_deref()),
-            finder: Finder::Yidam,
-            check: finding.check,
-            severity: finding.severity,
-            node: finding.node,
-            message: finding.message,
-        }));
+        let found: Vec<Finding> = derivation
+            .findings
+            .into_iter()
+            .map(|finding| Finding {
+                file: file.clone(),
+                line: line_of(claim, &finding.check, finding.node.as_deref()),
+                finder: Finder::Yidam,
+                check: finding.check,
+                severity: finding.severity,
+                node: finding.node,
+                message: finding.message,
+            })
+            // Two sentences may share a footnote, and yidam then says the same thing of its anchor for each. A claim that
+            // quotes one node twice may get the same words twice too, and those are two findings.
+            .filter(|finding| finding.line == claim.line || !said.contains(&key_of(finding)))
+            .collect();
+        said.extend(found.iter().map(key_of));
+        findings.extend(found);
     }
     if let Some(path) = unreported.first() {
         return Err(Error::NotReported {
@@ -152,17 +166,6 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     }
     // A stable sort, so that yidam's findings on one anchor keep their order.
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    // Two sentences may share a footnote, and yidam then says the same thing of its anchor twice.
-    let mut said = BTreeSet::new();
-    findings.retain(|finding| {
-        finding.node.is_none()
-            || said.insert((
-                finding.file.clone(),
-                finding.line,
-                finding.check.clone(),
-                finding.message.clone(),
-            ))
-    });
     Ok(CheckReport {
         files: files.len(),
         claims: count,
@@ -173,20 +176,42 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     })
 }
 
-/// Where a finding goes: the cite line of the node it names, and otherwise the sentence.
+/// What makes a finding of one claim the same as a finding of another.
+fn key_of(finding: &Finding) -> (String, usize, String, String) {
+    (
+        finding.file.clone(),
+        finding.line,
+        finding.check.clone(),
+        finding.message.clone(),
+    )
+}
+
+/// Where a finding goes: the cite line of the node it names, and otherwise the claim.
 ///
-/// yidam names the node and not the span. When a claim quotes one node twice, the sentence is the nearest sure place.
-fn line_of(claim: &Claim, node: Option<&str>) -> usize {
-    let mut lines = claim
-        .anchors
-        .iter()
-        .filter(|anchor| Some(anchor.node.as_str()) == node)
-        .map(|anchor| anchor.line);
-    match (lines.next(), lines.next()) {
-        (Some(line), None) => line,
+/// yidam names the node and not the span. When a claim quotes one node twice, the claim is the nearest sure place.
+fn line_of(claim: &Claim, check: &str, node: Option<&str>) -> usize {
+    let is_named = |name: &String| Some(name.as_str()) == node;
+    let lines: Vec<usize> = if check == STALE_ANSWER {
+        let answers = claim.answers.iter();
+        answers
+            .filter(|answer| is_named(&answer.node))
+            .map(|answer| answer.line)
+            .collect()
+    } else {
+        let anchors = claim.anchors.iter();
+        anchors
+            .filter(|anchor| is_named(&anchor.node))
+            .map(|anchor| anchor.line)
+            .collect()
+    };
+    match lines[..] {
+        [line] => line,
         _ => claim.line,
     }
 }
+
+/// yidam's one finding about an answer, and not about a citation.
+const STALE_ANSWER: &str = "derive-stale-answer";
 
 fn has_error(report: &yidam::Report) -> bool {
     report

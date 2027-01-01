@@ -11,6 +11,7 @@ mod check;
 mod error;
 mod init;
 mod manifest;
+mod yaml;
 mod yidam;
 
 use std::path::{Path, PathBuf};
