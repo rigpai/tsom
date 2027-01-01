@@ -4,8 +4,8 @@ A writing tool for prose that cites a [yidam](https://github.com/goedelsoup/yida
 tracking and refactoring. A **corpus** is a Git repository of linked notes, kept with yidam. A **manuscript** is prose that
 rests on one.
 
-> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. Nothing else works yet.
-> The app opens a window that shows the engine's version.
+> **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app reads a
+> manuscript beside its sources. It does not edit one yet.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -28,7 +28,7 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 
 The app uses [tsom v0.9.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.9.0).
 The [vendored bundle](vendor/tsom) supplies the layout, fonts, theme and Folio artwork.
-The page loads its assets locally. It shows the engine version. It does not edit a manuscript yet.
+The page loads its assets locally.
 
 To update, verify the tsom archive against the release’s `SHA256SUMS`. Replace `vendor/tsom` with the
 extracted directory. For Tauri, save the app icon with an opaque alpha channel. Run these from the root:
@@ -118,6 +118,20 @@ finding, with its file and line.
 - **Change your own code too.** If a script or a test reads the older keys, it fails after the change.
 - **A quote may fail after that.** yidam wants the node's exact words, with their bold and links.
 
+## Read a manuscript in the app
+
+Start the app with `mise run dev`, then open the folder of a corpus whose `tsom.toml` names a work.
+
+- **Choose an underlined sentence or quote.** The panel beside it shows the quoted words, the node's paragraph around
+  them, and the sources that the node names. A quote in the flow is a claim of its own.
+- **The panel shows yidam's verdict:** the tier of the claim, the standing of each anchor, every finding, and whether
+  the claim is strong enough for each destination.
+- **`!` marks a claim that the check failed.** The list of documents counts them.
+- **The check runs when you open a folder**, and when you choose "Check again". Do that after you change a file in
+  another program.
+- **The app writes nothing but the build folder `.tsom`.** A table, a list or other Markdown that the page does not draw
+  is shown as it is in the file.
+
 ## Work on it
 
 You need [mise](https://mise.jdx.dev) and [rustup](https://rustup.rs). The app is built for macOS first, which needs the
@@ -133,12 +147,21 @@ mise run dev     # start the app
 | --- | --- |
 | `mise run check` | Runs the three tasks below |
 | `mise run check:engine` | Checks the Rust formatting, then lints and tests the engine and the `tsom` command |
-| `mise run check:app` | Verifies the design files, then typechecks, lints and builds the app's page, then lints the app's Rust side |
+| `mise run check:app` | Verifies the design files, then typechecks, lints, tests and builds the app's page, then lints the app's Rust side |
 | `mise run check:deny` | Checks every Rust dependency for advisories, licenses and sources |
 | `mise run dev` | Starts the app, and reloads it when a file changes |
+| `mise run record` | Records again what yidam and the engine say of `app/example` |
 
 `cargo fmt --all` formats the Rust code. In `app/`, `npm run format` formats the page. `cargo run -p tsom -- --version`
 runs the command.
+
+**To see the page in a browser**, run `npm run dev` in `app/`. There is no engine in a browser, so the page shows the
+invented project in [`app/example`](app/example), as the engine recorded it. The page's tests read the same recording.
+When you change the example or an answer of the engine, record it again with a real yidam:
+
+```sh
+TSOM_RECORD_WITH=/path/to/yidam mise run record
+```
 
 **To change a tool's version:**
 

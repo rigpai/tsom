@@ -358,9 +358,9 @@ fn each_claim_of_a_document_has_its_verdict() {
             // yidam's spans are not this claim's anchors, so no standing is given to one.
             ("It reads in feet.", Some("odd"), "-".to_owned(), false, 0),
             // One of its cite lines has a fault.
-            ("Both hold.", None, "verified -".to_owned(), true, 0),
+            ("Both hold.", None, "verified -".to_owned(), true, 1),
             // No marker points to this footnote, so nothing is left to check.
-            ("", None, String::new(), true, 0),
+            ("", None, String::new(), true, 1),
         ]
     );
     assert_eq!((report.claims, report.failing), (4, 3));
@@ -694,4 +694,111 @@ fn adopt_that_cannot_run_exits_with_2() {
         "{}",
         said.stderr
     );
+}
+
+#[test]
+fn each_destination_says_whether_it_admits_the_claim() {
+    let repository = Repository::new();
+    repository.write("memo/plank.md", &PLANK[..PLANK.find("So.").unwrap()]);
+    repository.write(
+        "tsom.toml",
+        "[work.memo]\nfiles = [\"memo/*.md\"]\n[destination.draft]\nreach = \"internal\"\n[destination.site]\nreach = \"public\"\n[destination.press]\nreach = \"public\"\n[destination.elsewhere]\nreach = \"attributed\"\nworks = [\"other\"]\n[work.other]\nfiles = [\"memo/plank.md\"]\n",
+    );
+    let beyond = r#"[{"check":"derive-beyond-reach","severity":"error","message":"reach"}]"#;
+    let report = |internal: &str| {
+        format!(
+            r#"{{"format_version":"1","yidam":{{"version":"0.0.1"}},"derivations":[
+            {{"path":".tsom/derive/memo/plank/line-3.yml","findings":{beyond}}},
+            {{"path":".tsom/derive/memo/plank/line-3.attributed.yml","findings":{beyond}}}{internal}]}}"#
+        )
+    };
+    let internal =
+        r#",{"path":".tsom/derive/memo/plank/line-3.internal.yml","tier":"open","findings":[]}"#;
+    repository.yidam_says(1, &report(internal));
+    let checked = tsom_core::check(repository.path()).unwrap();
+    let said: Vec<_> = checked.verdicts[0]
+        .destinations
+        .iter()
+        .map(|said| (said.destination.as_str(), said.admits))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("draft", Some(true)),
+            ("elsewhere", Some(false)),
+            ("press", Some(false)),
+            ("site", Some(false))
+        ]
+    );
+    // The question is not a claim, and what yidam says of it is no finding.
+    assert_eq!(
+        (
+            checked.claims,
+            checked.findings.len(),
+            checked.verdicts[0].findings.len()
+        ),
+        (1, 1, 1)
+    );
+    let built = |name: &str| {
+        fs::read_to_string(
+            repository
+                .path()
+                .join(format!(".tsom/derive/memo/plank/line-3{name}.yml")),
+        )
+        .unwrap()
+    };
+    assert!(built("").contains("\"public\"") && built(".internal").contains("\"internal\""));
+    assert_eq!(built("").replace("public", "internal"), built(".internal"));
+
+    // With no tier, yidam weighed nothing.
+    repository.yidam_says(1, &report(&internal.replace(r#""tier":"open","#, "")));
+    let checked = tsom_core::check(repository.path()).unwrap();
+    assert_eq!(checked.verdicts[0].destinations[0].admits, None);
+
+    repository.yidam_says(1, &report(""));
+    let refusal = repository.refusal();
+    assert!(refusal.contains("line-3.internal.yml"), "{refusal}");
+}
+
+#[test]
+fn the_evidence_of_an_anchor_is_read_through_yidam() {
+    let repository = Repository::new();
+    repository.write(
+        ".yidam/bin/show.json",
+        r#"{"format_version":"1","label":"The outlet gage","content":"description: |\n  One.\n\n  The gage\n  was moved. Twice.\n"}"#,
+    );
+    repository.write(
+        ".yidam/bin/claims.json",
+        r#"{"format_version":"1","claims":[{"sources":[".yidam/catalog/usgs.md","elsewhere.md",".yidam/catalog/usgs.md"]},{}]}"#,
+    );
+    repository.yidam_says(0, "");
+    let root = repository.path();
+    let found = tsom_core::evidence(root, "--version", "gage was").unwrap();
+    assert_eq!(found.label.as_deref(), Some("The outlet gage"));
+    assert_eq!(
+        found.passage.as_deref(),
+        Some("The gage\nwas moved. Twice.")
+    );
+    assert_eq!(found.sources, ["usgs", "elsewhere"]);
+    // A name from a manuscript is never an option.
+    let args = |command: &str| {
+        fs::read_to_string(root.join(".yidam/bin").join(format!("{command}.args"))).unwrap()
+    };
+    assert!(
+        args("show").trim().ends_with("-- --version"),
+        "{}",
+        args("show")
+    );
+    assert!(
+        args("claims").trim().ends_with("--node=--version"),
+        "{}",
+        args("claims")
+    );
+
+    repository.write(".yidam/bin/stderr", "Error: unknown-node");
+    repository.yidam_says(2, "");
+    let error = tsom_core::evidence(root, "gage/none", "x")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("unknown-node"), "{error}");
 }

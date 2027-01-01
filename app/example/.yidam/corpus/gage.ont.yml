@@ -1,0 +1,17 @@
+class: gage
+label: Gage
+description: A station that measures a river at one place.
+properties:
+  - name: claim_tag
+    type: claim
+    description: How well established this node's claim is.
+edges:
+  - relationship: measures
+    target: reach
+    direction: out
+    description: The reach that the gage measures.
+  - relationship: ends-at
+    target: reach
+    direction: in
+    description: The reach that ends at the gage.
+edge_policy: exhaustive

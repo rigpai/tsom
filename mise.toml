@@ -33,13 +33,14 @@ run = [
 ]
 
 [tasks."check:app"]
-description = "Typecheck, lint and build the app's page, then lint the app's Rust side."
+description = "Typecheck, lint, test and build the app's page, then lint the app's Rust side."
 depends = ["setup"]
 dir = "app"
 run = [
   "cd ../vendor/tsom && shasum -a 256 --check SHA256SUMS",
   "npm run -s typecheck",
   "npm run -s lint",
+  "npm run -s test",
   "npm run -s build",
   "cargo clippy --locked -p tsom-app --all-targets -- -D warnings",
 ]
@@ -54,3 +55,11 @@ description = "Start the app, and reload it when a file changes."
 depends = ["setup"]
 dir = "app"
 run = "npm run tauri dev"
+
+[tasks.record]
+description = "Record again what yidam and the engine say of app/example. Name yidam's file in TSOM_RECORD_WITH."
+run = """
+test -x "$TSOM_RECORD_WITH" || { echo "Set TSOM_RECORD_WITH to the path of a yidam."; exit 2; }
+rm -rf app/example/recorded
+TSOM_RECORD_TO="$PWD/app/example/recorded/yidam" cargo test --locked -p tsom --test example
+"""

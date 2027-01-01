@@ -1,6 +1,6 @@
 //! Writes one derive artifact for each claim (RFC-0001, section 5).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -64,8 +64,17 @@ pub(crate) fn artifact_path(file: &str, claim: &Claim, taken: &mut BTreeSet<Stri
     path
 }
 
-/// Empties the build folder, and writes the artifact of every claim.
-pub(crate) fn write(root: &Path, claims: &BTreeMap<String, (String, Claim)>) -> Result<(), Error> {
+/// The path of the same claim at another reach. No label holds a full stop, so no other artifact has it.
+pub(crate) fn question_path(path: &str, reach: Reach) -> String {
+    let path = path.strip_suffix(".yml").unwrap_or(path);
+    format!("{path}.{}.yml", reach.name())
+}
+
+/// Empties the build folder, and writes the artifact of every claim, held to the reach beside it.
+pub(crate) fn write<'a>(
+    root: &Path,
+    claims: impl Iterator<Item = (&'a String, &'a Claim, Reach)>,
+) -> Result<(), Error> {
     let folder = root.join(FOLDER);
     if folder.is_symlink() {
         return Err(Error::BuildFolderIsLink(folder));
@@ -79,10 +88,10 @@ pub(crate) fn write(root: &Path, claims: &BTreeMap<String, (String, Claim)>) -> 
     }
     save(&folder.join(".gitignore"), "*\n")?;
     fs::create_dir_all(&derive).map_err(|source| Error::write(&derive, source))?;
-    for (path, (_, claim)) in claims {
+    for (path, claim, reach) in claims {
         let artifact = Artifact {
             claim: &claim.text,
-            reach: claim.reach,
+            reach,
             cites: claim
                 .anchors
                 .iter()
@@ -139,10 +148,11 @@ mod tests {
         }
     }
 
-    fn one() -> BTreeMap<String, (String, Claim)> {
+    /// Writes one claim.
+    fn write_one(root: &Path) -> Result<(), Error> {
         let claim = claim(None);
         let path = artifact_path("memo/one.md", &claim, &mut BTreeSet::new());
-        BTreeMap::from([(path, ("memo/one.md".to_owned(), claim))])
+        write(root, std::iter::once((&path, &claim, claim.reach)))
     }
 
     #[test]
@@ -161,7 +171,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let old = root.path().join(".tsom/derive/memo/gone/line-1.yml");
         save(&old, "old").unwrap();
-        write(root.path(), &one()).unwrap();
+        write_one(root.path()).unwrap();
         assert!(!old.exists());
         let text =
             fs::read_to_string(root.path().join(".tsom/derive/memo/one/line-3.yml")).unwrap();
@@ -189,7 +199,7 @@ mod tests {
         let kept = elsewhere.path().join("derive/kept");
         save(&kept, "mine").unwrap();
         std::os::unix::fs::symlink(elsewhere.path(), root.path().join(FOLDER)).unwrap();
-        let error = write(root.path(), &one()).unwrap_err();
+        let error = write_one(root.path()).unwrap_err();
         assert!(error.to_string().contains("symbolic link"), "{error}");
         assert!(kept.exists());
     }

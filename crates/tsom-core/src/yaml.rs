@@ -72,6 +72,29 @@ fn starts_claim(line: &str) -> bool {
             .any(is_list)
 }
 
+/// A document's own title.
+pub(crate) fn title(text: &str) -> Option<String> {
+    let document = load(text).ok()?;
+    Some(flatten(document.value.as_map()?.text("title")?))
+}
+
+/// Every text in a document, in its order. One that does not read has none.
+pub(crate) fn texts(text: &str) -> Vec<String> {
+    fn add(value: &Value, texts: &mut Vec<String>) {
+        match value {
+            Value::Text(text) => texts.push(text.clone()),
+            Value::List(list) => list.iter().for_each(|item| add(&item.value, texts)),
+            Value::Map(map) => map.0.iter().for_each(|(_, item)| add(&item.value, texts)),
+            Value::Null | Value::Other => {}
+        }
+    }
+    let mut texts = Vec::new();
+    if let Ok(document) = load(text) {
+        add(&document.value, &mut texts);
+    }
+    texts
+}
+
 /// The line of a parser's error, and what to say of it.
 fn not_yaml(error: &serde_saphyr::Error) -> (usize, String) {
     let line = error.location().map_or(1, |at| to_line(at.line()));
@@ -636,6 +659,7 @@ mod tests {
                 }],
                 reach: Reach::Public,
                 marker: None,
+                faults: Vec::new(),
                 broken: false,
             }]
         );

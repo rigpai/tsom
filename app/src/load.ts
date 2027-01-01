@@ -1,0 +1,42 @@
+import { useCallback, useRef, useState } from 'react';
+
+/** An answer that the page waits for. */
+export type Load<T> =
+	| { state: 'none' }
+	| { state: 'loading' }
+	| { state: 'ready'; value: T }
+	| { state: 'failed'; reason: string };
+
+/** An error's own words. A command of the app refuses with a string. */
+export function reasonOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Holds the answer to the last question. An answer to an earlier one is dropped. A quiet question leaves the answer before
+ * it in place until its own comes.
+ */
+export function useLoad<T>(): [
+	Load<T>,
+	(ask: () => Promise<T>, isQuiet?: boolean) => Promise<void>,
+] {
+	const [load, setLoad] = useState<Load<T>>({ state: 'none' });
+	const last = useRef(0);
+	const start = useCallback(async (ask: () => Promise<T>, isQuiet = false) => {
+		last.current += 1;
+		const turn = last.current;
+		if (!isQuiet) {
+			setLoad({ state: 'loading' });
+		}
+		let next: Load<T>;
+		try {
+			next = { state: 'ready', value: await ask() };
+		} catch (error) {
+			next = { state: 'failed', reason: reasonOf(error) };
+		}
+		if (turn === last.current) {
+			setLoad(next);
+		}
+	}, []);
+	return [load, start];
+}

@@ -1,0 +1,20 @@
+class: gage
+label: The outlet gage
+description: |
+  The gage at the lake's outlet has read the river since 1931.
+  [verified] It was moved 40 feet downstream in 1968, and its readings before
+  and after the move were matched over two seasons. [verified]
+
+  The [station record](../../catalog/station-record.md) gives each move, and the
+  [survey of 1968](../../catalog/survey-1968.md) gives the two seasons of paired
+  readings. [verified]
+
+  The steady fall in summer flow since 1990 most likely follows the wells that
+  were drilled on the east shore in those years. [inference]
+
+  Nobody has measured how much water the east shore wells take. [open]
+properties:
+  claim_tag: verified
+links:
+  - target: ../reach/lower-river.yml
+    relationship: measures

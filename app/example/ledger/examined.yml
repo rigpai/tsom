@@ -1,0 +1,9 @@
+title: Examined and not used
+claims:
+  - text: The mill dam gage is too young to show the fall.
+    cites:
+      - node: gage/mill-dam
+        tag: verified
+        span: The gage at the mill dam has read the river since 2004.
+  - text: No count of the east shore wells was found.
+    cites: []
