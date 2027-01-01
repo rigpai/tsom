@@ -1,0 +1,406 @@
+{
+  "format_version": "1",
+  "yidam": {
+    "version": "0.39.0",
+    "commit": "39b8bb6",
+    "features": [
+      "reports",
+      "vector-read",
+      "index",
+      "export-graph",
+      "calculators-gluon",
+      "source-transforms",
+      "tonpa",
+      "serve-http",
+      "vault-s3",
+      "s3-vectors",
+      "catalog-fetch",
+      "pdf-text",
+      "github-app"
+    ]
+  },
+  "root": "/var/folders/_n/kgkgx5v12nj9rbcwp2y9qqm00000gn/T/.tmpiPImMw",
+  "derive_paths": [
+    ".tsom/derive"
+  ],
+  "records": 0,
+  "derivations": [
+    {
+      "path": ".tsom/derive/ledger/examined/line-3.yml",
+      "claim": "The mill dam gage is too young to show the fall.",
+      "reach": "internal",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/mill-dam",
+          "span": "The gage at the mill dam has read the river since 2004.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/ledger/examined/line-8.yml",
+      "claim": "No count of the east shore wells was found.",
+      "reach": "internal",
+      "tier": "open",
+      "spans": [],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-11.attributed.yml",
+      "claim": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years.",
+      "reach": "attributed",
+      "tier": "inference",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years.",
+          "standing": "inference"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-tag-drift",
+          "severity": "error",
+          "node": "gage/outlet",
+          "message": "cites `gage/outlet` at [verified] and this corpus holds that span at [inference] — the citation is a claim about a node in the same tree, so the two cannot honestly disagree. Change the citation, or change the node and say why."
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-11.yml",
+      "claim": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years.",
+      "reach": "public",
+      "tier": "inference",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years.",
+          "standing": "inference"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-tag-drift",
+          "severity": "error",
+          "node": "gage/outlet",
+          "message": "cites `gage/outlet` at [verified] and this corpus holds that span at [inference] — the citation is a claim about a node in the same tree, so the two cannot honestly disagree. Change the citation, or change the node and say why."
+        },
+        {
+          "check": "derive-beyond-reach",
+          "severity": "error",
+          "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-15.attributed.yml",
+      "claim": "The gage at the mill dam has read the river since 2004.",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/mill-dam",
+          "span": "The gage at the mill dam has read the river since 2004.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-15.yml",
+      "claim": "The gage at the mill dam has read the river since 2004.",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/mill-dam",
+          "span": "The gage at the mill dam has read the river since 2004.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-6.attributed.yml",
+      "claim": "The gage at the lake's outlet has read the river since 1931.",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The gage at the lake's outlet has read the river since 1931.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/keep-the-gage/line-6.yml",
+      "claim": "The gage at the lake's outlet has read the river since 1931.",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The gage at the lake's outlet has read the river since 1931.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/dry.attributed.yml",
+      "claim": "August flow fell by almost a third in thirty years, and the river may be dry by 2060.",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "The figures do not establish that the flow will keep falling.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/dry.yml",
+      "claim": "August flow fell by almost a third in thirty years, and the river may be dry by 2060.",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "The figures do not establish that the flow will keep falling.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/flow.attributed.yml",
+      "claim": "August flow fell by almost a third in thirty years,",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+          "standing": "verified"
+        },
+        {
+          "node": "gage/outlet",
+          "span": "The gage at the lake's outlet has read the river since 1931.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/flow.yml",
+      "claim": "August flow fell by almost a third in thirty years,",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+          "standing": "verified"
+        },
+        {
+          "node": "gage/outlet",
+          "span": "The gage at the lake's outlet has read the river since 1931.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/gage.attributed.yml",
+      "claim": "The gage at the outlet moved once, and the move did not change what it reads.",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/gage.yml",
+      "claim": "The gage at the outlet moved once, and the move did not change what it reads.",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+          "standing": "verified"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/late.attributed.yml",
+      "claim": "The summer of 2024 was not in the record.",
+      "reach": "attributed",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+          "standing": "verified"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-unanswered-refusal",
+          "severity": "error",
+          "node": "reach/lower-river",
+          "message": "rests on a paragraph of `reach/lower-river` that declares a refusal, and does not answer it — add an `answers:` entry naming this node and this refusal, and say why the claim survives it. Refusal: The figures do not establish that the flow will keep falling…"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/late.yml",
+      "claim": "The summer of 2024 was not in the record.",
+      "reach": "public",
+      "tier": "verified",
+      "spans": [
+        {
+          "node": "reach/lower-river",
+          "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+          "standing": "verified"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-unanswered-refusal",
+          "severity": "error",
+          "node": "reach/lower-river",
+          "message": "rests on a paragraph of `reach/lower-river` that declares a refusal, and does not answer it — add an `answers:` entry naming this node and this refusal, and say why the claim survives it. Refusal: The figures do not establish that the flow will keep falling…"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/take.attributed.yml",
+      "claim": "They take more than the mill ever did.",
+      "reach": "attributed",
+      "tier": "open",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "Nobody has measured how much water the east shore wells take.",
+          "standing": "open"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-beyond-reach",
+          "severity": "error",
+          "message": "declares `reach: attributed`, which admits [inference] and stronger, and rests on a span this corpus holds at [open] — narrow the reach, or cite evidence that carries it"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/take.yml",
+      "claim": "They take more than the mill ever did.",
+      "reach": "public",
+      "tier": "open",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "Nobody has measured how much water the east shore wells take.",
+          "standing": "open"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-beyond-reach",
+          "severity": "error",
+          "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [open] — narrow the reach, or cite evidence that carries it"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/wells.attributed.yml",
+      "claim": "The east shore wells are the likely cause.",
+      "reach": "attributed",
+      "tier": "inference",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+          "standing": "inference"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/wells.yml",
+      "claim": "The east shore wells are the likely cause.",
+      "reach": "public",
+      "tier": "inference",
+      "spans": [
+        {
+          "node": "gage/outlet",
+          "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+          "standing": "inference"
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-beyond-reach",
+          "severity": "error",
+          "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it"
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/wheel.attributed.yml",
+      "claim": "The old mill wheel turned at 12 rpm.",
+      "reach": "attributed",
+      "tier": null,
+      "spans": [
+        {
+          "node": "gage/mill-dam",
+          "span": "The gage at the mill dam has read the river since 1994.",
+          "standing": null
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-span-drift",
+          "severity": "error",
+          "node": "gage/mill-dam",
+          "message": "cites `gage/mill-dam` for a span that is no longer in it, even ignoring line wrapping — this node's own corpus revised the text this claim rests on. Read the node and decide whether the claim still holds; do not re-quote it to make the check pass. Span: The gage at the mill dam has read the river since 1994."
+        }
+      ]
+    },
+    {
+      "path": ".tsom/derive/memo/summer-flow/wheel.yml",
+      "claim": "The old mill wheel turned at 12 rpm.",
+      "reach": "public",
+      "tier": null,
+      "spans": [
+        {
+          "node": "gage/mill-dam",
+          "span": "The gage at the mill dam has read the river since 1994.",
+          "standing": null
+        }
+      ],
+      "findings": [
+        {
+          "check": "derive-span-drift",
+          "severity": "error",
+          "node": "gage/mill-dam",
+          "message": "cites `gage/mill-dam` for a span that is no longer in it, even ignoring line wrapping — this node's own corpus revised the text this claim rests on. Read the node and decide whether the claim still holds; do not re-quote it to make the check pass. Span: The gage at the mill dam has read the river since 1994."
+        }
+      ]
+    }
+  ]
+}

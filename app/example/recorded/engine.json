@@ -1,0 +1,1549 @@
+{
+  "check": {
+    "claims": 13,
+    "failing": 6,
+    "files": 3,
+    "findings": [
+      {
+        "check": "required-missing",
+        "file": "memo/keep-the-gage.md",
+        "finder": "tsom",
+        "line": 1,
+        "message": "the destination `newsletter` requires `What this does not know`, and this file has no such key or section",
+        "node": null,
+        "severity": "error"
+      },
+      {
+        "check": "derive-tag-drift",
+        "file": "memo/keep-the-gage.md",
+        "finder": "yidam",
+        "line": 11,
+        "message": "cites `gage/outlet` at [verified] and this corpus holds that span at [inference] — the citation is a claim about a node in the same tree, so the two cannot honestly disagree. Change the citation, or change the node and say why.",
+        "node": "gage/outlet",
+        "severity": "error"
+      },
+      {
+        "check": "derive-beyond-reach",
+        "file": "memo/keep-the-gage.md",
+        "finder": "yidam",
+        "line": 11,
+        "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it",
+        "node": null,
+        "severity": "error"
+      },
+      {
+        "check": "derive-beyond-reach",
+        "file": "memo/summer-flow.md",
+        "finder": "yidam",
+        "line": 38,
+        "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it",
+        "node": null,
+        "severity": "error"
+      },
+      {
+        "check": "derive-beyond-reach",
+        "file": "memo/summer-flow.md",
+        "finder": "yidam",
+        "line": 39,
+        "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [open] — narrow the reach, or cite evidence that carries it",
+        "node": null,
+        "severity": "error"
+      },
+      {
+        "check": "marker-no-definition",
+        "file": "memo/summer-flow.md",
+        "finder": "tsom",
+        "line": 40,
+        "message": "no footnote defines this marker, so nothing supports the sentence",
+        "node": null,
+        "severity": "error"
+      },
+      {
+        "check": "derive-span-drift",
+        "file": "memo/summer-flow.md",
+        "finder": "yidam",
+        "line": 49,
+        "message": "cites `gage/mill-dam` for a span that is no longer in it, even ignoring line wrapping — this node's own corpus revised the text this claim rests on. Read the node and decide whether the claim still holds; do not re-quote it to make the check pass. Span: The gage at the mill dam has read the river since 1994.",
+        "node": "gage/mill-dam",
+        "severity": "error"
+      },
+      {
+        "check": "derive-unanswered-refusal",
+        "file": "memo/summer-flow.md",
+        "finder": "yidam",
+        "line": 56,
+        "message": "rests on a paragraph of `reach/lower-river` that declares a refusal, and does not answer it — add an `answers:` entry naming this node and this refusal, and say why the claim survives it. Refusal: The figures do not establish that the flow will keep falling…",
+        "node": "reach/lower-river",
+        "severity": "error"
+      }
+    ],
+    "lacking": 1,
+    "notes": "",
+    "verdicts": [
+      {
+        "claim": 0,
+        "destinations": [],
+        "failed": false,
+        "file": "ledger/examined.yml",
+        "findings": [],
+        "line": 3,
+        "reach": "internal",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 1,
+        "destinations": [],
+        "failed": false,
+        "file": "ledger/examined.yml",
+        "findings": [],
+        "line": 8,
+        "reach": "internal",
+        "standings": [],
+        "tier": "open"
+      },
+      {
+        "claim": 0,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": false,
+        "file": "memo/keep-the-gage.md",
+        "findings": [],
+        "line": 6,
+        "reach": "public",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 1,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": false,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/keep-the-gage.md",
+        "findings": [
+          {
+            "check": "derive-tag-drift",
+            "file": "memo/keep-the-gage.md",
+            "finder": "yidam",
+            "line": 11,
+            "message": "cites `gage/outlet` at [verified] and this corpus holds that span at [inference] — the citation is a claim about a node in the same tree, so the two cannot honestly disagree. Change the citation, or change the node and say why.",
+            "node": "gage/outlet",
+            "severity": "error"
+          },
+          {
+            "check": "derive-beyond-reach",
+            "file": "memo/keep-the-gage.md",
+            "finder": "yidam",
+            "line": 11,
+            "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it",
+            "node": null,
+            "severity": "error"
+          }
+        ],
+        "line": 11,
+        "reach": "public",
+        "standings": [
+          "inference"
+        ],
+        "tier": "inference"
+      },
+      {
+        "claim": 2,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": false,
+        "file": "memo/keep-the-gage.md",
+        "findings": [],
+        "line": 15,
+        "reach": "public",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 0,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": false,
+        "file": "memo/summer-flow.md",
+        "findings": [],
+        "line": 9,
+        "reach": "public",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 1,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": false,
+        "file": "memo/summer-flow.md",
+        "findings": [],
+        "line": 9,
+        "reach": "public",
+        "standings": [
+          "verified",
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 2,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": false,
+        "file": "memo/summer-flow.md",
+        "findings": [],
+        "line": 10,
+        "reach": "public",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      },
+      {
+        "claim": 3,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": false,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/summer-flow.md",
+        "findings": [
+          {
+            "check": "derive-beyond-reach",
+            "file": "memo/summer-flow.md",
+            "finder": "yidam",
+            "line": 38,
+            "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [inference] — narrow the reach, or cite evidence that carries it",
+            "node": null,
+            "severity": "error"
+          }
+        ],
+        "line": 38,
+        "reach": "public",
+        "standings": [
+          "inference"
+        ],
+        "tier": "inference"
+      },
+      {
+        "claim": 4,
+        "destinations": [
+          {
+            "admits": false,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": false,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/summer-flow.md",
+        "findings": [
+          {
+            "check": "derive-beyond-reach",
+            "file": "memo/summer-flow.md",
+            "finder": "yidam",
+            "line": 39,
+            "message": "declares `reach: public`, which admits [verified] and stronger, and rests on a span this corpus holds at [open] — narrow the reach, or cite evidence that carries it",
+            "node": null,
+            "severity": "error"
+          }
+        ],
+        "line": 39,
+        "reach": "public",
+        "standings": [
+          "open"
+        ],
+        "tier": "open"
+      },
+      {
+        "claim": 5,
+        "destinations": [
+          {
+            "admits": null,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": null,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/summer-flow.md",
+        "findings": [
+          {
+            "check": "derive-span-drift",
+            "file": "memo/summer-flow.md",
+            "finder": "yidam",
+            "line": 49,
+            "message": "cites `gage/mill-dam` for a span that is no longer in it, even ignoring line wrapping — this node's own corpus revised the text this claim rests on. Read the node and decide whether the claim still holds; do not re-quote it to make the check pass. Span: The gage at the mill dam has read the river since 1994.",
+            "node": "gage/mill-dam",
+            "severity": "error"
+          }
+        ],
+        "line": 39,
+        "reach": "public",
+        "standings": [
+          null
+        ],
+        "tier": null
+      },
+      {
+        "claim": 6,
+        "destinations": [
+          {
+            "admits": null,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": null,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/summer-flow.md",
+        "findings": [
+          {
+            "check": "marker-no-definition",
+            "file": "memo/summer-flow.md",
+            "finder": "tsom",
+            "line": 40,
+            "message": "no footnote defines this marker, so nothing supports the sentence",
+            "node": null,
+            "severity": "error"
+          }
+        ],
+        "line": 40,
+        "reach": "public",
+        "standings": [],
+        "tier": null
+      },
+      {
+        "claim": 7,
+        "destinations": [
+          {
+            "admits": true,
+            "destination": "newsletter",
+            "reach": "attributed"
+          },
+          {
+            "admits": true,
+            "destination": "site",
+            "reach": "public"
+          }
+        ],
+        "failed": true,
+        "file": "memo/summer-flow.md",
+        "findings": [
+          {
+            "check": "derive-unanswered-refusal",
+            "file": "memo/summer-flow.md",
+            "finder": "yidam",
+            "line": 56,
+            "message": "rests on a paragraph of `reach/lower-river` that declares a refusal, and does not answer it — add an `answers:` entry naming this node and this refusal, and say why the claim survives it. Refusal: The figures do not establish that the flow will keep falling…",
+            "node": "reach/lower-river",
+            "severity": "error"
+          }
+        ],
+        "line": 54,
+        "reach": "public",
+        "standings": [
+          "verified"
+        ],
+        "tier": "verified"
+      }
+    ],
+    "yidam": "0.39.0"
+  },
+  "documents": {
+    "ledger/examined.yml": {
+      "blocks": [
+        {
+          "claims": [
+            0,
+            1
+          ],
+          "content": {
+            "kind": "as_is",
+            "text": "title: Examined and not used\nclaims:\n  - text: The mill dam gage is too young to show the fall.\n    cites:\n      - node: gage/mill-dam\n        tag: verified\n        span: The gage at the mill dam has read the river since 2004.\n  - text: No count of the east shore wells was found.\n    cites: []\n",
+            "what": "yaml"
+          },
+          "end": 295,
+          "line": 1,
+          "start": 0
+        }
+      ],
+      "claims": [
+        {
+          "anchors": [
+            {
+              "line": 5,
+              "node": "gage/mill-dam",
+              "span": "The gage at the mill dam has read the river since 2004.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": null,
+          "line": 3,
+          "reach": "internal",
+          "text": "The mill dam gage is too young to show the fall."
+        },
+        {
+          "anchors": [],
+          "answers": [],
+          "broken": false,
+          "label": null,
+          "line": 8,
+          "reach": "internal",
+          "text": "No count of the east shore wells was found."
+        }
+      ],
+      "file": "ledger/examined.yml"
+    },
+    "memo/keep-the-gage.md": {
+      "blocks": [
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 1,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 1,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "Keep the outlet gage"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 24,
+          "line": 1,
+          "start": 0
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [],
+                "line": 3,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The county should pay for the outlet gage for ten more years. "
+                  }
+                ]
+              },
+              {
+                "claims": [],
+                "line": 3,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "No other record of the river is as long."
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 128,
+          "line": 3,
+          "start": 24
+        },
+        {
+          "claims": [
+            0
+          ],
+          "content": {
+            "kind": "anchor",
+            "line": 6,
+            "node": "gage/outlet",
+            "span": "The gage at the lake's outlet has read the river since 1931.",
+            "tag": "verified"
+          },
+          "end": 234,
+          "line": 6,
+          "start": 128
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [],
+                "line": 9,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The fall in summer flow is the reason to keep reading."
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 290,
+          "line": 9,
+          "start": 234
+        },
+        {
+          "claims": [
+            1
+          ],
+          "content": {
+            "kind": "anchor",
+            "line": 11,
+            "node": "gage/outlet",
+            "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years.",
+            "tag": "verified"
+          },
+          "end": 461,
+          "line": 11,
+          "start": 290
+        },
+        {
+          "claims": [
+            2
+          ],
+          "content": {
+            "kind": "anchor",
+            "line": 15,
+            "node": "gage/mill-dam",
+            "span": "The gage at the mill dam has read the river since 2004.",
+            "tag": null
+          },
+          "end": 553,
+          "line": 15,
+          "start": 461
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "quote",
+            "paragraphs": [
+              [
+                {
+                  "claims": [],
+                  "line": 18,
+                  "runs": [
+                    {
+                      "kind": "words",
+                      "marks": [],
+                      "text": "A river is a thing you step into once."
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "end": 595,
+          "line": 18,
+          "start": 553
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "rule"
+          },
+          "end": 600,
+          "line": 20,
+          "start": 595
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [],
+                "line": 22,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "Ten years is the shortest span that shows a trend."
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 651,
+          "line": 22,
+          "start": 600
+        }
+      ],
+      "claims": [
+        {
+          "anchors": [
+            {
+              "line": 6,
+              "node": "gage/outlet",
+              "span": "The gage at the lake's outlet has read the river since 1931.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": null,
+          "line": 6,
+          "reach": "internal",
+          "text": "The gage at the lake's outlet has read the river since 1931."
+        },
+        {
+          "anchors": [
+            {
+              "line": 11,
+              "node": "gage/outlet",
+              "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": null,
+          "line": 11,
+          "reach": "internal",
+          "text": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+        },
+        {
+          "anchors": [
+            {
+              "line": 15,
+              "node": "gage/mill-dam",
+              "span": "The gage at the mill dam has read the river since 2004.",
+              "tag": null
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": null,
+          "line": 15,
+          "reach": "internal",
+          "text": "The gage at the mill dam has read the river since 2004."
+        }
+      ],
+      "file": "memo/keep-the-gage.md"
+    },
+    "memo/summer-flow.md": {
+      "blocks": [
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 1,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 1,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The river is lower in summer"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 32,
+          "line": 1,
+          "start": 0
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [],
+                "line": 3,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The lake drains to the mill through nine miles of river. "
+                  }
+                ]
+              },
+              {
+                "claims": [],
+                "line": 3,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "This memo asks what happened to its "
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [
+                      {
+                        "kind": "emphasis"
+                      }
+                    ],
+                    "text": "summer"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " flow, and what the town can say about it."
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 177,
+          "line": 3,
+          "start": 32
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 2,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 6,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "What the record shows"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 203,
+          "line": 6,
+          "start": 177
+        },
+        {
+          "claims": [
+            0,
+            1,
+            2
+          ],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [
+                  0
+                ],
+                "line": 8,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The gage at the outlet moved once, and the move did not change what it reads."
+                  },
+                  {
+                    "claim": 0,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "gage"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " "
+                  }
+                ]
+              },
+              {
+                "claims": [
+                  1,
+                  2
+                ],
+                "line": 9,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "August flow fell by almost a third in thirty years,"
+                  },
+                  {
+                    "claim": 1,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "flow"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " and the river may be dry by 2060."
+                  },
+                  {
+                    "claim": 2,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "dry"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 388,
+          "line": 8,
+          "start": 203
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "gage",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 12,
+                "node": "gage/outlet",
+                "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+                "tag": "verified"
+              }
+            ]
+          },
+          "end": 554,
+          "line": 12,
+          "start": 388
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "flow",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 16,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+                "tag": "verified"
+              },
+              {
+                "answer": "The sentence reports the fall, and says nothing of later years.",
+                "kind": "answer",
+                "line": 20,
+                "node": "reach/lower-river",
+                "refusal": "The figures do not establish that the flow will keep falling."
+              },
+              {
+                "kind": "anchor",
+                "line": 25,
+                "node": "gage/outlet",
+                "span": "The gage at the lake's outlet has read the river since 1931.",
+                "tag": "verified"
+              }
+            ]
+          },
+          "end": 963,
+          "line": 16,
+          "start": 554
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "dry",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 28,
+                "node": "reach/lower-river",
+                "span": "The figures do not establish that the flow will keep falling.",
+                "tag": "verified"
+              }
+            ]
+          },
+          "end": 1075,
+          "line": 28,
+          "start": 963
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "as_is",
+            "text": "| Decade | August flow |\n| --- | --- |\n| 1980s | 212 |\n| 2010s | 148 |",
+            "what": "table"
+          },
+          "end": 1147,
+          "line": 31,
+          "start": 1075
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 2,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 36,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "What may have caused it"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 1175,
+          "line": 36,
+          "start": 1147
+        },
+        {
+          "claims": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [
+                  3
+                ],
+                "line": 38,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The east shore wells are the likely cause."
+                  },
+                  {
+                    "claim": 3,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "wells"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " "
+                  }
+                ]
+              },
+              {
+                "claims": [
+                  4
+                ],
+                "line": 38,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "They take more than the mill ever did."
+                  },
+                  {
+                    "claim": 4,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "take"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " "
+                  }
+                ]
+              },
+              {
+                "claims": [
+                  5
+                ],
+                "line": 39,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The old mill wheel turned at "
+                  },
+                  {
+                    "kind": "code",
+                    "marks": [],
+                    "text": "12 rpm"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "."
+                  },
+                  {
+                    "claim": 5,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "wheel"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " "
+                  }
+                ]
+              },
+              {
+                "claims": [
+                  6
+                ],
+                "line": 39,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "See the "
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [
+                      {
+                        "href": "https://example.com/wells",
+                        "kind": "link",
+                        "title": ""
+                      }
+                    ],
+                    "text": "town's page"
+                  },
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": " for the permits."
+                  },
+                  {
+                    "claim": 6,
+                    "is_defined": false,
+                    "kind": "marker",
+                    "label": "permits"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 1396,
+          "line": 38,
+          "start": 1175
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "wells",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 42,
+                "node": "gage/outlet",
+                "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+                "tag": "inference"
+              }
+            ]
+          },
+          "end": 1557,
+          "line": 42,
+          "start": 1396
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "take",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 46,
+                "node": "gage/outlet",
+                "span": "Nobody has measured how much water the east shore wells take.",
+                "tag": "open"
+              }
+            ]
+          },
+          "end": 1660,
+          "line": 46,
+          "start": 1557
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "wheel",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 49,
+                "node": "gage/mill-dam",
+                "span": "The gage at the mill dam has read the river since 1994.",
+                "tag": "verified"
+              }
+            ]
+          },
+          "end": 1764,
+          "line": 49,
+          "start": 1660
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 3,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 52,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "A later reading"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 1785,
+          "line": 52,
+          "start": 1764
+        },
+        {
+          "claims": [
+            7
+          ],
+          "content": {
+            "kind": "paragraph",
+            "sentences": [
+              {
+                "claims": [
+                  7
+                ],
+                "line": 54,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "The summer of 2024 was not in the record."
+                  },
+                  {
+                    "claim": 7,
+                    "is_defined": true,
+                    "kind": "marker",
+                    "label": "late"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 1835,
+          "line": 54,
+          "start": 1785
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "footnote",
+            "label": "late",
+            "notes": [
+              {
+                "kind": "anchor",
+                "line": 56,
+                "node": "reach/lower-river",
+                "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+                "tag": "verified"
+              },
+              {
+                "kind": "as_is",
+                "text": "- The town keeps its own log of that summer."
+              }
+            ]
+          },
+          "end": 2007,
+          "line": 56,
+          "start": 1835
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "heading",
+            "level": 2,
+            "sentences": [
+              {
+                "claims": [],
+                "line": 61,
+                "runs": [
+                  {
+                    "kind": "words",
+                    "marks": [],
+                    "text": "What this does not know"
+                  }
+                ]
+              }
+            ]
+          },
+          "end": 2035,
+          "line": 61,
+          "start": 2007
+        },
+        {
+          "claims": [],
+          "content": {
+            "kind": "as_is",
+            "text": "- How much water the wells take.\n- Whether the fall goes on.",
+            "what": "list"
+          },
+          "end": 2096,
+          "line": 63,
+          "start": 2035
+        }
+      ],
+      "claims": [
+        {
+          "anchors": [
+            {
+              "line": 12,
+              "node": "gage/outlet",
+              "span": "It was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "gage",
+          "line": 9,
+          "reach": "internal",
+          "text": "The gage at the outlet moved once, and the move did not change what it reads."
+        },
+        {
+          "anchors": [
+            {
+              "line": 16,
+              "node": "reach/lower-river",
+              "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s",
+              "tag": "verified"
+            },
+            {
+              "line": 25,
+              "node": "gage/outlet",
+              "span": "The gage at the lake's outlet has read the river since 1931.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [
+            {
+              "answer": "The sentence reports the fall, and says nothing of later years.",
+              "line": 20,
+              "node": "reach/lower-river",
+              "refusal": "The figures do not establish that the flow will keep falling."
+            }
+          ],
+          "broken": false,
+          "label": "flow",
+          "line": 9,
+          "reach": "internal",
+          "text": "August flow fell by almost a third in thirty years,"
+        },
+        {
+          "anchors": [
+            {
+              "line": 28,
+              "node": "reach/lower-river",
+              "span": "The figures do not establish that the flow will keep falling.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "dry",
+          "line": 10,
+          "reach": "internal",
+          "text": "August flow fell by almost a third in thirty years, and the river may be dry by 2060."
+        },
+        {
+          "anchors": [
+            {
+              "line": 42,
+              "node": "gage/outlet",
+              "span": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore",
+              "tag": "inference"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "wells",
+          "line": 38,
+          "reach": "internal",
+          "text": "The east shore wells are the likely cause."
+        },
+        {
+          "anchors": [
+            {
+              "line": 46,
+              "node": "gage/outlet",
+              "span": "Nobody has measured how much water the east shore wells take.",
+              "tag": "open"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "take",
+          "line": 39,
+          "reach": "internal",
+          "text": "They take more than the mill ever did."
+        },
+        {
+          "anchors": [
+            {
+              "line": 49,
+              "node": "gage/mill-dam",
+              "span": "The gage at the mill dam has read the river since 1994.",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "wheel",
+          "line": 39,
+          "reach": "internal",
+          "text": "The old mill wheel turned at 12 rpm."
+        },
+        {
+          "anchors": [],
+          "answers": [],
+          "broken": true,
+          "label": null,
+          "line": 40,
+          "reach": "internal",
+          "text": "See the town's page for the permits."
+        },
+        {
+          "anchors": [
+            {
+              "line": 56,
+              "node": "reach/lower-river",
+              "span": "In August its mean flow was **212 cubic feet per second in the 1980s**",
+              "tag": "verified"
+            }
+          ],
+          "answers": [],
+          "broken": false,
+          "label": "late",
+          "line": 54,
+          "reach": "internal",
+          "text": "The summer of 2024 was not in the record."
+        }
+      ],
+      "file": "memo/summer-flow.md"
+    }
+  },
+  "evidence": {
+    "gage/mill-dam\nThe gage at the mill dam has read the river since 1994.": {
+      "label": "The mill dam gage",
+      "node": "gage/mill-dam",
+      "passage": null,
+      "sources": [
+        "station-record"
+      ]
+    },
+    "gage/mill-dam\nThe gage at the mill dam has read the river since 2004.": {
+      "label": "The mill dam gage",
+      "node": "gage/mill-dam",
+      "passage": "The gage at the mill dam has read the river since 2004.\n[verified] It stands nine miles below the lake, by the\n[station record](../../catalog/station-record.md). [verified]",
+      "sources": [
+        "station-record"
+      ]
+    },
+    "gage/outlet\nIt was moved 40 feet downstream in 1968, and its readings before and after the\nmove were matched over two seasons.": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passage": "The gage at the lake's outlet has read the river since 1931.\n[verified] It was moved 40 feet downstream in 1968, and its readings before\nand after the move were matched over two seasons. [verified]",
+      "sources": [
+        "station-record",
+        "survey-1968"
+      ]
+    },
+    "gage/outlet\nNobody has measured how much water the east shore wells take.": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passage": "Nobody has measured how much water the east shore wells take. [open]",
+      "sources": [
+        "station-record",
+        "survey-1968"
+      ]
+    },
+    "gage/outlet\nThe gage at the lake's outlet has read the river since 1931.": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passage": "The gage at the lake's outlet has read the river since 1931.\n[verified] It was moved 40 feet downstream in 1968, and its readings before\nand after the move were matched over two seasons. [verified]",
+      "sources": [
+        "station-record",
+        "survey-1968"
+      ]
+    },
+    "gage/outlet\nThe steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passage": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years. [inference]",
+      "sources": [
+        "station-record",
+        "survey-1968"
+      ]
+    },
+    "gage/outlet\nThe steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years.": {
+      "label": "The outlet gage",
+      "node": "gage/outlet",
+      "passage": "The steady fall in summer flow since 1990 most likely follows the wells that\nwere drilled on the east shore in those years. [inference]",
+      "sources": [
+        "station-record",
+        "survey-1968"
+      ]
+    },
+    "reach/lower-river\nIn August its mean flow was **212 cubic feet per second in the 1980s**": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "sources": [
+        "station-record"
+      ]
+    },
+    "reach/lower-river\nIn August its mean flow was **212 cubic feet per second in the 1980s** and 148\nin the 2010s": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "sources": [
+        "station-record"
+      ]
+    },
+    "reach/lower-river\nThe figures do not establish that the flow will keep falling.": {
+      "label": "The lower river",
+      "node": "reach/lower-river",
+      "passage": "In August its mean flow was **212 cubic feet per second in the 1980s** and\n148 in the 2010s, by the\n[station record](../../catalog/station-record.md). [verified] The figures do\nnot establish that the flow will keep falling. [verified]",
+      "sources": [
+        "station-record"
+      ]
+    }
+  },
+  "project": {
+    "name": "example",
+    "root": "/example",
+    "works": [
+      {
+        "files": [
+          {
+            "file": "ledger/examined.yml",
+            "title": "Examined and not used"
+          }
+        ],
+        "name": "ledger"
+      },
+      {
+        "files": [
+          {
+            "file": "memo/keep-the-gage.md",
+            "title": "Keep the outlet gage"
+          },
+          {
+            "file": "memo/summer-flow.md",
+            "title": "The river is lower in summer"
+          }
+        ],
+        "name": "memo"
+      }
+    ]
+  }
+}

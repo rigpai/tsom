@@ -1,0 +1,17 @@
+class: reach
+label: Reach
+description: A length of river between two places.
+properties:
+  - name: claim_tag
+    type: claim
+    description: How well established this node's claim is.
+edges:
+  - relationship: measures
+    target: gage
+    direction: in
+    description: The gage that measures the reach.
+  - relationship: ends-at
+    target: gage
+    direction: out
+    description: The gage at its lower end.
+edge_policy: exhaustive

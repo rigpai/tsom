@@ -1,9 +1,11 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 // These settings follow Tauri's guide for Vite: https://tauri.app/start/frontend/vite/
 export default defineConfig({
 	plugins: [react()],
+	// The vendored components stand outside this folder, and take the page's own React.
+	resolve: { dedupe: ['react', 'react-dom'] },
 	// Keep Rust errors on the screen.
 	clearScreen: false,
 	server: {
@@ -11,7 +13,9 @@ export default defineConfig({
 		port: 5173,
 		strictPort: true,
 		watch: { ignored: ['**/src-tauri/**'] },
+		fs: { allow: ['.', '../vendor'] },
 	},
+	test: { environment: 'jsdom', setupFiles: ['src/test-setup.ts'] },
 	envPrefix: ['VITE_', 'TAURI_ENV_'],
 	build: {
 		// The oldest web views Tauri runs on.

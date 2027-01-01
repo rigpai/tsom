@@ -57,9 +57,49 @@ pub struct Verdict {
     pub standings: Vec<Option<String>>,
     /// Whether the claim has an error, in its form or from yidam.
     pub failed: bool,
-    /// What yidam said of this claim. Two claims may share an anchor, and each then has its findings.
+    /// The faults in its form, and then what yidam said of it. Two claims may share an anchor, and each then has its
+    /// findings.
     pub findings: Vec<Finding>,
+    pub destinations: Vec<Admission>,
 }
+
+/// Whether a destination admits a claim.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Admission {
+    pub destination: String,
+    pub reach: Reach,
+    /// As yidam said it. `None` when it gave the claim no tier, or when nothing was left to check.
+    pub admits: Option<bool>,
+}
+
+impl Verdict {
+    /// Keeps what yidam said of the claim at `reach`, for the destinations that set it.
+    fn admit(&mut self, reach: Reach, said: &yidam::Derivation) {
+        let is_beyond = said
+            .findings
+            .iter()
+            .any(|finding| finding.check == BEYOND_REACH);
+        // With no tier, yidam weighed nothing, so its silence admits nothing.
+        let admits = (is_beyond || said.tier.is_some()).then_some(!is_beyond);
+        for destination in &mut self.destinations {
+            if destination.reach == reach {
+                destination.admits = admits;
+            }
+        }
+    }
+}
+
+/// A claim at a reach that is not its own.
+struct Question {
+    /// The path of the claim's own artifact.
+    claim: String,
+    /// The place of its verdict.
+    verdict: usize,
+    reach: Reach,
+}
+
+/// yidam's finding that a claim is too weak for its reach.
+const BEYOND_REACH: &str = "derive-beyond-reach";
 
 /// The verdict on every work in `tsom.toml`.
 #[derive(Debug, Serialize)]
@@ -104,6 +144,8 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
     let mut verdicts: Vec<Verdict> = Vec::new();
     // By the path of the claim's artifact.
     let mut places = BTreeMap::new();
+    // A claim is held to one reach. These ask yidam about the other reaches of its destinations, and only about those.
+    let mut questions = BTreeMap::new();
     let mut lacking = 0;
     for (file, works) in &files {
         let demands = manifest.demands(works);
@@ -125,15 +167,20 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 what,
             });
         }
-        findings.extend(page.faults.into_iter().map(|fault| Finding {
-            file: file.clone(),
-            line: fault.line,
-            finder: Finder::Tsom,
-            check: fault.check.to_owned(),
-            severity: ERROR.to_owned(),
-            node: None,
-            message: fault.message.into_owned(),
-        }));
+        let faults: Vec<Finding> = page
+            .faults
+            .into_iter()
+            .map(|fault| Finding {
+                file: file.clone(),
+                line: fault.line,
+                finder: Finder::Tsom,
+                check: fault.check.to_owned(),
+                severity: ERROR.to_owned(),
+                node: None,
+                message: fault.message.into_owned(),
+            })
+            .collect();
+        findings.extend(faults.iter().cloned());
         // A file that states no claim, such as a folder's README, is not a document of the work.
         if !page.claims.is_empty() {
             let lacks: Vec<Finding> = demands
@@ -154,7 +201,16 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 tier: None,
                 standings: vec![None; claim.anchors.len()],
                 failed: claim.broken,
-                findings: Vec::new(),
+                findings: claim.faults.iter().map(|at| faults[*at].clone()).collect(),
+                destinations: demands
+                    .destinations
+                    .iter()
+                    .map(|(destination, reach)| Admission {
+                        destination: destination.clone(),
+                        reach: *reach,
+                        admits: None,
+                    })
+                    .collect(),
             });
             if claim.broken && claim.anchors.is_empty() {
                 // Its fault is found, and nothing is left for yidam to check.
@@ -162,12 +218,29 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
             }
             let path = build::artifact_path(file, &claim, &mut taken);
             places.insert(path.clone(), verdicts.len() - 1);
+            for (_, reach) in &demands.destinations {
+                if *reach != claim.reach {
+                    let question = Question {
+                        claim: path.clone(),
+                        verdict: verdicts.len() - 1,
+                        reach: *reach,
+                    };
+                    questions.insert(build::question_path(&path, *reach), question);
+                }
+            }
             claims.insert(path, (file.clone(), claim));
         }
     }
 
     let binary = yidam::find(root)?;
-    build::write(root, &claims)?;
+    let asked = questions.iter().filter_map(|(path, question)| {
+        let (_, claim) = claims.get(&question.claim)?;
+        Some((path, claim, question.reach))
+    });
+    let own = claims
+        .iter()
+        .map(|(path, (_, claim))| (path, claim, claim.reach));
+    build::write(root, own.chain(asked))?;
     let report = yidam::derive_check(&binary, root)?;
     if !report.passed && !has_error(&report) {
         return Err(Error::Unexplained);
@@ -175,12 +248,23 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
 
     // `[derive] paths` may name the corpus's own artifacts too. Those are not the manuscript's.
     let mut said = BTreeSet::new();
-    let mut unreported = claims.keys().collect::<BTreeSet<_>>();
+    let mut unreported = claims
+        .keys()
+        .chain(questions.keys())
+        .collect::<BTreeSet<_>>();
     for derivation in report.derivations {
+        if let Some(question) = questions.get(&derivation.path) {
+            unreported.remove(&derivation.path);
+            verdicts[question.verdict].admit(question.reach, &derivation);
+            continue;
+        }
         let Some((file, claim)) = claims.get(&derivation.path) else {
             continue;
         };
         unreported.remove(&derivation.path);
+        if let Some(at) = places.get(&derivation.path) {
+            verdicts[*at].admit(claim.reach, &derivation);
+        }
         let of_claim: Vec<Finding> = derivation
             .findings
             .into_iter()
@@ -202,7 +286,7 @@ pub fn check(root: &Path) -> Result<CheckReport, Error> {
                 let standings = derivation.spans.into_iter().map(|span| span.standing);
                 verdict.standings = standings.collect();
             }
-            verdict.findings.clone_from(&of_claim);
+            verdict.findings.extend(of_claim.iter().cloned());
         }
         let found: Vec<Finding> = of_claim
             .into_iter()

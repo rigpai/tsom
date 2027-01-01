@@ -2,7 +2,14 @@
 	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
 	"files": {
 		// Tauri generates src-tauri/gen. The Rust crate beside it has its own tools.
-		"includes": ["**", "!dist", "!src-tauri/gen", "!package-lock.json"]
+		// The example is a manuscript, and Biome would break its cite lines.
+		"includes": [
+			"**",
+			"!dist",
+			"!src-tauri/gen",
+			"!example",
+			"!package-lock.json"
+		]
 	},
 	"json": { "parser": { "allowComments": true } },
 	// Oxlint does the linting.

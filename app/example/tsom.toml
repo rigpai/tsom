@@ -1,0 +1,15 @@
+# An invented project. The app's page shows it in a browser, and its tests read it.
+[work.ledger]
+files = ["ledger/*.yml"]
+
+[work.memo]
+files = ["memo/*.md"]
+
+[destination.newsletter]
+reach = "attributed"
+works = ["memo"]
+requires = ["What this does not know"]
+
+[destination.site]
+reach = "public"
+works = ["memo"]

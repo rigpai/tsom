@@ -1,84 +1,213 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import logo from '../../vendor/tsom/design/assets/logo.svg?no-inline';
 import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
+import { Button } from '../../vendor/tsom/design/index.js';
+import { EvidencePanel, FindingView } from './EvidencePanel.tsx';
+import type {
+	CheckReport,
+	Engine,
+	ManuscriptDocument,
+	Project,
+} from './engine.ts';
+import { type Load, reasonOf, useLoad } from './load.ts';
+import { idOfClaim, Manuscript } from './Manuscript.tsx';
+import { Outline } from './Outline.tsx';
+import { findingsOfFile, verdictsOf } from './verdicts.ts';
 
-type Engine =
-	| { state: 'loading' }
-	| { state: 'ready'; version: string }
-	| { state: 'failed'; reason: string };
+export function App({ engine }: { engine: Engine }) {
+	const [project, setProject] = useState<Project | null>(null);
+	const [problem, setProblem] = useState<string | null>(null);
+	const [file, setFile] = useState<string | null>(null);
+	const [selected, setSelected] = useState<number | null>(null);
+	const [turn, setTurn] = useState(0);
+	const [document, askDocument] = useLoad<ManuscriptDocument>();
+	const [report, askReport] = useLoad<CheckReport>();
 
-/** Asks the engine for its version, through the app's one command. */
-async function readEngine(): Promise<Engine> {
-	if (!isTauri()) {
-		return {
-			state: 'failed',
-			reason: 'This page has no engine in a browser. Open the tsom app.',
-		};
+	function show(root: string, next: string) {
+		setFile(next);
+		setSelected(null);
+		void askDocument(() => engine.readDocument(root, next));
+		window.scrollTo(0, 0);
 	}
-	try {
-		return {
-			state: 'ready',
-			version: await invoke<string>('engine_version'),
-		};
-	} catch (error) {
-		return {
-			state: 'failed',
-			reason: `The engine did not answer. ${String(error)}`,
-		};
-	}
-}
 
-export function App() {
-	const [engine, setEngine] = useState<Engine>({ state: 'loading' });
-
-	useEffect(() => {
-		let current = true;
-		void readEngine().then((next) => {
-			if (current) {
-				setEngine(next);
+	async function open() {
+		setProblem(null);
+		try {
+			const folder = await engine.chooseFolder();
+			if (folder === null) {
+				return;
 			}
-		});
-		return () => {
-			current = false;
-		};
-	}, []);
+			const next = await engine.openProject(folder);
+			setProject(next);
+			void askReport(() => engine.check(next.root));
+			const first = next.works.flatMap((work) => work.files)[0];
+			if (first === undefined) {
+				setFile(null);
+				setProblem('The works in tsom.toml name no file that exists.');
+			} else {
+				show(next.root, first.file);
+			}
+		} catch (error) {
+			setProblem(reasonOf(error));
+		}
+	}
 
-	return (
-		<main className="ds-page">
-			<header className="ds-masthead">
-				<picture>
-					<source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
-					<img src={logo} alt="tsom" />
-				</picture>
-				<span>Desktop preview</span>
-			</header>
-			<div className="ds-stack ds-sections">
+	/** Reads everything again, because the writer may have changed it in another program. */
+	async function checkAgain({ root }: Project) {
+		setProblem(null);
+		setTurn(turn + 1);
+		void askReport(() => engine.check(root));
+		if (file !== null) {
+			void askDocument(() => engine.readDocument(root, file), true);
+		}
+		try {
+			setProject(await engine.openProject(root));
+		} catch (error) {
+			setProblem(reasonOf(error));
+		}
+	}
+
+	function select(claim: number) {
+		setSelected(claim);
+		const place = window.document.getElementById(idOfClaim(claim));
+		place?.scrollIntoView({ block: 'nearest' });
+	}
+
+	if (project === null) {
+		return (
+			<main className="ds-page app-welcome">
+				<Masthead />
+				<h1 className="ds-title">Read a manuscript beside its sources</h1>
+				<p className="ds-description">
+					Open the folder of a yidam corpus. tsom shows each manuscript that its{' '}
+					<code>tsom.toml</code> names, and what every cited sentence rests on.
+				</p>
 				<div>
-					<h1 className="ds-title">Manuscripts and citations</h1>
-					<p className="ds-description">
-						Use the <code>tsom</code> command to start a manuscript and check
-						its citations against a yidam corpus. The desktop editor is in
-						development.
-					</p>
+					<Button onClick={() => void open()}>Open a folder</Button>
 				</div>
-				<EngineLine engine={engine} />
-			</div>
-		</main>
+				{problem !== null && <Problem>{problem}</Problem>}
+			</main>
+		);
+	}
+
+	const text = document.state === 'ready' ? document.value : null;
+	const checked = report.state === 'ready' ? report.value : null;
+	const verdicts =
+		text !== null && checked !== null ? verdictsOf(checked, text) : null;
+	return (
+		<div className="ds-page">
+			<Masthead>
+				<strong title={project.root}>{project.name}</strong>
+				<output className="app-status">{statusOf(report)}</output>
+				<div className="ds-row">
+					<Button
+						variant="ghost"
+						size="sm"
+						disabled={report.state === 'loading'}
+						onClick={() => void checkAgain(project)}
+					>
+						Check again
+					</Button>
+					<Button variant="subtle" size="sm" onClick={() => void open()}>
+						Open another folder
+					</Button>
+				</div>
+			</Masthead>
+			{problem !== null && <Problem>{problem}</Problem>}
+			{report.state === 'failed' && (
+				<Problem>The check could not run. {report.reason}</Problem>
+			)}
+			{checked !== null && checked.notes !== '' && (
+				<details className="app-notes">
+					<summary>yidam also said something</summary>
+					<pre>{checked.notes}</pre>
+				</details>
+			)}
+			<main className="ts-workspace">
+				<div className="app-page">
+					{document.state === 'loading' && <p>Reading the document.</p>}
+					{document.state === 'failed' && (
+						<Problem>The document could not be read. {document.reason}</Problem>
+					)}
+					{text !== null && checked !== null && (
+						<>
+							{verdicts === null && (
+								<Problem>
+									This file is not the one that was checked. Choose “Check
+									again”.
+								</Problem>
+							)}
+							{findingsOfFile(checked, text.file).map((finding) => (
+								<FindingView
+									key={`${finding.check} ${finding.line} ${finding.message}`}
+									finding={finding}
+								/>
+							))}
+						</>
+					)}
+					{text !== null && (
+						<Manuscript
+							document={text}
+							verdicts={verdicts}
+							selected={selected}
+							onSelect={select}
+						/>
+					)}
+				</div>
+				<EvidencePanel
+					engine={engine}
+					root={project.root}
+					claims={text?.claims ?? []}
+					verdicts={verdicts}
+					selected={selected}
+					turn={turn}
+					onSelect={select}
+				/>
+				<Outline
+					project={project}
+					document={text}
+					file={file}
+					report={checked}
+					onOpen={(next) => show(project.root, next)}
+				/>
+			</main>
+		</div>
 	);
 }
 
-function EngineLine({ engine }: { engine: Engine }) {
-	switch (engine.state) {
+function statusOf(report: Load<CheckReport>): string {
+	switch (report.state) {
+		case 'none':
+			return '';
 		case 'loading':
-			return <p>Asking the engine for its version.</p>;
-		case 'ready':
-			return (
-				<p>
-					Engine version <code>{engine.version}</code>
-				</p>
-			);
+			return 'Checking.';
 		case 'failed':
-			return <p role="alert">{engine.reason}</p>;
+			return 'No verdict';
+		case 'ready': {
+			const { claims, failing, yidam } = report.value;
+			return failing === 0
+				? `All ${claims} claims pass. Checked by yidam ${yidam}.`
+				: `${failing} of ${claims} claims fail. Checked by yidam ${yidam}.`;
+		}
 	}
+}
+
+function Masthead({ children }: { children?: ReactNode }) {
+	return (
+		<header className="ds-masthead">
+			<picture>
+				<source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
+				<img src={logo} alt="tsom" />
+			</picture>
+			{children}
+		</header>
+	);
+}
+
+function Problem({ children }: { children: ReactNode }) {
+	return (
+		<p role="alert" className="app-problem">
+			{children}
+		</p>
+	);
 }

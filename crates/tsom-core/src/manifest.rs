@@ -22,6 +22,16 @@ pub enum Reach {
     Public,
 }
 
+impl Reach {
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Internal => "internal",
+            Self::Attributed => "attributed",
+            Self::Public => "public",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Manifest {
@@ -55,6 +65,8 @@ struct Destination {
 pub(crate) struct Demands {
     /// The strictest that one of them sets.
     pub reach: Reach,
+    /// The destinations that it goes to, and the reach of each.
+    pub destinations: Vec<(String, Reach)>,
     /// Each part that a file must have, and the destinations that require it.
     pub requires: BTreeMap<String, Vec<String>>,
 }
@@ -115,6 +127,7 @@ impl Manifest {
                 continue;
             }
             demands.reach = demands.reach.max(destination.reach);
+            demands.destinations.push((name.clone(), destination.reach));
             for part in &destination.requires {
                 let names = demands.requires.entry(part.clone()).or_default();
                 if !names.contains(name) {

@@ -1,0 +1,44 @@
+{
+  "format_version": "1",
+  "yidam": {
+    "version": "0.39.0",
+    "commit": "39b8bb6",
+    "features": [
+      "reports",
+      "vector-read",
+      "index",
+      "export-graph",
+      "calculators-gluon",
+      "source-transforms",
+      "tonpa",
+      "serve-http",
+      "vault-s3",
+      "s3-vectors",
+      "catalog-fetch",
+      "pdf-text",
+      "github-app"
+    ]
+  },
+  "root": "/var/folders/_n/kgkgx5v12nj9rbcwp2y9qqm00000gn/T/.tmpiPImMw",
+  "claims": [
+    {
+      "class": "gage",
+      "decisions": [],
+      "node": "gage/outlet",
+      "property": null,
+      "qualifier": null,
+      "relationship": null,
+      "scope": "statement",
+      "sources": [
+        ".yidam/catalog/station-record.md",
+        ".yidam/catalog/survey-1968.md"
+      ],
+      "standing": "verified",
+      "target": null,
+      "text": "The gage at the lake's outlet has read the river since 1931."
+    }
+  ],
+  "class_resolved_from": null,
+  "returned": 1,
+  "total": 6
+}

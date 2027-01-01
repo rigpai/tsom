@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::Error;
 
@@ -86,11 +87,73 @@ fn search(
 
 /// Runs `yidam derive check` over the corpus at `root`.
 pub(crate) fn derive_check(yidam: &Path, root: &Path) -> Result<Report, Error> {
+    let (code, mut report, notes): (_, Report, _) = ask(
+        yidam,
+        root,
+        "derive",
+        &["check", "--format", "json"],
+        &[0, 1],
+    )?;
+    report.passed = code == 0;
+    report.notes = notes;
+    Ok(report)
+}
+
+/// The part of `yidam show --format json` that tsom reads.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Shown {
+    pub label: Option<String>,
+    /// The node's file.
+    pub content: String,
+}
+
+pub(crate) fn show(yidam: &Path, root: &Path, node: &str) -> Result<Shown, Error> {
+    // After `--`, a name from a manuscript is never read as an option.
+    let (_, shown, _) = ask(yidam, root, "show", &["--format", "json", "--", node], &[0])?;
+    Ok(shown)
+}
+
+/// The part of `yidam claims --format json` that tsom reads.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Claims {
+    pub claims: Vec<Stated>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct Stated {
+    /// The catalog entries of the node.
+    #[serde(default)]
+    pub sources: Vec<String>,
+}
+
+pub(crate) fn claims(yidam: &Path, root: &Path, node: &str) -> Result<Claims, Error> {
+    // Every claim names the same entries, so one is enough.
+    let node = format!("--node={node}");
+    let (_, claims, _) = ask(
+        yidam,
+        root,
+        "claims",
+        &["--format", "json", "--k", "1", &node],
+        &[0],
+    )?;
+    Ok(claims)
+}
+
+/// Runs yidam, and reads what it printed. Returns its exit code, its answer, and what it said beside that.
+///
+/// An exit code that is not in `answers` means that there is no answer.
+fn ask<T: DeserializeOwned>(
+    yidam: &Path,
+    root: &Path,
+    command: &str,
+    args: &[&str],
+    answers: &[i32],
+) -> Result<(i32, T, String), Error> {
     let output = Command::new(yidam)
-        .arg("derive")
+        .arg(command)
         .arg("--root")
         .arg(root)
-        .args(["check", "--format", "json"])
+        .args(args)
         .current_dir(root)
         .output()
         .map_err(|source| Error::YidamStart {
@@ -98,34 +161,24 @@ pub(crate) fn derive_check(yidam: &Path, root: &Path) -> Result<Report, Error> {
             source,
         })?;
     let notes = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-    // 0 and 1 are verdicts. Every other code means that there is none.
-    let passed = match output.status.code() {
-        Some(0) => true,
-        Some(1) => false,
-        _ => {
-            return Err(Error::YidamFailed {
-                path: yidam.to_path_buf(),
-                status: output.status.to_string(),
-                stderr: notes,
-            });
-        }
+    let failed = || Error::YidamFailed {
+        path: yidam.to_path_buf(),
+        status: output.status.to_string(),
+        stderr: notes.clone(),
     };
-    let mut report = read(&output.stdout).map_err(|error| match error {
+    let Some(code) = output.status.code().filter(|code| answers.contains(code)) else {
+        return Err(failed());
+    };
+    let answer = read(&output.stdout).map_err(|error| match error {
         // A tool in front of yidam, such as a mise shim, also exits with 1. What it said is the reason.
-        ReadError::Json(_) if !passed && !notes.is_empty() => Error::YidamFailed {
-            path: yidam.to_path_buf(),
-            status: output.status.to_string(),
-            stderr: notes.clone(),
-        },
+        ReadError::Json(_) if code != 0 && !notes.is_empty() => failed(),
         ReadError::Json(error) => Error::YidamReport {
             path: yidam.to_path_buf(),
             message: error.to_string(),
         },
         ReadError::Format(version) => Error::YidamFormat(version),
     })?;
-    report.passed = passed;
-    report.notes = notes;
-    Ok(report)
+    Ok((code, answer, notes))
 }
 
 #[derive(Debug)]
@@ -135,7 +188,7 @@ enum ReadError {
 }
 
 /// Reads the format version first. tsom knows no other field of a version it does not know.
-fn read(json: &[u8]) -> Result<Report, ReadError> {
+fn read<T: DeserializeOwned>(json: &[u8]) -> Result<T, ReadError> {
     #[derive(Deserialize)]
     struct Format {
         format_version: String,
@@ -166,14 +219,14 @@ mod tests {
                 true,
             ),
         ] {
-            let report = read(json.as_bytes());
+            let report = read::<Report>(json.as_bytes());
             assert_eq!(report.is_ok(), known, "{json}");
             assert!(
                 known || matches!(report, Err(ReadError::Format(_))),
                 "{json}"
             );
         }
-        assert!(matches!(read(b"{}"), Err(ReadError::Json(_))));
+        assert!(matches!(read::<Report>(b"{}"), Err(ReadError::Json(_))));
     }
 
     #[test]

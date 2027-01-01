@@ -558,11 +558,12 @@ Each piece is one pull request, and the app is usable after each from the second
 | --- | --- |
 | The quoted words, and the node's text around them | The anchor, and `yidam show` |
 | The standing, the tier and every finding | `yidam derive check` |
-| The catalog entries beneath the passage | `yidam claims --node` |
+| The catalog entries that the node names | `yidam claims --node` |
 | The refusals and their answers | The footnote, and the check's findings |
 | Whether each destination admits the claim | The check, once for each reach that the work's destinations set |
 
-The passage inside the source document is not in step 2. No yidam command found so far gives it.
+The passage inside the source document is not in step 2. No yidam command found so far gives it. yidam gives the catalog
+entries of a whole node, and not of one passage, so the panel says that the passage may rest on only some of them.
 
 **How the app is built**
 
@@ -574,7 +575,10 @@ The passage inside the source document is not in step 2. No yidam command found 
 - ProseMirror holds the page in 2.4. Its first task is to run under the app's content policy, in the web view of macOS
   and of Linux. If it cannot, the piece stops there.
 - The page gets tests of its own, in the `check:app` task. A recorded project stands in for the engine, so the page can
-  be seen and tested in a browser.
+  be seen and tested in a browser. The project is `app/example`, and it is invented. A test holds the recording to what
+  the engine says.
+- The engine opens only a file that a work names. The page opens no address that a manuscript links to. It shows the
+  address instead.
 
 **Measured for this plan**
 
