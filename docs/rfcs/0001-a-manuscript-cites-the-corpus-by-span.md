@@ -155,8 +155,25 @@ claims:
           Denial Rate on Home-Improvement Applications Asking More Than the House Is Worth
 ```
 
-Every other key belongs to the repository: `figure`, `limits`, `not_asserted`, `examined_not_used`, `actor`. A
-destination may require one of them (section 7).
+- A file whose name ends in `.yml` or `.yaml` is a YAML document. It holds one claim, or a list of them, and not both.
+- `tag` is optional. A trailing `.yml` in `node` is allowed and ignored, as in Markdown.
+- A claim that rests on nothing says so: `cites: []`. yidam counts it as open.
+- `answers` stands beside `cites`. Each entry has yidam's three keys: `node`, `refusal` and `answer`.
+- A document may set `reach`, which is yidam's key too. tsom uses the stricter of that reach and the destinations'.
+- Every other key belongs to the repository: `figure`, `limits`, `not_asserted`, `examined_not_used`, `actor`. A
+  destination may require one of them (section 7).
+
+**A claim is never skipped in silence, as in section 2.** `tsom check` fails on each of these:
+
+- a file that does not read as one YAML document, or that states no claim
+- a claim with no words, or with no `cites`
+- a citation with no `node` or no `span`
+- an answer that lacks one of its three keys
+- a key of yidam's whose value is not of the right kind, or that stands outside the list of claims
+
+tsom reads YAML with the library that yidam uses, and with the same settings for words, so both read the same words.
+tsom keeps the library's caps on size, and a file past a cap fails. A claim in the frontmatter of a Markdown file is not
+built yet. The check stops when it finds one.
 
 `tsom adopt` rewrites the older forms once: `rests_on` becomes `cites`, `quote` becomes `span`, `assertion` becomes
 `claim`. The plank form in Markdown needs no change.
@@ -188,7 +205,8 @@ cites:
 - yidam reports on each artifact it read. If an artifact is missing from the report, the check could not run.
 - `[derive] paths` in the corpus's config names the build folder. `tsom init` adds that line (section 8).
 - yidam's report gives each artifact a tier and each span a standing. tsom maps them back to a file and a line. A
-  finding about a node goes to that node's cite line. A finding about the claim goes to the sentence.
+  finding about a node goes to that node's cite line. A finding about the claim goes to the sentence. In YAML these are
+  the lines of `node` and of the claim's words.
 - One weak sentence no longer blocks its neighbours. The ledger and allen-county-ohio already work one claim at a time.
 - A declared refusal in a cited paragraph must be answered. The answer is written in the footnote, or under `answers:`
   in YAML.
@@ -286,8 +304,9 @@ one screen, which no audit so far had.
 manuscript to the same gate. `tsom init`, run once by the corpus's keeper, adds `tsom.toml` and the `[object]` and
 `[derive]` lines. `tsom adopt` rewrites the older citation forms once.
 
-`tsom init platform` names a folder, and makes it a work of the same name. When `tsom.toml` exists, `tsom init` takes no
-folder and adds only the lines that `.yidam/config.toml` lacks. It changes nothing else in either file.
+`tsom init platform` names a folder, and makes it a work of the same name. The work holds the Markdown files and the
+YAML files that the folder has. When `tsom.toml` exists, `tsom init` takes no folder and adds only the lines that
+`.yidam/config.toml` lacks. It changes nothing else in either file.
 
 `tsom check` uses yidam's exit codes:
 
