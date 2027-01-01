@@ -1,8 +1,23 @@
 //! The tsom engine.
 //!
 //! The `tsom` command and the desktop app both call this crate.
-//! Nothing is built yet. The engine can only report its version.
 //! `docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md` holds the design.
+//!
+//! [`init`] sets up a corpus's repository, and [`check`] holds its manuscripts to yidam's check.
+
+mod anchor;
+mod build;
+mod check;
+mod error;
+mod init;
+mod manifest;
+mod yidam;
+
+use std::path::{Path, PathBuf};
+
+pub use check::{CheckReport, Finder, Finding, check};
+pub use error::Error;
+pub use init::{InitReport, init};
 
 /// Returns the engine's version.
 #[must_use]
@@ -10,9 +25,24 @@ pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// The repository that holds the corpus: `start`, or the nearest folder above it that has a `.yidam` folder.
+///
+/// # Errors
+///
+/// Returns an error when there is none.
+pub fn find_root(start: &Path) -> Result<PathBuf, Error> {
+    let full = start
+        .canonicalize()
+        .map_err(|source| Error::read(start, source))?;
+    full.ancestors()
+        .find(|folder| folder.join(".yidam").is_dir())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| Error::NoCorpus(full.clone()))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::version;
+    use super::*;
 
     #[test]
     fn version_has_three_numbers() {
@@ -21,5 +51,17 @@ mod tests {
         for part in parts {
             assert!(part.parse::<u64>().is_ok(), "not a number: {part}");
         }
+    }
+
+    #[test]
+    fn the_root_is_the_nearest_folder_with_a_corpus() {
+        let outer = tempfile::tempdir().unwrap();
+        let inner = outer.path().join("corpus/platform/deep");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::create_dir(outer.path().join("corpus/.yidam")).unwrap();
+        let root = outer.path().join("corpus").canonicalize().unwrap();
+        assert_eq!(find_root(&inner).unwrap(), root);
+        let error = find_root(outer.path()).unwrap_err().to_string();
+        assert!(error.contains("holds no corpus"), "{error}");
     }
 }
