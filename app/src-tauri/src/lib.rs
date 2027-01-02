@@ -11,8 +11,8 @@ use tauri::async_runtime::spawn_blocking;
 use tauri::{Manager, State, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tsom_core::{
-    Change, CheckReport, Document, Error, Evidence, NodeText, Project, Search, Setup, Suggester,
-    Suggestions,
+    Change, CheckReport, Checked, Cited, Document, Error, Evidence, NodeText, Project, Search,
+    Setup, Suggester, Suggestions,
 };
 
 /// Asks the writer for a folder. `None` when they choose none.
@@ -115,6 +115,20 @@ async fn suggest(
 ) -> Result<Suggestions, String> {
     let suggester = suggester.inner().clone();
     ask(move || suggester.suggest(&root, &file, &sentence)).await
+}
+
+/// Asks the model, as `suggest` does. When the nodes are long, the engine first asks for a yes to the cost.
+#[tauri::command]
+async fn check_wording(
+    root: PathBuf,
+    file: String,
+    sentence: String,
+    cited: Vec<Cited>,
+    cents: Option<usize>,
+    suggester: State<'_, Arc<Suggester>>,
+) -> Result<Checked, String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.check_wording(&root, &file, &sentence, &cited, cents)).await
 }
 
 /// Opens a page that the notice links to, in the writer's own browser. The page names it by its place in the notice, so
@@ -231,6 +245,7 @@ pub fn run() {
             take_key_away,
             test_key,
             suggest,
+            check_wording,
             open_link,
             hold_window
         ])

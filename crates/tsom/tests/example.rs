@@ -11,7 +11,10 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use tsom_core::{Anchor, Change, Content, Document, Note, Suggested, Suggestions};
+use tsom_core::{
+    Anchor, Change, Checked, Content, Document, Note, Suggested, Suggestions, Warning, Wording,
+    figures,
+};
 
 /// Where the recording says that the project is.
 const ROOT: &str = "/example";
@@ -259,4 +262,70 @@ fn the_written_suggestions_are_what_the_engine_could_say() {
         }
     }
     assert!(passages > 0);
+}
+
+/// So are the warnings about the wording.
+#[test]
+fn the_written_warnings_are_what_the_engine_could_say() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+    let read = |file: &str| -> Value {
+        serde_json::from_str(&fs::read_to_string(example.join(file)).unwrap()).unwrap()
+    };
+    let (written, recorded) = (read("warnings.json"), read("recorded/engine.json"));
+    let texts = |value: &Value| {
+        let texts = value.as_array().unwrap().iter();
+        texts
+            .map(|one| one.as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let claims: Vec<&str> = recorded["documents"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|document| document["claims"].as_array().unwrap())
+        .filter(|claim| claim["label"].is_string())
+        .map(|claim| claim["text"].as_str().unwrap())
+        .collect();
+    let (mut warnings, mut fitting) = (0, 0);
+    for (sentence, answer) in written.as_object().unwrap() {
+        assert!(claims.contains(&sentence.as_str()), "{sentence}");
+        let nodes = texts(&answer["read"]);
+        let warning = answer["warning"].as_object().map(|warning| Warning {
+            words: texts(&warning["words"]),
+            reason: warning["reason"].as_str().unwrap().to_owned(),
+            softer: warning["softer"].as_str().map(str::to_owned),
+        });
+        if let Some(warning) = &warning {
+            assert!(!warning.words.is_empty());
+            for words in &warning.words {
+                assert!(sentence.contains(words.as_str()), "{words}");
+            }
+            let mut known = figures(sentence);
+            for node in &nodes {
+                let passages = recorded["nodes"][node]["passages"].as_array().unwrap();
+                for piece in passages
+                    .iter()
+                    .flat_map(|one| one["pieces"].as_array().unwrap())
+                {
+                    known.extend(figures(piece["text"].as_str().unwrap()));
+                }
+            }
+            if let Some(softer) = &warning.softer {
+                assert_ne!(softer, sentence);
+                for figure in figures(softer).keys() {
+                    assert!(known.contains_key(figure), "{figure}");
+                }
+            }
+            warnings += 1;
+        } else {
+            fitting += 1;
+        }
+        let checked = Checked::Answer(Wording {
+            warning,
+            read: nodes,
+        });
+        // It has each key that the engine writes, and no other.
+        assert_eq!(&serde_json::to_value(checked).unwrap(), answer);
+    }
+    assert!(warnings > 0 && fitting > 0);
 }

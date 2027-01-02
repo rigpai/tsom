@@ -1,0 +1,64 @@
+{
+	"The gage at the outlet moved once, and the move did not change what it reads.": {
+		"kind": "answer",
+		"warning": null,
+		"read": [
+			"gage/outlet"
+		]
+	},
+	"August flow fell by almost a third in thirty years,": {
+		"kind": "answer",
+		"warning": null,
+		"read": [
+			"reach/lower-river",
+			"gage/outlet"
+		]
+	},
+	"August flow fell by almost a third in thirty years, and the river may be dry by 2060.": {
+		"kind": "answer",
+		"warning": {
+			"words": [
+				"the river may be dry by 2060"
+			],
+			"reason": "The node says that its figures do not establish that the flow will keep falling.",
+			"softer": "August flow fell by almost a third in thirty years, and the record does not say whether it will keep falling."
+		},
+		"read": [
+			"reach/lower-river",
+			"gage/outlet"
+		]
+	},
+	"The east shore wells are the likely cause.": {
+		"kind": "answer",
+		"warning": null,
+		"read": [
+			"gage/outlet"
+		]
+	},
+	"They take more than the mill ever did.": {
+		"kind": "answer",
+		"warning": {
+			"words": [
+				"take more than the mill ever did"
+			],
+			"reason": "The node says that nobody has measured how much water the wells take.",
+			"softer": "Nobody has measured how much water they take."
+		},
+		"read": [
+			"gage/outlet"
+		]
+	},
+	"The old mill wheel turned at 12 rpm.": {
+		"kind": "answer",
+		"warning": {
+			"words": [
+				"turned at 12 rpm"
+			],
+			"reason": "The node is about the gage at the mill dam, and says nothing of a wheel or its speed.",
+			"softer": null
+		},
+		"read": [
+			"gage/mill-dam"
+		]
+	}
+}

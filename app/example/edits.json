@@ -311,5 +311,48 @@
 				]
 			}
 		]
+	},
+	{
+		"file": "memo/summer-flow.md",
+		"changes": [
+			{
+				"from": 3,
+				"to": 4,
+				"blocks": [
+					{
+						"kind": "paragraph",
+						"runs": [
+							{
+								"kind": "words",
+								"text": "The gage at the outlet moved once, and the move did not change what it reads.",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "gage"
+							},
+							{
+								"kind": "words",
+								"text": " August flow fell by almost a third in thirty years,",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "flow"
+							},
+							{
+								"kind": "words",
+								"text": " and the record does not say whether it will keep falling.",
+								"marks": []
+							},
+							{
+								"kind": "marker",
+								"label": "dry"
+							}
+						]
+					}
+				]
+			}
+		]
 	}
 ]
