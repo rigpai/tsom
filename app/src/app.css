@@ -203,10 +203,6 @@ a:hover {
 	padding: 0;
 	border: 0;
 }
-.app-tools [aria-pressed="true"] {
-	background: var(--surface-accent);
-	color: var(--text-accent);
-}
 .app-tools [data-sign="Bold"] {
 	font-weight: var(--weight-semibold);
 }

@@ -26,7 +26,7 @@ The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md
 
 ## Desktop design
 
-The app uses [tsom v0.9.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.9.0).
+The app uses [tsom v0.10.0 from rigpai/design](https://github.com/rigpai/design/releases/tag/v0.10.0).
 The [vendored bundle](vendor/tsom) supplies the layout, fonts, theme and Folio artwork.
 The page loads its assets locally. The welcome screen includes a guide to starting a manuscript.
 Expand the Markdown footnote to see the citation example below. Opening a folder replaces the guide
