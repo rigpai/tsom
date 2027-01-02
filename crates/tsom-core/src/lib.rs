@@ -7,6 +7,7 @@
 //! holds its manuscripts to yidam's check. The app
 //! starts with [`open_project`], [`read_document`] gives it one file as a tree, [`save()`] puts the blocks that the
 //! writer changed back into the file, and [`evidence`] gives it what stands around an anchor's words.
+//! [`Asker`] asks a model which words of the corpus support a sentence.
 
 mod adopt;
 mod anchor;
@@ -20,8 +21,10 @@ mod init;
 mod inline;
 mod manifest;
 mod parts;
+mod private;
 mod project;
 mod save;
+mod suggest;
 mod yaml;
 mod yidam;
 
@@ -38,6 +41,7 @@ pub use init::{InitReport, init};
 pub use manifest::Reach;
 pub use project::{ListedFile, Project, WorkFiles, open_project};
 pub use save::{Change, Draft, save};
+pub use suggest::{Asker, Model, NoAnswer, Spent, Suggested, Suggestions, candidates};
 
 /// Returns the engine's version.
 #[must_use]

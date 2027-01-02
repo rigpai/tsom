@@ -8,7 +8,8 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::anchor::{flatten, sentence_starts};
-use crate::{Error, yaml, yidam};
+use crate::yidam::{self, Show};
+use crate::{Error, yaml};
 
 /// What yidam found for some words, the best first.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -62,7 +63,8 @@ pub struct Piece {
 ///
 /// Returns an error when there is no yidam, or when it gives no answer.
 pub fn search(root: &Path, query: &str) -> Result<Search, Error> {
-    let found = yidam::retrieve(&yidam::find(root)?, root, &flatten(query))?;
+    let binary = yidam::find(root)?;
+    let found = yidam::retrieve(&binary, root, &flatten(query), 10, Show::Snippet)?;
     Ok(Search {
         hits: found
             .results

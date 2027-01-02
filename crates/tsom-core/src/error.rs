@@ -105,6 +105,24 @@ pub enum Error {
     )]
     NotReported { path: String },
 
+    #[error(
+        "`suggestions = false` in tsom.toml turns suggestions off for this project. Nothing was sent"
+    )]
+    SuggestionsOff,
+
+    #[error(
+        "`.yidam/private-paths` keeps `{0}` private, so tsom sends no sentence of it to a model"
+    )]
+    PrivateManuscript(String),
+
+    #[error(
+        "`.yidam/private-paths` cannot be applied: {0}. Nothing was sent, because it may name this text"
+    )]
+    PrivatePaths(String),
+
+    #[error("there is no suggestion: {0}")]
+    NoSuggestion(#[from] crate::NoAnswer),
+
     #[error("yidam says that the check failed, and its report holds no error that tsom can read")]
     Unexplained,
 }

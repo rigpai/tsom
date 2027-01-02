@@ -317,6 +317,8 @@ tsom adds nothing here. It offers the block in the editor and runs yidam's check
 `tsom.toml` at the repository's root names each work and each destination:
 
 ```toml
+suggestions = false         # no text here goes to a model. Without this line, a writer may ask one
+
 [work.platform]
 files = ["platform/*.md"]
 
@@ -412,14 +414,15 @@ standing such a quotation gives, and whether a locator is recorded.
 
 ### 10. A model suggests, a person accepts
 
-When the writer finishes a sentence that makes a claim, the app searches the corpus with `yidam retrieve`. A model reads
-the sentence and the candidate passages, and proposes the passage that supports it.
+The writer asks for a suggestion, and the app never asks a model on its own. yidam searches the corpus with the
+sentence. A model names the nodes that are worth reading, and then the sentences in them that support the writer's. It
+names sentences by number, so every quotation is the node's own words.
 
 - **Nothing is anchored until the writer accepts.** Every anchor is still declared by a person.
 - **The model warns when the wording is stronger than the passage**, and offers a softer sentence. This is the fault the
-  audits found most often.
+  audits found most often. It is a job of its own, so it also works for an anchor that is already there.
 - The model never decides a standing or a tier. yidam does.
-- A suggestion sends the sentence and the candidate passages to the model's provider. A project can turn suggestions
+- A suggestion sends the sentence and passages of the corpus to the model's provider. A project can turn suggestions
   off, and paths listed in `.yidam/private-paths` are never sent.
 - **The first release uses the writer's own API key**, kept in the system's keychain and never in a file or the
   repository. rigpai runs no servers for it.
@@ -523,7 +526,7 @@ word.
    because yidam reads the build folder only when `[derive] paths` names it. The proof is that tsom gives each of
    yidam's findings at the right file and line. It is not that the documents pass, which waits on section 5.
 2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check. The pieces are below.
-3. Suggestions from a model. The pieces are below, and are proposed.
+3. Suggestions from a model. The pieces are below. They go on only if the first one passes its measure.
 4. Projects without git words: sign-in, save, versions, latest sources, review.
 5. What changed, repair, and moving and renaming in the app.
 6. Destinations: preview and publish to Markdown, HTML and a JSON feed.
@@ -673,8 +676,6 @@ git; a model; and fetching a yidam.
 
 ### Step 3 in pieces
 
-**Status: proposed.** Nothing here is built. When the owner accepts it, section 10 changes as listed below.
-
 A model does two jobs. It finds the words that support a sentence, and it warns when a sentence says more than the words
 that it cites. Each piece is one pull request.
 
@@ -683,7 +684,7 @@ that it cites. Each piece is one pull request.
 | 3.1 | **The engine asks, and a measure judges it.** The request, the answer and every way that it can fail. `mise run measure` runs it over claims that people already cited. The app does not change. | The measure passes the bar below, or step 3 stops here. |
 | 3.2 | **The key and the writer's consent.** A place to give a key, test it and take it away. A notice of what is sent. A switch for the project. | The app never shows a key again, and none reaches a file or a log. With no consent, nothing is sent. |
 | 3.3 | **Suggest a passage.** In the Cite panel, the model's passages stand above yidam's results. | A writer cites a real sentence from a suggestion, and yidam passes it. |
-| 3.4 | **Check the wording.** For a sentence with an anchor, the panel shows the model's warning and a softer sentence. | The warning finds overstated sentences that it was not built on, and seldom warns about a fair one. |
+| 3.4 | **Check the wording.** For a sentence with an anchor, the panel shows the model's warning and a softer sentence. | The warning finds overstated sentences that it was not built on, and seldom warns about a fair one. The numbers for both are set here before it is built. |
 
 **How a passage is suggested**
 
@@ -718,10 +719,12 @@ that it cites. Each piece is one pull request.
 - Nothing is sent until the writer chooses Suggest or Check the wording. The app never asks a model on its own.
 - The first time in each project, the app shows what it will send and to whom, and asks. The answer is kept with the
   app's settings on that computer, and not in the repository.
-- Only the texts named above are sent. No file name, no path, and nothing about the writer.
+- Only the texts named above are sent. No file name, no path, no node's name, and nothing about the writer. The library
+  adds its own version, and the kind of operating system and processor.
 - `suggestions = false` in `tsom.toml` turns both jobs off for everyone who opens the project.
 - `.yidam/private-paths` is read before each request. A manuscript below one of its paths is never sent, and neither is
-  a node. If the file cannot be read, nothing is sent. The panel says which of these it was.
+  a node. If the file cannot be read, or a line in it is not a path that tsom can apply, nothing is sent. The panel says
+  which of these it was.
 - **So a corpus whose manuscripts are private gets no suggestions.** One reference corpus lists all of its own there.
 - The engine makes the request, and the page does not. The page's content policy stays as it is.
 
@@ -746,8 +749,9 @@ that it cites. Each piece is one pull request.
 
 The measure uses the 58 ledger claims below. People chose their passages before tsom existed. It leaves out hb-96,
 because that corpus marks its manuscripts private. It runs each claim twice: as it is, and with the cited nodes taken
-out of the search. It reads the claims from a checkout of the corpus, and copies none into this repository. It runs only
-when the owner asks, because it costs money: about 10 dollars for the three models, as an estimate.
+out of the search. The three picks are the passages that the writer would see. It reads the claims from a checkout of
+the corpus, and copies none into this repository. It runs only when the owner asks, because it costs money: about 12
+dollars for the three models, as an estimate.
 
 - With the nodes in, a cited node is among the model's three picks for at least 44 of the 58. The first three results of
   the search already hold one for 39. The first ten hold one for 49, which is the most that the model can reach.
@@ -755,14 +759,10 @@ when the owner asks, because it costs money: about 10 dollars for the three mode
   may support the claim too.
 - An answer takes less than ten seconds for half of the claims.
 
+It also counts two things that are no part of the bar: how often a pick holds the words that a person quoted, and how
+often the first request named a cited node. In the search's own first ten, 22 passages held words that the claim quotes.
+
 If no model passes, step 3 stops, and the writer cites by search and pick.
-
-**What changes in section 10**
-
-- The writer asks for a suggestion. Section 10 has the app search whenever a sentence is finished. That would send text
-  that nobody chose to send, and would cost money for each sentence.
-- The model reads in two requests and not one.
-- The warning is a job of its own, so it also works for anchors that are already there.
 
 **Measured for this plan**
 

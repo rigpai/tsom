@@ -825,7 +825,7 @@ fn a_search_of_the_corpus_is_what_yidam_found() {
     assert!(found.by_words && found.absence.is_none());
     // What the writer looks for is never an option.
     let args = fs::read_to_string(root.join(".yidam/bin/retrieve.args")).unwrap();
-    assert!(args.trim().ends_with("-- --k 99"), "{args}");
+    assert!(args.trim().ends_with("--k 10 -- --k 99"), "{args}");
 
     say(
         r#"{"format_version":"1","absence":{"code":"no-term-match","message":"none"},"results":[]}"#,

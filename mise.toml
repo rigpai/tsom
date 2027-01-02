@@ -63,3 +63,7 @@ test -x "$TSOM_RECORD_WITH" || { echo "Set TSOM_RECORD_WITH to the path of a yid
 rm -rf app/example/recorded
 TSOM_RECORD_TO="$PWD/app/example/recorded/yidam" cargo test --locked -p tsom --test example the_recorded_project
 """
+
+[tasks.measure]
+description = "Measure how well a model finds the words that people cited. With no arguments it says how."
+run = "cargo run --locked --quiet -p tsom-core --example measure --"

@@ -182,6 +182,7 @@ mise run dev     # start the app
 | `mise run check:deny` | Checks every Rust dependency for advisories, licenses and sources |
 | `mise run dev` | Starts the app, and reloads it when a file changes |
 | `mise run record` | Records again what yidam and the engine say of `app/example` |
+| `mise run measure` | Measures how well a model finds the words that people cited. It asks a model, and costs money, only when you name one |
 
 `cargo fmt --all` formats the Rust code. In `app/`, `npm run format` formats the page. `cargo run -p tsom -- --version`
 runs the command.
