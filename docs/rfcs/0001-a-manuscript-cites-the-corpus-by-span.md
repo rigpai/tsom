@@ -814,8 +814,8 @@ from 152 claims to 153, and 94 failed both before and after.
 
 **The plan for 3.4** (Status: accepted)
 
-3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault that 3.4b must
-settle first.
+3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault. "A node that is too
+long" settles it. "How a warning looks in the panel", below, is the plan for 3.4b.
 
 *What changes in the design*
 
@@ -1007,6 +1007,103 @@ checked like any other.**
   reported beside the bar. They are the only real faults in it.
 - The ledger's claims are longer than one sentence for 41 of 58. The app sends one sentence.
 - It is one corpus, with one reader. With 58 claims, a result of three in four could be some ten points off either way.
+
+**How a warning looks in the panel (3.4b)** (Status: proposed)
+
+"Check the wording" stands in the evidence panel, for the sentence in hand. It has a part of its own, below what yidam
+found and above the cited nodes. So the writer reads the warning right above the words to hold it against.
+
+*When the button shows*
+
+- It shows for a sentence with an anchor in a footnote, in a file that the writer can edit.
+- It does not show for a quotation in the flow, for a claim that cites nothing, or for an anchor that tsom cannot read.
+- It shows when yidam fails the sentence too. The two look at different things.
+- A new anchor is a claim once it is saved. The button shows from then on.
+
+*What is sent*
+
+- **The words are those on the page now**, as with Suggest. They need not be saved.
+- **A later footnote of a sentence brings the nodes of the earlier ones with it.** A footnote supports all the words
+  before it in its sentence. In the example, "August flow fell by almost a third in thirty years" has one footnote, and
+  "and the river may be dry by 2060" has the next. The claim of the second holds both parts, and its own anchor is only
+  about the last. With that node alone, the model could call the first part too strong. So the check sends the nodes of
+  every footnote in the sentence, up to the one in hand.
+- The ledger could not show this, because its claims have no footnotes.
+- Only one request runs at a time, for the whole app. The writer can go on writing, and can go to another sentence.
+
+*Before the first check*
+
+- **The notice has new words, so each writer is asked to agree again.** With no consent or no key, the button opens the
+  "Suggestions" dialog and sends nothing, as in 3.3. The switch and `suggestions = false` stand for both jobs.
+- The notice gets this paragraph: "When you ask tsom to check the wording, it sends the sentence, and the whole text of
+  each node that the sentence cites, with what the node refuses."
+- What it says of the cost becomes: "Your account at Anthropic pays. A suggestion costs about 3 cents, and a check of
+  the wording 1 to 3 cents. When the cited nodes are long, a check costs more, and tsom first says how much."
+
+*When the nodes are long*
+
+- **Above 40,000 characters, tsom asks before it spends more.** The first click sends nothing. The panel says "The cited
+  nodes are long. This check costs about 9 cents.", and the button becomes "Check for about 9 cents". The second click
+  sends.
+- The engine makes the estimate, from the length of the nodes, and rounds it up. It sends nothing without the writer's
+  yes to that amount. If the nodes have grown since, it asks again.
+- The trial of long nodes supports the estimate. It expected 1.64 dollars, and came to 1.50.
+- Above 300,000 characters nothing is sent, and the panel names the nodes. That is settled above.
+
+*What the panel says*
+
+| What came back | What the panel shows |
+| --- | --- |
+| The sentence fits | "The model found no words that go too far." |
+| A warning | The sentence with the words marked, "The model's reason:" and the reason, and the softer sentence if there is one |
+| No answer that tsom can use | That the wording was not checked, and why. It never looks like "fits" |
+| Nothing was sent | Why: a private node, a node that cannot be read, or nodes that are too long |
+
+- **A warning does not look like a finding of yidam.** It has no color of failure, no severity and no standing. The line
+  below it says: "This is a model's opinion. yidam does not check the wording."
+- The words are marked by more than color, and only in the panel. A mark on the page would look like a failed check.
+- **An answer belongs to the words and the nodes that were sent.** When the sentence has other words, the panel says
+  that it has changed, and hides the answer. When an undo brings the words back, the answer comes back too, and costs
+  nothing.
+- The app keeps the answers of the open document in memory, so the writer can go to another sentence and return. "Check
+  again" drops them, because the nodes may have changed. None is ever written to a file.
+
+*Taking the softer sentence*
+
+- "Use the softer sentence" puts it on the page. It is one edit, so one undo takes it back. Nothing is in the file until
+  the writer saves. yidam then checks the anchors, as after any save.
+- **Only the words that differ change.** Footnotes, links and emphasis around them stay.
+- **When a footnote, a link or emphasis stands among the words that differ, the button does not show.** The panel says
+  that the writer must change those words by hand. The app does not guess where the formatting goes.
+- The panel then says that the model's words are on the page and not saved. tsom does not ask the model about them
+  unless the writer does.
+- The writer's place on the page does not move, and the keyboard's place stays in this part of the panel.
+
+*What it leaves out*
+
+- **No button dismisses a warning.** The writer can pass it by. It is counted nowhere, and nothing waits for an answer.
+- **No check of a whole document at once.** It would cost more, and give a list of opinions that reads like a list of
+  faults.
+
+*What holds it*
+
+- `app/example/warnings.json` holds the answers of the browser example, as `suggestions.json` does. A person reads them
+  first. A test holds them to the engine's form, and to the words of the example.
+- The engine holds the gate, and not the page: the project, the private paths, the consent, the key, then the length and
+  the writer's yes to the cost. Each has a test that sees it refuse and sees that nothing was sent.
+- 3.4b is one pull request. The engine's part comes first, then the panel.
+- **It is done when a writer rewords a real sentence after a warning, and yidam still passes its anchor.** The owner
+  does this in the macOS app, on the copy of the affordability corpus from 3.3. It costs some cents.
+
+*What this will not show*
+
+- **A sentence that leans on the one before it may get a wrong warning.** "They take more than the mill ever did." does
+  not say who "they" are, and the model gets that sentence alone. Four of the ledger's claims start with a word such as
+  "That" or "Those", and none of them got a warning. But four are few, and some of them go on for more than one sentence.
+  To send the sentence before it too would be another request, and the measure would have to run again. So the trial of
+  3.4b asks about one such sentence, and the result is written here.
+- The same holds for a sentence with two footnotes. The model has seen claims that cite several nodes, and never one cut
+  from a sentence on a page. The trial asks about one of these too.
 
 **The bar for 3.1**
 
