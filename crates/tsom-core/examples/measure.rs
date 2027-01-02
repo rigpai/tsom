@@ -10,24 +10,29 @@ use std::collections::BTreeSet;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tsom_core::{Asker, Error, Model, Spent, Suggestions};
+use tsom_core::{Asker, Error, Model, NoAnswer, Spent, Suggestions};
 
 const USAGE: &str = "\
 Usage: mise run measure <root> <work> [<model> <dollars> [<characters>]]
 
   <root>        a checkout of a corpus that tsom is set up in
   <work>        a work in its tsom.toml
-  <model>       opus, sonnet or haiku. It reads the key from TSOM_MEASURE_KEY, and it costs money
+  <model>       opus, sonnet or haiku. It reads the key from its standard input, and it costs money
   <dollars>     where to stop. The few questions that are asked by then still finish, and cost a little more
   <characters>  the longest node that is read whole. The default is the engine's";
 
 /// How many claims are asked about at the same time.
 const AT_ONCE: usize = 4;
+
+/// How long to wait when the provider says that it was asked too much, and how often. A new account may ask little in a
+/// minute, and that says nothing of the model.
+const PAUSE: Duration = Duration::from_secs(20);
+const PAUSES: usize = 30;
 
 /// What a model costs, in dollars for a million tokens in and out. Read in December 2026.
 const fn price(model: Model) -> (f64, f64) {
@@ -204,33 +209,63 @@ fn ask_all(
     model: Model,
     limit: f64,
     longest: Option<usize>,
-) -> Result<(), Error> {
-    let key = env::var("TSOM_MEASURE_KEY").unwrap_or_default();
+) -> Result<(), Box<dyn std::error::Error>> {
+    // Not from the environment, because yidam would get that too.
+    let mut key = String::new();
+    std::io::stdin().read_line(&mut key)?;
     // A wrong key shows here, before anything starts.
     Asker::new(&key, model)?;
     let spent = Mutex::new(Spent::default());
     let so_far = || *spent.lock().unwrap_or_else(PoisonError::into_inner);
-    let ask = |claim: &Cited, without: &[String]| -> Asked {
-        if dollars(model, so_far()) >= limit {
-            return None;
-        }
-        let start = Instant::now();
-        let answer = Asker::new(&key, model).and_then(|asker| {
-            let asker = match longest {
-                Some(longest) => asker.longest_node(longest),
-                None => asker,
-            };
-            let answer = asker.suggest_without(root, &claim.file, &claim.sentence, without);
-            let one = asker.spent();
-            let mut spent = spent.lock().unwrap_or_else(PoisonError::into_inner);
-            spent.input += one.input;
-            spent.output += one.output;
-            answer
-        });
-        Some((answer, start.elapsed()))
+    // No later question can do better with a key that is refused.
+    let is_over = AtomicBool::new(false);
+    let once = |claim: &Cited, without: &[String]| {
+        let asker = Asker::new(&key, model)?;
+        let asker = match longest {
+            Some(longest) => asker.longest_node(longest),
+            None => asker,
+        };
+        let answer = asker.suggest_without(root, &claim.file, &claim.sentence, without);
+        let one = asker.spent();
+        let mut spent = spent.lock().unwrap_or_else(PoisonError::into_inner);
+        spent.input += one.input;
+        spent.output += one.output;
+        answer
     };
-    let answers: Vec<(Asked, Asked)> =
-        each(claims, |claim| (ask(claim, &[]), ask(claim, &claim.nodes)));
+    let ask = |claim: &Cited, without: &[String]| -> Asked {
+        let mut pauses = 0;
+        loop {
+            if is_over.load(Ordering::Relaxed) || dollars(model, so_far()) >= limit {
+                return None;
+            }
+            // Only the last try is timed, because the writer would not wait through the others.
+            let start = Instant::now();
+            let answer = once(claim, without);
+            match &answer {
+                Err(Error::NoSuggestion(NoAnswer::TooMuch | NoAnswer::Busy)) if pauses < PAUSES => {
+                    pauses += 1;
+                    thread::sleep(PAUSE);
+                    continue;
+                }
+                Err(Error::NoSuggestion(NoAnswer::KeyRefused | NoAnswer::NoCredit)) => {
+                    is_over.store(true, Ordering::Relaxed);
+                }
+                _ => {}
+            }
+            return Some((answer, start.elapsed()));
+        }
+    };
+    let done = AtomicUsize::new(0);
+    let answers: Vec<(Asked, Asked)> = each(claims, |claim| {
+        let answers = (ask(claim, &[]), ask(claim, &claim.nodes));
+        let done = done.fetch_add(1, Ordering::Relaxed) + 1;
+        eprintln!(
+            "{done} of {} claims, {:.2} dollars",
+            claims.len(),
+            dollars(model, so_far())
+        );
+        answers
+    });
     report(claims, &answers);
     let spent = so_far();
     println!(
@@ -300,7 +335,7 @@ fn report(claims: &[Cited], answers: &[(Asked, Asked)]) {
     println!("  a pick holds words that the claim quotes for {quoted}");
     println!("  with the cited nodes taken out, nothing was picked for {none}");
     println!(
-        "  {failed} question(s) failed, and {not_asked} were not asked because the money was spent"
+        "  {failed} question(s) failed, and {not_asked} were not asked, because the money was spent or the key was refused"
     );
     if let Some(middle) = times.get(times.len() / 2) {
         println!(
@@ -344,5 +379,5 @@ fn run(args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
     if !limit.is_finite() {
         return Err(USAGE.into());
     }
-    Ok(ask_all(&root, &claims, model, limit, longest)?)
+    ask_all(&root, &claims, model, limit, longest)
 }
