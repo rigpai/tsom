@@ -194,7 +194,7 @@ export function App({ engine }: { engine: Engine }) {
 					<a href="#manuscript">Manuscript</a>
 					<a href="#evidence">Evidence</a>
 				</div>
-				<div className="ds-row">
+				<div className="ds-row app-actions">
 					<Button
 						variant="ghost"
 						size="sm"

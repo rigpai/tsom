@@ -191,8 +191,11 @@ runs the command.
 **To see the page in a browser**, run `npm run dev` in `app/`. There is no engine in a browser, so the page shows the
 invented project in [`app/example`](app/example), as the engine recorded it. The page's tests read the same recording.
 There, a save works only for the edits in [`app/example/edits.json`](app/example/edits.json), which the tests make, and
-a search only for the words in [`app/example/searches.json`](app/example/searches.json). When you change the example,
-one of those files or an answer of the engine, record it again with a real yidam:
+a search only for the words in [`app/example/searches.json`](app/example/searches.json). In **Cite**, search for
+`river` to see the matching words. Open **The lower river**, then choose **Back to the results** to return to
+that result. Search for `zebra` to see why no node matched.
+
+When you change the example, one of those files or an answer of the engine, record it again with a real yidam:
 
 ```sh
 TSOM_RECORD_WITH=/path/to/yidam mise run record

@@ -1,6 +1,7 @@
 import {
 	Fragment,
 	type ReactNode,
+	type RefObject,
 	useEffect,
 	useId,
 	useRef,
@@ -12,6 +13,7 @@ import {
 	Card,
 	EvidenceQuote,
 	EvidenceRefusal,
+	MatchText,
 	SearchField,
 	SearchResults,
 	Textarea,
@@ -202,14 +204,14 @@ function Finder({
 			focusInPanel(button);
 		}
 	};
-	const searchId = useId();
+	const searchInput = useRef<HTMLInputElement>(null);
 	useEffect(() => {
 		// After the buttons mount, a remaining origin means the suggestion is gone.
 		if (node.state === 'none' && origin.current !== null) {
 			origin.current = null;
-			focusInPanel(document.getElementById(searchId));
+			focusInPanel(searchInput.current);
 		}
-	}, [node.state, searchId]);
+	}, [node.state]);
 	const open = (name: string, passage: Suggested | null) => {
 		origin.current = passage ?? name;
 		setSuggested(passage);
@@ -234,7 +236,9 @@ function Finder({
 				}
 			/>
 			<SearchField
-				id={searchId}
+				inputRef={searchInput}
+				clearLabel="Clear search"
+				placeholder="Words or a node name"
 				label="Search the corpus"
 				value={query}
 				busy={found.state === 'loading'}
@@ -263,6 +267,8 @@ function Finder({
 				<Results
 					restore={restore}
 					found={found}
+					query={query}
+					searchInput={searchInput}
 					onRetry={() => void ask(() => engine.search(root, query.trim()))}
 					onOpen={(hit) => open(hit, null)}
 				/>
@@ -272,15 +278,25 @@ function Finder({
 }
 
 /** Only the preview loses Markdown delimiters. The picker reads the original node. */
-function Snippet({ text }: { text: string }) {
+function Snippet({ text, query }: { text: string; query: string }) {
 	const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]\n]+\]\([^()\s]+\))/g);
 	return (
 		<span className="app-snippet">
 			{parts.map((part, i) => {
-				if (i % 2 === 0) return part;
+				if (i % 2 === 0) return <MatchText key={i} text={part} query={query} />;
 				if (part.startsWith('**'))
-					return <strong key={i}>{part.slice(2, -2)}</strong>;
-				return part.slice(1, part.indexOf(']('));
+					return (
+						<strong key={i}>
+							<MatchText text={part.slice(2, -2)} query={query} />
+						</strong>
+					);
+				return (
+					<MatchText
+						key={i}
+						text={part.slice(1, part.indexOf(']('))}
+						query={query}
+					/>
+				);
 			})}
 		</span>
 	);
@@ -289,11 +305,15 @@ function Snippet({ text }: { text: string }) {
 function Results({
 	restore,
 	found,
+	query,
+	searchInput,
 	onRetry,
 	onOpen,
 }: {
 	restore: (node: string, button: HTMLButtonElement | null) => void;
 	found: Load<Search>;
+	query: string;
+	searchInput: RefObject<HTMLInputElement | null>;
 	onRetry: () => void;
 	onOpen: (node: string) => void;
 }) {
@@ -308,6 +328,7 @@ function Results({
 			return (
 				<SearchResults
 					state="error"
+					returnFocusRef={searchInput}
 					onRetry={onRetry}
 					message={`The search could not run. ${found.reason}`}
 				/>
@@ -352,9 +373,13 @@ function Results({
 									type="button"
 									onClick={() => onOpen(node)}
 								>
-									<strong>{label}</strong>
-									<span className="app-node">{node}</span>
-									<Snippet text={snippet} />
+									<strong>
+										<MatchText text={label} query={query} />
+									</strong>
+									<span className="app-node">
+										<MatchText text={node} query={query} />
+									</span>
+									<Snippet text={snippet} query={query} />
 								</button>
 							</li>
 						))}

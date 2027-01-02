@@ -7243,6 +7243,27 @@
         }
       ]
     },
+    "river": {
+      "absence": null,
+      "by_words": true,
+      "hits": [
+        {
+          "label": "The mill dam gage",
+          "node": "gage/mill-dam",
+          "snippet": "The gage at the mill dam has read the river since 2004. [verified] It stands nine miles below the lake, by the [station record](../../catalog/station-record.md). [verified]"
+        },
+        {
+          "label": "The lower river",
+          "node": "reach/lower-river",
+          "snippet": "The lower river runs nine miles from the lake's outlet to the mill dam. [verified] In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s, by the [station record](../../catalog/station-record.md). [verified] The figures do not establish that the flow will keep falling. [verified]"
+        },
+        {
+          "label": "The outlet gage",
+          "node": "gage/outlet",
+          "snippet": "The gage at the lake's outlet has read the river since 1931. [verified] It was moved 40 feet downstream in 1968, and its readings before and after the move were matched over two seasons. [verified] The [station record](../../catalog/station-record.md) gives each move, and the [survey of…"
+        }
+      ]
+    },
     "zebra": {
       "absence": "none of the 3 node(s) searched contains any word of this query. This is a statement about the words, not about the corpus's coverage — keyword search matches terms rather than meanings, so a corpus that discusses the subject in other words answers exactly this way.",
       "by_words": true,
