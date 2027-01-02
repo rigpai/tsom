@@ -15,6 +15,7 @@ import { Guide } from './Guide.tsx';
 import { idOfClaim } from './Kept.tsx';
 import { type Load, reasonOf, useLoad } from './load.ts';
 import { Outline } from './Outline.tsx';
+import { useBarHeight } from './useBarHeight.ts';
 import { findingsOfFile, verdictsOf } from './verdicts.ts';
 
 export function App({ engine }: { engine: Engine }) {
@@ -404,8 +405,9 @@ export function Welcome({ children }: { children: ReactNode }) {
 }
 
 function Masthead({ children }: { children?: ReactNode }) {
+	const masthead = useBarHeight<HTMLElement>('--masthead-height');
 	return (
-		<header className="ds-masthead">
+		<header ref={masthead} className="ds-masthead ds-sticky">
 			<picture>
 				<source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
 				<img src={logo} alt="tsom" />

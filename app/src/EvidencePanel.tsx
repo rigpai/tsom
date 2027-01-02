@@ -446,7 +446,7 @@ function Passage({ passage, span }: { passage: string; span: string }) {
 	return (
 		<>
 			{all.slice(0, at)}
-			<mark>{words}</mark>
+			<mark className="ds-match">{words}</mark>
 			{all.slice(at + words.length)}
 		</>
 	);

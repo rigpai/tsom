@@ -14,6 +14,7 @@ import {
 	shown,
 	styleOf,
 } from './commands.ts';
+import { useBarHeight } from './useBarHeight.ts';
 
 const STYLES: { value: string; label: string; style: Style }[] = [
 	{ value: 'text', label: 'Text', style: 'text' },
@@ -40,14 +41,16 @@ export function Toolbar({
 	canCite: boolean;
 	onCite: () => void;
 }) {
+	const toolbar = useBarHeight<HTMLDivElement>('--toolbar-height');
 	const run = (command: Command) => {
 		command(view.state, view.dispatch);
 		view.focus();
 	};
 	const isFixed = isKept(state.selection);
 	return (
-		<div className="ds-row app-toolbar">
+		<div ref={toolbar} className="ds-row ds-sticky app-toolbar">
 			<Select
+				size="sm"
 				aria-label="Style"
 				value={String(styleOf(state) ?? '')}
 				disabled={isFixed}
@@ -76,10 +79,7 @@ export function Toolbar({
 					</Tool>
 				))}
 			</Tools>
-			<Tooltip
-				content="Find words of the corpus for this sentence"
-				position="bottom"
-			>
+			<Tooltip content="Find source" position="bottom">
 				<Button variant="subtle" size="sm" disabled={!canCite} onClick={onCite}>
 					Cite
 				</Button>
@@ -102,12 +102,14 @@ export function Toolbar({
 					Redo
 				</Tool>
 			</Tools>
-			<output className="app-saved">{isDirty ? 'Not saved' : 'Saved'}</output>
-			<Tooltip content={shown('Mod-s')} position="bottom">
-				<Button size="sm" disabled={!isDirty} onClick={onSave}>
-					Save
-				</Button>
-			</Tooltip>
+			<div className="ds-row app-save">
+				<output className="app-saved">{isDirty ? 'Not saved' : 'Saved'}</output>
+				<Tooltip content={shown('Mod-s')} position="bottom">
+					<Button size="sm" disabled={!isDirty} onClick={onSave}>
+						Save
+					</Button>
+				</Tooltip>
+			</div>
 		</div>
 	);
 }
