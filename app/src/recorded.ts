@@ -1,4 +1,5 @@
 import recording from '../example/recorded/engine.json';
+import written from '../example/suggestions.json';
 import type {
 	Change,
 	CheckReport,
@@ -9,6 +10,7 @@ import type {
 	Project,
 	Search,
 	Setup,
+	Suggestions,
 } from './engine.ts';
 
 interface Recording {
@@ -31,6 +33,9 @@ interface Recording {
 
 // TypeScript reads each word in a JSON file as any string, so it cannot see that the shapes agree.
 export const recorded = recording as unknown as Recording;
+
+/** By the sentence. A person wrote them, and no model was asked. */
+export const suggested: Record<string, Suggestions> = written;
 
 async function find<T>(
 	answers: Record<string, T>,
@@ -58,7 +63,13 @@ const inOrder = (value: unknown) =>
 /** Stands in for the consent and the key. It keeps no key that it gets, and it asks no provider. */
 export function pretendSuggestions(): Pick<
 	Engine,
-	'suggestions' | 'agree' | 'keepKey' | 'takeKeyAway' | 'testKey' | 'openLink'
+	| 'suggestions'
+	| 'agree'
+	| 'keepKey'
+	| 'takeKeyAway'
+	| 'testKey'
+	| 'suggest'
+	| 'openLink'
 > {
 	let isAgreed = false;
 	let hasKey = false;
@@ -82,6 +93,16 @@ export function pretendSuggestions(): Pick<
 		},
 		testKey: async () => {
 			throw new Error('the browser example asks no provider');
+		},
+		suggest: async (_root, _file, sentence) => {
+			if (!isAgreed || !hasKey) {
+				throw new Error('there is no consent or no key');
+			}
+			return find(
+				suggested,
+				sentence,
+				'the browser example asks no model, and `app/example/suggestions.json` has no answer for this sentence',
+			);
 		},
 		openLink: async (at) => {
 			window.open(recorded.notice.links[at]?.address, '_blank', 'noopener');

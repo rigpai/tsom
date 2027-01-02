@@ -32,6 +32,8 @@ export function App({ engine }: { engine: Engine }) {
 	const [isDirty, setDirty] = useState(false);
 	const [refusal, setRefusal] = useState<string | null>(null);
 	const [citing, setCiting] = useState<Citing | null>(null);
+	/** The words to cite, as the page has them now. */
+	const [aimed, setAimed] = useState<string | null>(null);
 	const [isSettingUp, setSettingUp] = useState(false);
 	/** What the writer asked for, and would lose their changes by. */
 	const [waiting, setWaiting] = useState<(() => void) | null>(null);
@@ -234,6 +236,7 @@ export function App({ engine }: { engine: Engine }) {
 							onDirty={setDirty}
 							onSave={() => void save()}
 							onCite={(words) => setCiting({ kind: 'searching', words })}
+							onAimed={setAimed}
 							write={(version, changes) =>
 								engine.save(project.root, text.file, version, changes)
 							}
@@ -263,7 +266,10 @@ export function App({ engine }: { engine: Engine }) {
 						key={citing.kind}
 						engine={engine}
 						root={project.root}
+						file={file ?? ''}
 						citing={citing}
+						sentence={aimed}
+						onSetUp={() => setSettingUp(true)}
 						onCite={({ node, span, refusals }, isQuoted) => {
 							const place = writing.current?.cite(node, span, isQuoted);
 							if (place) {

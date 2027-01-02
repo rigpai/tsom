@@ -407,6 +407,11 @@ a:hover {
 	padding-top: var(--space-4);
 	border-top: var(--border-thin) solid var(--border-ui);
 }
+/* The words to cite, in the middle of their node. */
+.app-passage + .app-part:not(:last-child) {
+	padding-bottom: var(--space-4);
+	border-bottom: var(--border-thin) solid var(--border-ui);
+}
 .app-node {
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
@@ -488,6 +493,21 @@ a:hover {
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
+}
+/* What a model suggests. Its reason must not look like the corpus's words. */
+.app-suggest {
+	display: grid;
+	gap: var(--space-3);
+}
+.app-suggest p {
+	margin: 0;
+}
+.app-suggested {
+	font: var(--text-sm) / var(--leading-relaxed) var(--font-serif);
+}
+.app-reason {
+	color: var(--text-secondary);
+	font-size: var(--text-xs);
 }
 .app-pick {
 	display: inline;

@@ -12,6 +12,7 @@ use tauri::{Manager, State, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tsom_core::{
     Change, CheckReport, Document, Error, Evidence, NodeText, Project, Search, Setup, Suggester,
+    Suggestions,
 };
 
 /// Asks the writer for a folder. `None` when they choose none.
@@ -102,6 +103,18 @@ async fn take_key_away(suggester: State<'_, Arc<Suggester>>) -> Result<(), Strin
 async fn test_key(suggester: State<'_, Arc<Suggester>>) -> Result<(), String> {
     let suggester = suggester.inner().clone();
     ask(move || suggester.test_key()).await
+}
+
+/// Asks the model. The engine first looks at the project, the writer's consent and the key.
+#[tauri::command]
+async fn suggest(
+    root: PathBuf,
+    file: String,
+    sentence: String,
+    suggester: State<'_, Arc<Suggester>>,
+) -> Result<Suggestions, String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.suggest(&root, &file, &sentence)).await
 }
 
 /// Opens a page that the notice links to, in the writer's own browser. The page names it by its place in the notice, so
@@ -217,6 +230,7 @@ pub fn run() {
             keep_key,
             take_key_away,
             test_key,
+            suggest,
             open_link,
             hold_window
         ])

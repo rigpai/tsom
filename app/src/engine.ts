@@ -199,6 +199,32 @@ export interface Setup {
 	place: string;
 }
 
+/** What a model suggests for one sentence. */
+export interface Suggestions {
+	/** The strongest first. Empty when the model found no support. */
+	passages: Suggested[];
+	/** How many of the nodes that yidam found the model chose from. With none, no model was asked. */
+	offered: number;
+	/** The nodes that the model read. */
+	read: string[];
+	/** The nodes that are too long to read whole. */
+	read_in_part: string[];
+	/** The nodes that were not sent because they are private. */
+	withheld: string[];
+}
+
+/** Words of a node that the model points to, by their place in its passages. */
+export interface Suggested {
+	node: string;
+	label: string | null;
+	passage: number;
+	from: number;
+	to: number;
+	span: string;
+	/** The model's words, and not the corpus's. */
+	reason: string;
+}
+
 /** What the page can ask. Each refusal is a sentence for the writer. */
 export interface Engine {
 	/** `null` when the writer chooses none. */
@@ -225,6 +251,8 @@ export interface Engine {
 	takeKeyAway(): Promise<void>;
 	/** Asks the provider whether the key works. It sends nothing of the project. */
 	testKey(): Promise<void>;
+	/** Sends the sentence, and passages of the corpus. The engine sends nothing without the writer's consent and key. */
+	suggest(root: string, file: string, sentence: string): Promise<Suggestions>;
 	/** Opens a link of the notice in the writer's own browser, by its place there. */
 	openLink(at: number): Promise<void>;
 	/** While the page holds changes that no file has, closing the window asks first. */
@@ -247,6 +275,8 @@ export const tauriEngine: Engine = {
 	keepKey: (key) => invoke('keep_key', { key }),
 	takeKeyAway: () => invoke('take_key_away'),
 	testKey: () => invoke('test_key'),
+	suggest: (root, file, sentence) =>
+		invoke('suggest', { root, file, sentence }),
 	openLink: (at) => invoke('open_link', { at }),
 	holdWindow: (isHeld) => invoke('hold_window', { isHeld }),
 };
