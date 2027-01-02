@@ -815,8 +815,8 @@ from 152 claims to 153, and 94 failed both before and after.
 **The plan for 3.4** (Status: accepted)
 
 3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault. "A node that is too
-long" settles it. "How a warning looks in the panel", below, is the plan for 3.4b. 3.4b is built, and its trial in the
-macOS app is still to come.
+long" settles it. "How a warning looks in the panel", below, is the plan for 3.4b. 3.4b is done too, and "What came of
+3.4b", below, tells of its trial.
 
 *What changes in the design*
 
@@ -1106,6 +1106,24 @@ found and above the cited nodes. So the writer reads the warning right above the
   3.4b asks about one such sentence, and the result is written here.
 - The same holds for a sentence with two footnotes. The model has seen claims that cite several nodes, and never one cut
   from a sentence on a page. The trial asks about one of these too.
+
+**What came of 3.4b.** On 2 January 2027 the owner checked three sentences this way, in the macOS app, with their own
+key and Claude Sonnet 5.6. They worked on the copy of the affordability corpus from 3.3. All three cite short nodes.
+
+| Sentence | What the model said |
+| --- | --- |
+| A claim of the ledger: "A fifth of the city's single-family housing carries a building the county appraises below thirty thousand dollars — against under eight per cent across the county." | A warning, with a softer sentence |
+| One that leans on the one before it: "In the rest of the county they refused 72 of 293." | No warning, which is right |
+| One with two footnotes: "A fifth of Lima's renter households have no vehicle, and just over half of its single-family parcels carry the owner-occupancy credit." | No warning, which is right |
+
+The owner took the softer sentence and saved it. It ends at "thirty thousand dollars", and its footnote stayed. Nothing
+else in the file changed. yidam 0.39.0 passed the claim, as it had before. The anchor was good both times, and only the
+model said that the words went further than the node. That is what 3.4 is for.
+
+- The first sentence is the owner's own, but it was copied from the ledger for the trial. The measure had shown a
+  warning for it before. So this shows that the steps work from end to end, and not how often a warning is right.
+- The other two were written for the trial. One of each kind did not get a wrong warning. That is too few to say that
+  such sentences are safe.
 
 **The bar for 3.1**
 
