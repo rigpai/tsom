@@ -1,6 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Badge, Button, Card } from '../../vendor/tsom/design/index.js';
-import { AnswerForm, type OnAnswer } from './Citing.tsx';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import {
+	Badge,
+	Button,
+	Card,
+	EvidenceAnswer,
+	EvidenceFinding,
+	EvidenceQuote,
+	EvidenceRefusal,
+	EvidenceSource,
+	FactList,
+	StandingMarker,
+} from '../../vendor/tsom/design/index.js';
+import { AnswerForm, type OnAnswer, PartHeading } from './Citing.tsx';
 import { flat } from './citing.ts';
 import type {
 	Anchor,
@@ -180,11 +191,17 @@ function AnswerView({
 	}
 	return (
 		<section className="app-part">
-			<h3>Refusal</h3>
-			<p>{node}</p>
-			<blockquote className="ts-quote">{refusal}</blockquote>
-			<h3>The writer’s answer</h3>
-			<p className="app-own">{answer.answer}</p>
+			<EvidenceRefusal
+				label={<PartHeading level={3}>Refusal</PartHeading>}
+				node={node}
+			>
+				{refusal}
+			</EvidenceRefusal>
+			<EvidenceAnswer
+				label={<PartHeading level={3}>The writer’s answer</PartHeading>}
+			>
+				{answer.answer}
+			</EvidenceAnswer>
 			{onAnswer !== null && (
 				<div className="ds-row">
 					<Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
@@ -199,44 +216,42 @@ function AnswerView({
 /** How strong the claim is, and where that is enough. */
 function Standing({ verdict }: { verdict: Verdict }) {
 	return (
-		<dl className="app-facts">
-			<div>
-				<dt>Tier</dt>
-				<dd>
-					{verdict.tier === null ? (
-						'yidam gave none'
-					) : (
-						<Badge>{verdict.tier}</Badge>
-					)}
-				</dd>
-			</div>
-			{verdict.destinations.map(({ destination, reach, admits }) => (
-				<div key={destination}>
-					<dt>
-						{destination} ({reach})
-					</dt>
-					<dd>
-						{admits === null
+		<FactList
+			items={[
+				{
+					label: 'Tier',
+					value:
+						verdict.tier === null ? (
+							'yidam gave none'
+						) : (
+							<Badge>{verdict.tier}</Badge>
+						),
+				},
+				...verdict.destinations.map(({ destination, reach, admits }) => ({
+					label: `${destination} (${reach})`,
+					value:
+						admits === null
 							? 'Not said'
 							: admits
 								? 'Strong enough'
-								: 'Too weak'}
-					</dd>
-				</div>
-			))}
-		</dl>
+								: 'Too weak',
+				})),
+			]}
+		/>
 	);
 }
 
+/** The bundle's finding looks the same for each severity, so the app tints an error. */
 export function FindingView({ finding }: { finding: Finding }) {
+	const { severity, finder, check, message } = finding;
 	return (
-		<div className="app-finding" data-severity={finding.severity}>
-			<strong>
-				{finding.severity.charAt(0).toUpperCase() + finding.severity.slice(1)}{' '}
-				from {finding.finder}
-			</strong>
-			<p>{finding.message}</p>
-			<code>{finding.check}</code>
+		<div className="app-finding" data-severity={severity}>
+			<EvidenceFinding
+				label={`${severity.charAt(0).toUpperCase() + severity.slice(1)} from ${finder}`}
+				check={check}
+			>
+				{message}
+			</EvidenceFinding>
 		</div>
 	);
 }
@@ -271,6 +286,22 @@ function AnchorEvidence({
 	useEffect(() => {
 		void ask(() => engine.evidence(root, node, span));
 	}, [ask, engine, root, node, span]);
+	const facts = [];
+	if (standing !== undefined) {
+		facts.push({
+			label: 'Standing',
+			value:
+				standing === null ? (
+					'yidam gave none'
+				) : (
+					<StandingMarker standing={standing} />
+				),
+		});
+	}
+	if (anchor.tag !== null) {
+		// The file says this, and not yidam. So it does not get the look of a standing.
+		facts.push({ label: 'Cited as', value: <Badge>{anchor.tag}</Badge> });
+	}
 	return (
 		<section className="app-part">
 			<h3>
@@ -278,30 +309,10 @@ function AnchorEvidence({
 					? evidence.value.label
 					: node}
 			</h3>
-			<p className="app-node">{node}</p>
-			<blockquote className="ts-quote">{span}</blockquote>
-			<dl className="app-facts">
-				{standing !== undefined && (
-					<div>
-						<dt>Standing</dt>
-						<dd>
-							{standing === null ? (
-								'yidam gave none'
-							) : (
-								<Badge>{standing}</Badge>
-							)}
-						</dd>
-					</div>
-				)}
-				{anchor.tag !== null && (
-					<div>
-						<dt>Cited as</dt>
-						<dd>
-							<Badge>{anchor.tag}</Badge>
-						</dd>
-					</div>
-				)}
-			</dl>
+			{/* After a `p`, the bundle greys a quote as it does the text around one. */}
+			<div className="app-node">{node}</div>
+			<EvidenceQuote>{span}</EvidenceQuote>
+			<FactList items={facts} />
 			<Around evidence={evidence} span={span} />
 			{isAsked &&
 				evidence.state === 'ready' &&
@@ -316,16 +327,19 @@ function AnchorEvidence({
 					)
 					.map((refusal) =>
 						isInFlow || onAnswer === null ? (
-							<div key={refusal} className="app-refusal">
-								<h4>The node refuses</h4>
-								<blockquote className="ts-quote">{refusal}</blockquote>
+							<Fragment key={refusal}>
+								<EvidenceRefusal
+									label={<PartHeading level={4}>The node refuses</PartHeading>}
+								>
+									{refusal}
+								</EvidenceRefusal>
 								{isInFlow && (
 									<p>
 										A quotation in the text has no place for an answer. Cite
 										these words in a footnote instead.
 									</p>
 								)}
-							</div>
+							</Fragment>
 						) : (
 							<AnswerForm
 								key={refusal}
@@ -371,15 +385,18 @@ function Around({
 						)}
 					</div>
 					{sources.length > 0 && (
-						<div>
-							<h4>Sources that the node names</h4>
+						<EvidenceSource
+							label={
+								<PartHeading level={4}>Sources that the node names</PartHeading>
+							}
+						>
 							<ul>
 								{sources.map((source) => (
 									<li key={source}>{source}</li>
 								))}
 							</ul>
 							<p>The passage may rest on only some of them.</p>
-						</div>
+						</EvidenceSource>
 					)}
 				</>
 			);

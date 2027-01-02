@@ -720,9 +720,9 @@ const aimed = () =>
 		.join('') || null;
 const write = (label: string, words: string) =>
 	act(async () => {
-		fireEvent.change(screen.getByLabelText(label), {
-			target: { value: words },
-		});
+		// The search field's form has the same name as the field.
+		const field = screen.getByLabelText(label, { selector: 'input, textarea' });
+		fireEvent.change(field, { target: { value: words } });
 	});
 
 /** Looks for the first sentence in the corpus, and opens the node that yidam puts first. */
@@ -948,6 +948,41 @@ describe('a citation', () => {
 		await caret('The lake');
 		expect((button('Cite') as HTMLButtonElement).disabled).toBe(false);
 	});
+});
+
+/** The headings of the panel, as a screen reader lists them. */
+const headings = () =>
+	within(evidence())
+		.getAllByRole('heading')
+		.map(
+			(heading) =>
+				`${heading.ariaLevel ?? heading.tagName.slice(1)} ${heading.textContent}`,
+		);
+
+it('gives each part of the panel its heading', async () => {
+	await look();
+	await click(/^In August its mean flow/);
+	expect(headings()).toEqual([
+		'2 Cite',
+		'3 The lower river',
+		'4 The words to cite',
+		'4 The node refuses',
+	]);
+	await click('Cite in a footnote');
+	expect(headings()).toEqual(['2 Cited', '3 Refusal']);
+	await click('Done');
+	await caret('August flow fell');
+	expect(headings()).toEqual([
+		'2 Evidence',
+		'3 The lower river',
+		'4 In the node',
+		'4 Sources that the node names',
+		'3 The outlet gage',
+		'4 In the node',
+		'4 Sources that the node names',
+		'3 Refusal',
+		'3 The writer’s answer',
+	]);
 });
 
 /** Opens the claim that yidam wants an answer for. */

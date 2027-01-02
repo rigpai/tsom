@@ -400,7 +400,8 @@ a:hover {
 	padding-inline-start: var(--space-4);
 }
 /* The line breaks of a file say nothing. */
-.ts-evidence blockquote {
+.ts-evidence blockquote,
+.ts-evidence .ds-answer > div {
 	white-space: normal;
 }
 .ts-evidence .app-passage {
@@ -410,41 +411,12 @@ a:hover {
 	background: var(--surface-accent);
 	color: var(--text-accent);
 }
-.app-own {
-	color: var(--text-primary);
-}
-.app-facts {
-	display: grid;
-	gap: var(--space-1);
-	margin: 0;
-}
-.app-facts > div {
-	display: flex;
-	justify-content: space-between;
-	gap: var(--space-3);
-}
-.app-facts dd {
-	margin: 0;
-	color: var(--text-primary);
-}
-.app-finding {
-	display: grid;
-	gap: var(--space-1);
-	padding: var(--space-3);
-	border: var(--border-thin) solid var(--border-ui);
-	border-radius: var(--radius-md);
-	background: var(--surface-overlay);
-	color: var(--text-primary);
-}
-.app-finding p {
-	margin: 0;
-}
-.app-finding[data-severity="error"] {
-	border-color: var(--run-failed-border);
+.app-finding[data-severity="error"] .ds-finding {
+	border: var(--border-thin) solid var(--run-failed-border);
 	background: var(--run-failed-bg);
 	color: var(--run-failed-fg);
 }
-.ts-evidence .app-finding[data-severity="error"] strong {
+.app-finding[data-severity="error"] strong {
 	color: inherit;
 }
 .app-problem {
@@ -536,10 +508,6 @@ a:hover {
 	color: var(--text-primary);
 	font: var(--text-sm) / var(--leading-relaxed) var(--font-serif);
 	resize: vertical;
-}
-.app-refusal {
-	display: grid;
-	gap: var(--space-2);
 }
 
 /* With less room, the documents stand above the page, and then the three stand one below another. */
