@@ -970,6 +970,28 @@ rest of 3.4b does not wait on the result.
 *What this will not show.* Ten pairs are few, and all five nodes are from one corpus. Claude drafts the sentences, and
 they are not ones that a person wrote. Three of them use a figure that a ledger claim uses too.
 
+*What the long nodes showed*
+
+Claude Sonnet 5.6 answered the 20 questions on 2 January 2027, for 1.50 dollars. **The bar passes, so a long node is
+checked like any other.**
+
+| What | Result | What the bar asks |
+| --- | --- | --- |
+| Changes that it finds | 10 of 10 | 8 |
+| Fair sentences with a false warning | 1 of 10 | at most 1 |
+| Half of the answers came within | 5.1 seconds | 10 seconds |
+
+- **The false warnings are at the limit of the bar.** With one more, it would not pass. Ten sentences are too few to say
+  how often a writer will see one.
+- **No warning called something missing that the node says.** That was the fault when a node was read in part. Claude
+  looked up the reason of each of the 3 warnings, and the node holds it.
+- **The model is strict about what a sentence leaves out.** It warned about 3 of the 10 fair sentences. One set a figure
+  for a single year beside a figure for eight years, and did not say so. One did not say which kind of application it was
+  about. One said "will be" of a sum that its node does not call a forecast.
+- **The owner agreed with the first two, and not with the third.** They had ruled all ten fair before they saw a warning.
+  So the check found two faults in Claude's drafts that neither of them had seen.
+- The slowest answer took 11.7 seconds.
+
 *What the owner does, and what it costs*
 
 - **They read about 110 short items:** 24 example sentences, 58 changes, the warnings about the claims as they are, and
