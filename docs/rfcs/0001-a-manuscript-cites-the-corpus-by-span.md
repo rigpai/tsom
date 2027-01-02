@@ -920,7 +920,7 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   them, and was wrong about 3. It said that the node lacks something, and that stood in a part that was not sent. Of the
   47 claims whose nodes were read whole, it warned about 16, and the owner agreed with all 16.
 - **So 3.4b must settle what the check does with a node that is not read whole.** To say so in the panel is not enough
-  when such a warning is mostly wrong. "A node that is too long", below, proposes an answer.
+  when such a warning is mostly wrong. "A node that is too long", below, gives the answer.
 - **The owner's first reading agreed with all 20 warnings.** Claude then searched the whole nodes for what each warning
   called missing, and showed the owner these 3. They changed their answer to each. For two, the words had been on the
   screen. For the third, the measure had not shown them. A few of the 17 are close, so 3 may be a little low.
@@ -932,7 +932,7 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
   two kinds of item take turns.
 
-*A node that is too long* (Status: proposed)
+*A node that is too long* (Status: accepted)
 
 **The check reads every cited node whole, or it does not run.** Nothing is checked from a part.
 
