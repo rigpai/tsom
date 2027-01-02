@@ -70,6 +70,7 @@ fn answers(root: &Path) -> Value {
         "searches": searches,
         "nodes": nodes,
         "saves": saves,
+        "notice": tsom_core::notice(),
     })
 }
 
@@ -175,10 +176,12 @@ fn the_recorded_project_is_what_the_engine_says() {
     .unwrap();
     symlink(recorded.join("yidam"), bin.join("said")).unwrap();
 
-    let found = answers(root.path());
+    let mut found = answers(root.path());
     let file = recorded.join("engine.json");
     if is_recording {
         forget_the_folder(&recorded.join("yidam"), root.path());
+        // In the order of the alphabet, so that a new recording differs only where the answers do.
+        found.sort_all_objects();
         fs::write(&file, serde_json::to_string_pretty(&found).unwrap() + "\n").unwrap();
         return;
     }
@@ -191,6 +194,7 @@ fn the_recorded_project_is_what_the_engine_says() {
         "searches",
         "nodes",
         "saves",
+        "notice",
     ] {
         assert_eq!(
             found[part], expected[part],

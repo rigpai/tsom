@@ -7,18 +7,21 @@
 //! holds its manuscripts to yidam's check. The app
 //! starts with [`open_project`], [`read_document`] gives it one file as a tree, [`save()`] puts the blocks that the
 //! writer changed back into the file, and [`evidence`] gives it what stands around an anchor's words.
-//! [`Asker`] asks a model which words of the corpus support a sentence.
+//! [`Suggester`] asks a model which words of the corpus support a sentence, once the writer has agreed. [`Asker`] is the
+//! part of it that sends, and knows nothing of the writer's consent. Only the measure uses it by itself.
 
 mod adopt;
 mod anchor;
 mod build;
 mod check;
+mod consent;
 mod corpus;
 mod document;
 mod error;
 mod evidence;
 mod init;
 mod inline;
+mod key;
 mod manifest;
 mod parts;
 mod private;
@@ -33,6 +36,7 @@ use std::path::{Path, PathBuf};
 pub use adopt::{AdoptReport, AdoptedFile, adopt};
 pub use anchor::{Anchor, Answer, Claim};
 pub use check::{Admission, CheckReport, Finder, Finding, Verdict, check};
+pub use consent::{Link, Notice, Setup, Suggester, address_of, notice};
 pub use corpus::{Hit, NodeText, Passage, Piece, Search, node_file, read_node, search};
 pub use document::{AsIs, Block, Content, Document, Mark, Note, Run, Sentence, read_document};
 pub use error::Error;

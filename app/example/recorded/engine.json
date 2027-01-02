@@ -1704,6 +1704,24 @@
       ]
     }
   },
+  "notice": {
+    "links": [
+      {
+        "address": "https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data",
+        "text": "How long Anthropic keeps it"
+      },
+      {
+        "address": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention",
+        "text": "What Anthropic does with what it keeps"
+      }
+    ],
+    "says": [
+      "When you ask for a suggestion, tsom sends the sentence to Anthropic, for Claude Sonnet 5.6 to read. With it go the passages that yidam finds for it in your corpus, from 10 nodes at most. The model names up to 3 of those nodes, and tsom then sends their text.",
+      "Nothing is sent before you ask. tsom adds no name of a file, a folder or a node. What `.yidam/private-paths` names is never sent. Each request also says which kind of computer you use.",
+      "Your account at Anthropic pays. A suggestion costs about 3 cents.",
+      "Anthropic says that it deletes what it gets within 30 days, with exceptions that it lists. It also says that it trains no model on what it keeps without your permission."
+    ]
+  },
   "project": {
     "name": "example",
     "root": "/example",

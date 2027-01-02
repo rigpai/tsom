@@ -23,10 +23,10 @@ use crate::yidam::{self, Found, Show};
 use crate::{Error, Hit, NodeText, read_node};
 
 /// How many nodes of the search the model chooses from.
-const CANDIDATES: usize = 10;
+pub(crate) const CANDIDATES: usize = 10;
 
 /// How many nodes the model may read, and how many passages it may suggest.
-const PICKS: usize = 3;
+pub(crate) const PICKS: usize = 3;
 
 /// The most characters of each passage in the first request.
 const LONGEST_PASSAGE: usize = 4_000;
@@ -89,6 +89,16 @@ impl Model {
             Self::Opus => "claude-opus-5-6",
             Self::Sonnet => "claude-sonnet-5-6",
             Self::Haiku => "claude-haiku-5-5",
+        }
+    }
+
+    /// The name that a reader knows it by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Opus => "Claude Opus 5.6",
+            Self::Sonnet => "Claude Sonnet 5.6",
+            Self::Haiku => "Claude Haiku 5.5",
         }
     }
 }
@@ -173,8 +183,12 @@ impl Asker {
     ///
     /// Returns an error when `key` cannot be a key. Whether the provider takes it shows at the first request.
     pub fn new(key: &str, model: Model) -> Result<Self, Error> {
-        if key.trim().is_empty() {
+        let key = key.trim();
+        if key.is_empty() {
             return Err(NoAnswer::NoKey.into());
+        }
+        if !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(NoAnswer::NotAKey.into());
         }
         let client = Client::builder()
             .api_key(key)
@@ -185,7 +199,7 @@ impl Asker {
         Self::with(client, model)
     }
 
-    fn with(client: Client, model: Model) -> Result<Self, Error> {
+    pub(crate) fn with(client: Client, model: Model) -> Result<Self, Error> {
         let runtime = runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -208,6 +222,18 @@ impl Asker {
 
     pub fn spent(&self) -> Spent {
         *self.spent.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Asks the provider about the model, and not the model itself. This sends the key and the model's name. It costs
+    /// nothing, so it cannot tell whether the account has credit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the provider does not take the key, or cannot be reached.
+    pub fn test_key(&self) -> Result<(), Error> {
+        let call = async { self.client.models().retrieve(self.model.id()).await };
+        let answer = self.runtime.block_on(call);
+        Ok(answer.map(drop).map_err(|error| fault(&error))?)
     }
 
     /// Asks which words of the corpus support `sentence`, which stands in `file`.
@@ -233,7 +259,7 @@ impl Asker {
         sentence: &str,
         without: &[String],
     ) -> Result<Suggestions, Error> {
-        let private = may_send(root, file)?;
+        let private = may_send(root, Some(file))?;
         let sentence = flatten(sentence);
         let found = look(root, &sentence, without)?;
         let (found, withheld): (Vec<Found>, Vec<Found>) =
@@ -540,7 +566,10 @@ fn read<T: DeserializeOwned>(answer: &Message) -> Result<T, NoAnswer> {
 fn fault(error: &CallError) -> NoAnswer {
     match error {
         CallError::Api(error) => match error.kind() {
-            ApiErrorKind::Authentication | ApiErrorKind::PermissionDenied => NoAnswer::KeyRefused,
+            // The provider does not find a model that the key may not ask.
+            ApiErrorKind::Authentication
+            | ApiErrorKind::PermissionDenied
+            | ApiErrorKind::NotFound => NoAnswer::KeyRefused,
             ApiErrorKind::PaymentRequired => NoAnswer::NoCredit,
             ApiErrorKind::RateLimit => NoAnswer::TooMuch,
             ApiErrorKind::RequestTimeout => NoAnswer::TooSlow,
@@ -851,6 +880,7 @@ mod tests {
             (said(r#"{"passages":["1"]}"#), NoAnswer::WrongForm),
             (status(401, ErrorType::Authentication), NoAnswer::KeyRefused),
             (status(403, ErrorType::Permission), NoAnswer::KeyRefused),
+            (status(404, ErrorType::NotFound), NoAnswer::KeyRefused),
             (status(402, ErrorType::Billing), NoAnswer::NoCredit),
             (status(429, ErrorType::RateLimit), NoAnswer::TooMuch),
             (status(500, ErrorType::Api), NoAnswer::Busy),
@@ -875,6 +905,8 @@ mod tests {
             ("", NoAnswer::NoKey),
             (" \n", NoAnswer::NoKey),
             ("sk-\u{7}secret", NoAnswer::NotAKey),
+            ("sk-secret and more", NoAnswer::NotAKey),
+            ("sk-sécret", NoAnswer::NotAKey),
         ] {
             let Err(Error::NoSuggestion(reason)) = Asker::new(key, Model::Haiku) else {
                 panic!("{key:?} was taken");

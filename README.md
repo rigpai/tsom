@@ -5,7 +5,8 @@ tracking and refactoring. A **corpus** is a Git repository of linked notes, kept
 rests on one.
 
 > **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app shows a
-> manuscript beside its sources, edits its text, and cites a sentence. No model suggests a passage yet.
+> manuscript beside its sources, edits its text, and cites a sentence. It takes your key and your consent for a model,
+> but no model suggests a passage yet.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -210,7 +211,7 @@ TSOM_RECORD_WITH=/path/to/yidam mise run record
 **Choices the owner has not confirmed.** Each stands only until the owner decides.
 
 - **The app's identifier** is `ai.rigp.tsom`, in `app/src-tauri/tauri.conf.json`. The system keys the app's saved data
-  to it.
+  to it, and tsom keeps the writer's key for the model under it. A new name loses both.
 - **The icon.** [`app/src-tauri/icons/icon.png`](app/src-tauri/icons/icon.png) uses the light Folio app icon.
 - **MPL-2.0 is allowed for five named crates** in [`deny.toml`](deny.toml): `cssparser`, `cssparser-macros`,
   `dtoa-short`, `option-ext` and `selectors`. Tauri brings them in.

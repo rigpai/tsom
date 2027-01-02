@@ -12,6 +12,7 @@ publish.workspace = true
 # In beta, so a later release may change. Read its changes before you move it.
 anthropic = { version = "=0.5.0", default-features = false, features = ["rustls"] }
 glob = "0.3.4"
+keyring-core = "1.1.1"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 # The release that yidam reads YAML with. Another release may read a word differently, so move it when yidam does.
@@ -20,6 +21,12 @@ serde_json = "1.0.158"
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", default-features = false, features = ["rt"] }
 toml_edit = { version = "0.25.22", features = ["serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "2.1.1", features = ["crypto-rust"] }
 
 [dev-dependencies]
 anthropic = { version = "=0.5.0", default-features = false, features = ["test-util"] }

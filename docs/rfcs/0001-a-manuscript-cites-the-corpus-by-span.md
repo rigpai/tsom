@@ -741,12 +741,41 @@ that it cites. Each piece is one pull request.
   model.
 - Anthropic says that it [deletes what the API gets within 30
   days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions
-  that it lists, and that it [trains no model on it without
+  that it lists, and that it [trains no model on what it keeps without
   permission](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). The notice links to those pages
   and promises no more.
 - The key is kept in the macOS Keychain, or in the Secret Service on Linux. The page sends it once, and after that
   learns only whether there is one.
 - The tests never ask a model. They read answers written by hand, and the browser example shows the same ones.
+
+**How the key and the consent work (3.2)**
+
+"Suggestions", beside "Check again", opens one dialog. It holds the notice, the switch and the key.
+
+- **The notice is the engine's.** It says what is sent, to whom, what it costs, and what Anthropic says that it does
+  with it. The engine gives the page those words, so that they stand beside the code that sends. Its links open in the
+  writer's own browser. The engine gives their addresses, and the app opens no other.
+- **The switch is the writer's consent, for one project on one computer.** It starts off. The app keeps the folder's
+  path, and the words of the notice that the writer agreed to, in `settings.json` in its own settings folder.
+- **A new notice asks again.** The consent counts only while the notice has the words that the writer agreed to. A
+  project that moves to another folder also asks again.
+- **A project turns suggestions off for everyone in `tsom.toml`.** The dialog then says so, and the switch cannot be
+  turned on. The app shows that line, and does not write it, because it is a decision for all who share the repository.
+- The dialog also says when the open document is private, or when `.yidam/private-paths` cannot be applied.
+- **The engine holds the gate, and not the page.** Before each suggestion it reads `tsom.toml`, the private paths and
+  the consent again, in that order, and then the key. If one of them refuses, nothing is sent. If `settings.json` cannot
+  be read, there is no consent.
+- **The key is in the system's store and nowhere else.** Its service is `ai.rigp.tsom`, and its account is
+  `anthropic-api-key`. One key serves every project. To learn whether there is one, tsom asks for the entry and does not
+  read the key.
+- The page empties the field as soon as it sends the key. No answer and no error of the engine holds a key, or a part of
+  one. The store's library can put a secret in an error, so the engine writes its own words for those.
+- **"Test the key" asks the provider about the model.** It sends the key and the model's name, and no text. It costs
+  nothing, and needs no consent, because nothing of the project goes with it. It does not show whether the account has
+  credit, and the dialog says that.
+- "Take the key away" removes it from the store. It does not end the key at Anthropic, and the dialog says that.
+- `mise run measure` does not use the dialog's key or consent. A person runs it, with a key in the environment.
+- The store is reached through `keyring-core` and one small library for each system.
 
 **The bar for 3.1**
 

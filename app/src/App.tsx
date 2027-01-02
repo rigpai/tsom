@@ -15,6 +15,7 @@ import { Guide } from './Guide.tsx';
 import { idOfClaim } from './Kept.tsx';
 import { type Load, reasonOf, useLoad } from './load.ts';
 import { Outline } from './Outline.tsx';
+import { SuggestionsDialog } from './Suggestions.tsx';
 import { findingsOfFile, verdictsOf } from './verdicts.ts';
 
 export function App({ engine }: { engine: Engine }) {
@@ -30,6 +31,7 @@ export function App({ engine }: { engine: Engine }) {
 	const [isDirty, setDirty] = useState(false);
 	const [refusal, setRefusal] = useState<string | null>(null);
 	const [citing, setCiting] = useState<Citing | null>(null);
+	const [isSettingUp, setSettingUp] = useState(false);
 	/** What the writer asked for, and would lose their changes by. */
 	const [waiting, setWaiting] = useState<(() => void) | null>(null);
 
@@ -176,6 +178,9 @@ export function App({ engine }: { engine: Engine }) {
 					>
 						Check again
 					</Button>
+					<Button variant="subtle" size="sm" onClick={() => setSettingUp(true)}>
+						Suggestions
+					</Button>
 					<Button
 						variant="subtle"
 						size="sm"
@@ -317,6 +322,14 @@ export function App({ engine }: { engine: Engine }) {
 						onDismiss={() => setRefusal(null)}
 					/>
 				</div>
+			)}
+			{isSettingUp && (
+				<SuggestionsDialog
+					engine={engine}
+					project={project}
+					file={file}
+					onClose={() => setSettingUp(false)}
+				/>
 			)}
 			<Dialog
 				open={waiting !== null}
