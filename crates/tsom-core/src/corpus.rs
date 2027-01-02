@@ -107,7 +107,7 @@ pub fn read_node(root: &Path, node: &str) -> Result<NodeText, Error> {
     })
 }
 
-/// A node's whole file. It holds the values of one word too, which [`read_node`] leaves out. Only the measure needs this.
+/// A node's whole file. It holds the values of one word too, which [`read_node`] leaves out.
 ///
 /// # Errors
 ///
