@@ -79,6 +79,20 @@ it('keeps the guide separate from the open manuscript', async () => {
 	expect(screen.queryByText('Markdown footnote')).toBeNull();
 });
 
+it('closes the document list with Escape without changing the manuscript', async () => {
+	await open(MEMO);
+	const toggle = button(/^Documents/);
+	expect(toggle.getAttribute('aria-expanded')).toBe('false');
+	fireEvent.click(toggle);
+	expect(toggle.getAttribute('aria-expanded')).toBe('true');
+	const other = button(PLANK);
+	other.focus();
+	fireEvent.keyDown(other, { key: 'Escape' });
+	expect(toggle.getAttribute('aria-expanded')).toBe('false');
+	expect(document.activeElement).toBe(toggle);
+	expect(button(MEMO).getAttribute('aria-current')).toBe('true');
+});
+
 describe('opening a folder', () => {
 	it('checks once, lists each work and opens the first document', async () => {
 		const asked: string[] = [];

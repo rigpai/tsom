@@ -134,9 +134,8 @@ function Finder({
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 }) {
 	const [query, setQuery] = useState(words);
-	const [found, ask] = useLoad<Search>();
-	const [node, askNode] = useLoad<NodeText>();
-	const [isOpen, setOpen] = useState(false);
+	const [found, ask, clearResults] = useLoad<Search>();
+	const [node, askNode, closeNode] = useLoad<NodeText>();
 	useEffect(() => {
 		void ask(() => engine.search(root, words));
 	}, [ask, engine, root, words]);
@@ -146,16 +145,21 @@ function Finder({
 			<SearchField
 				label="Search the corpus"
 				value={query}
-				onChange={setQuery}
+				busy={found.state === 'loading'}
+				onChange={(value) => {
+					setQuery(value);
+					closeNode();
+					clearResults();
+				}}
 				onSearch={(asked) => {
-					setOpen(false);
+					closeNode();
 					void ask(() => engine.search(root, asked));
 				}}
 			/>
-			{isOpen ? (
+			{node.state !== 'none' ? (
 				<>
 					<div className="ds-row">
-						<Button variant="subtle" size="sm" onClick={() => setOpen(false)}>
+						<Button variant="subtle" size="sm" onClick={closeNode}>
 							Back to the results
 						</Button>
 					</div>
@@ -164,8 +168,8 @@ function Finder({
 			) : (
 				<Results
 					found={found}
+					onRetry={() => void ask(() => engine.search(root, query.trim()))}
 					onOpen={(hit) => {
-						setOpen(true);
 						void askNode(() => engine.readNode(root, hit));
 					}}
 				/>
@@ -176,19 +180,25 @@ function Finder({
 
 function Results({
 	found,
+	onRetry,
 	onOpen,
 }: {
 	found: Load<Search>;
+	onRetry: () => void;
 	onOpen: (node: string) => void;
 }) {
 	switch (found.state) {
 		case 'none':
+			return (
+				<SearchResults state="idle" message="Search to see matching nodes." />
+			);
 		case 'loading':
 			return <SearchResults state="loading" message="Searching." />;
 		case 'failed':
 			return (
 				<SearchResults
 					state="error"
+					onRetry={onRetry}
 					message={`The search could not run. ${found.reason}`}
 				/>
 			);
