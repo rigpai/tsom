@@ -8,7 +8,8 @@
 //! starts with [`open_project`], [`read_document`] gives it one file as a tree, [`save()`] puts the blocks that the
 //! writer changed back into the file, and [`evidence`] gives it what stands around an anchor's words.
 //! [`Suggester`] asks a model which words of the corpus support a sentence, once the writer has agreed. [`Asker`] is the
-//! part of it that sends, and knows nothing of the writer's consent. Only the measure uses it by itself.
+//! part of it that sends, and knows nothing of the writer's consent. Only the measure uses it by itself. It also checks
+//! the wording of a sentence, which the app cannot ask for yet.
 
 mod adopt;
 mod anchor;
@@ -19,6 +20,7 @@ mod corpus;
 mod document;
 mod error;
 mod evidence;
+mod figures;
 mod init;
 mod inline;
 mod key;
@@ -28,6 +30,7 @@ mod private;
 mod project;
 mod save;
 mod suggest;
+mod wording;
 mod yaml;
 mod yidam;
 
@@ -41,11 +44,13 @@ pub use corpus::{Hit, NodeText, Passage, Piece, Search, node_file, read_node, se
 pub use document::{AsIs, Block, Content, Document, Mark, Note, Run, Sentence, read_document};
 pub use error::Error;
 pub use evidence::{Evidence, evidence};
+pub use figures::figures;
 pub use init::{InitReport, init};
 pub use manifest::Reach;
 pub use project::{ListedFile, Project, WorkFiles, open_project};
 pub use save::{Change, Draft, save};
 pub use suggest::{Asker, Model, NoAnswer, Spent, Suggested, Suggestions, candidates};
+pub use wording::{Cited, Warning, Wording};
 
 /// Returns the engine's version.
 #[must_use]

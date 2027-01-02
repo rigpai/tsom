@@ -10,6 +10,13 @@ use crate::claims::flat;
 
 const WIDTH: usize = 96;
 
+/// A place in a mixed order that is the same each time.
+pub fn mixed(what: &[&str]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    what.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// The picks that no one has read, and that could still make an answer good. The sentences come in a mixed order that is
 /// the same each time, and the picks of one sentence stand together.
 fn unread<'a>(all: &'a [Answers], marks: &[Mark]) -> Vec<(&'a str, &'a Pick)> {
@@ -30,34 +37,36 @@ fn unread<'a>(all: &'a [Answers], marks: &[Mark]) -> Vec<(&'a str, &'a Pick)> {
             }
         }
     }
-    let mixed = |what: &[&str]| {
-        let mut hasher = DefaultHasher::new();
-        what.hash(&mut hasher);
-        hasher.finish()
-    };
     open.sort_by_key(|(sentence, pick)| (mixed(&[sentence]), mixed(&[&pick.node, &pick.span])));
     open
 }
 
-pub fn read(
-    folder: &Folder,
+/// One thing to judge, and what is kept for each answer.
+pub struct Card<T> {
+    /// How many there are at most, with this one.
+    pub left: usize,
+    /// What the person sees, each part with its heading.
+    pub parts: Vec<(String, String)>,
+    pub question: &'static str,
+    pub yes: T,
+    pub no: T,
+}
+
+/// Shows one card after another, and keeps each answer at once. `next` gives the first card that `known` leaves open.
+pub fn go<T>(
+    mut known: Vec<T>,
+    next: impl Fn(&[T]) -> Option<Card<T>>,
+    keep: impl Fn(&[T]) -> Result<(), Box<dyn Error>>,
     mut input: impl BufRead,
-    mut output: impl Write,
+    output: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let all = folder.all_answers()?;
-    let mut marks = folder.marks()?;
-    let before = marks.len();
-    writeln!(
-        output,
-        "Say of each passage whether you would cite it for the sentence, alone or beside another."
-    )?;
+    let before = known.len();
     writeln!(
         output,
         "y = yes, n = no, b = back to the last one, q = stop. Each answer is kept at once."
     )?;
     loop {
-        let open = unread(&all, &marks);
-        let Some((sentence, pick)) = open.first() else {
+        let Some(card) = next(&known) else {
             writeln!(output, "\nThere is nothing left to read.")?;
             return Ok(());
         };
@@ -65,44 +74,73 @@ pub fn read(
             output,
             "\n{}\n{} left at most\n",
             "-".repeat(WIDTH),
-            open.len()
+            card.left
         )?;
-        writeln!(output, "SENTENCE\n{}\n", wrapped(sentence))?;
-        writeln!(
-            output,
-            "PASSAGE, from {}\n{}\n",
-            pick.node,
-            wrapped(&pick.span)
-        )?;
-        let would_cite = loop {
-            write!(output, "Would you cite it? [y/n/b/q] ")?;
+        for (heading, text) in &card.parts {
+            writeln!(output, "{heading}\n{}\n", wrapped(text))?;
+        }
+        let answer = loop {
+            write!(output, "{} [y/n/b/q] ", card.question)?;
             output.flush()?;
             let mut line = String::new();
             if input.read_line(&mut line)? == 0 {
                 return Ok(());
             }
             match line.trim().to_lowercase().as_str() {
-                "y" => break Some(true),
-                "n" => break Some(false),
-                "b" if marks.len() > before => break None,
+                "y" => break Some(card.yes),
+                "n" => break Some(card.no),
+                "b" if known.len() > before => break None,
                 "b" => writeln!(output, "This is the first one.")?,
                 "q" => return Ok(()),
                 _ => {}
             }
         };
-        match would_cite {
-            Some(would_cite) => marks.push(Mark {
+        match answer {
+            Some(answer) => known.push(answer),
+            None => {
+                known.pop();
+            }
+        }
+        keep(&known)?;
+    }
+}
+
+pub fn read(
+    folder: &Folder,
+    input: impl BufRead,
+    mut output: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let all = folder.all_answers()?;
+    writeln!(
+        output,
+        "Say of each passage whether you would cite it for the sentence, alone or beside another."
+    )?;
+    go(
+        folder.marks()?,
+        |marks: &[Mark]| {
+            let open = unread(&all, marks);
+            let (sentence, pick) = open.first()?;
+            let mark = |would_cite| Mark {
                 sentence: (*sentence).to_owned(),
                 node: pick.node.clone(),
                 span: pick.span.clone(),
                 would_cite,
-            }),
-            None => {
-                marks.pop();
-            }
-        }
-        folder.keep_marks(&marks)?;
-    }
+            };
+            Some(Card {
+                left: open.len(),
+                parts: vec![
+                    ("SENTENCE".to_owned(), (*sentence).to_owned()),
+                    (format!("PASSAGE, from {}", pick.node), pick.span.clone()),
+                ],
+                question: "Would you cite it?",
+                yes: mark(true),
+                no: mark(false),
+            })
+        },
+        |marks| folder.keep_marks(marks),
+        input,
+        &mut output,
+    )
 }
 
 fn wrapped(text: &str) -> String {

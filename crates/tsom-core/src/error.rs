@@ -138,6 +138,22 @@ pub enum Error {
     #[error("there is no suggestion: {0}")]
     NoSuggestion(#[from] crate::NoAnswer),
 
+    #[error("the wording was not checked: {0}")]
+    NotChecked(crate::NoAnswer),
+
+    #[error("the sentence cites nothing, so there is nothing to hold its wording to")]
+    NothingCited,
+
+    #[error(
+        "`.yidam/private-paths` keeps the node `{0}` private, or tsom cannot tell whether it does. Nothing was sent, because a warning needs every node that the sentence cites"
+    )]
+    PrivateNode(String),
+
+    #[error(
+        "tsom could not read the words that the sentence cites from `{0}`. Nothing was sent, because a warning needs every node that the sentence cites"
+    )]
+    NodeNotRead(String),
+
     #[error("yidam says that the check failed, and its report holds no error that tsom can read")]
     Unexplained,
 }

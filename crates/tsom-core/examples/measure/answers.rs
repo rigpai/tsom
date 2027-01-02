@@ -8,6 +8,11 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::wording::{Change, Checked, Opinion, Ruling};
+
+/// The models whose answers a folder can hold.
+const MODELS: [&str; 3] = ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5-6"];
+
 /// The questions that the bar asks of each claim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -139,10 +144,14 @@ impl Answers {
 
     /// The time that half of the answers took less than.
     pub fn middle_time(&self) -> Option<u64> {
-        let mut times: Vec<u64> = self.answers.iter().map(|one| one.milliseconds).collect();
-        times.sort_unstable();
-        times.get(times.len() / 2).copied()
+        middle(self.answers.iter().map(|one| one.milliseconds).collect())
     }
+}
+
+/// The time that half of `times` are less than.
+pub fn middle(mut times: Vec<u64>) -> Option<u64> {
+    times.sort_unstable();
+    times.get(times.len() / 2).copied()
 }
 
 /// The folder that holds the answers and the marks. Both hold text of the corpus.
@@ -177,14 +186,55 @@ impl Folder {
     }
 
     pub fn all_answers(&self) -> Result<Vec<Answers>, Box<dyn Error>> {
+        self.of_each(|model| self.answers(model))
+    }
+
+    fn of_each<T>(
+        &self,
+        read: impl Fn(&str) -> Result<Option<T>, Box<dyn Error>>,
+    ) -> Result<Vec<T>, Box<dyn Error>> {
         let mut all = Vec::new();
-        for model in ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5-6"] {
-            all.extend(self.answers(model)?);
+        for model in MODELS {
+            all.extend(read(model)?);
         }
         if all.is_empty() {
             return Err(format!("{} holds no answers", self.0.display()).into());
         }
         Ok(all)
+    }
+
+    /// The claims with one change each, which Claude drafted.
+    pub fn changes(&self) -> Result<Vec<Change>, Box<dyn Error>> {
+        let changes = self.read("changes.json")?;
+        changes.ok_or_else(|| format!("{} holds no changes.json", self.0.display()).into())
+    }
+
+    pub fn rulings(&self) -> Result<Vec<Ruling>, Box<dyn Error>> {
+        Ok(self.read("rulings.json")?.unwrap_or_default())
+    }
+
+    pub fn keep_rulings(&self, rulings: &[Ruling]) -> Result<(), Box<dyn Error>> {
+        self.write("rulings.json", &rulings)
+    }
+
+    pub fn checked(&self, model: &str) -> Result<Option<Checked>, Box<dyn Error>> {
+        self.read(&format!("wording-{model}.json"))
+    }
+
+    pub fn all_checked(&self) -> Result<Vec<Checked>, Box<dyn Error>> {
+        self.of_each(|model| self.checked(model))
+    }
+
+    pub fn keep_checked(&self, checked: &Checked) -> Result<(), Box<dyn Error>> {
+        self.write(&format!("wording-{}.json", checked.model), checked)
+    }
+
+    pub fn opinions(&self) -> Result<Vec<Opinion>, Box<dyn Error>> {
+        Ok(self.read("opinions.json")?.unwrap_or_default())
+    }
+
+    pub fn keep_opinions(&self, opinions: &[Opinion]) -> Result<(), Box<dyn Error>> {
+        self.write("opinions.json", &opinions)
     }
 
     pub fn keep_answers(&self, answers: &Answers) -> Result<(), Box<dyn Error>> {

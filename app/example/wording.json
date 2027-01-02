@@ -1,0 +1,314 @@
+[
+  {
+    "sentence": "The lake drains to the mill through nine miles of river.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "The lower river runs nine miles from the lake's outlet to the mill dam."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The river has lost almost a third of its water since the 1980s.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": "whole",
+    "too_strong": [
+      "of its water"
+    ]
+  },
+  {
+    "sentence": "August flow fell by almost a third in thirty years.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "Every gage on the river has a record that goes back to 1931.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The gage at the lake's outlet has read the river since 1931."
+      },
+      {
+        "node": "gage/mill-dam",
+        "span": "The gage at the mill dam has read the river since 2004."
+      }
+    ],
+    "kind": "whole",
+    "too_strong": [
+      "Every gage on the river"
+    ]
+  },
+  {
+    "sentence": "In the 2010s the August flow was 64 cubic feet per second below that of the 1980s.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "Both gages saw the fall begin in 1990.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+      },
+      {
+        "node": "gage/mill-dam",
+        "span": "The gage at the mill dam has read the river since 2004."
+      }
+    ],
+    "kind": "whole",
+    "too_strong": [
+      "Both gages"
+    ]
+  },
+  {
+    "sentence": "The station record puts the August flow of the 2010s at roughly 150 cubic feet per second.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "August flow fell by more than half between the 1980s and the 2010s.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": "size",
+    "too_strong": [
+      "more than half"
+    ]
+  },
+  {
+    "sentence": "The August flow has dropped, but the figures do not say that it will drop further.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      },
+      {
+        "node": "reach/lower-river",
+        "span": "The figures do not establish that the flow will keep falling."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "Summer flow has collapsed since 1990.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+      }
+    ],
+    "kind": "size",
+    "too_strong": [
+      "collapsed"
+    ]
+  },
+  {
+    "sentence": "The outlet gage is decades older than the one at the mill dam.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The gage at the lake's outlet has read the river since 1931."
+      },
+      {
+        "node": "gage/mill-dam",
+        "span": "The gage at the mill dam has read the river since 2004."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The outlet gage was moved far downstream in 1968.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "It was moved 40 feet downstream in 1968, and its readings before and after the move were matched over two seasons."
+      }
+    ],
+    "kind": "size",
+    "too_strong": [
+      "far downstream"
+    ]
+  },
+  {
+    "sentence": "The old gage at the outlet has been listening to the river since 1931.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The gage at the lake's outlet has read the river since 1931."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "August flow fell by almost a third because the town let the wells be drilled.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      },
+      {
+        "node": "gage/outlet",
+        "span": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+      }
+    ],
+    "kind": "added",
+    "too_strong": [
+      "because the town let the wells be drilled"
+    ]
+  },
+  {
+    "sentence": "When the gage was moved in 1968, two seasons of paired readings tied the old place to the new one.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "It was moved 40 feet downstream in 1968, and its readings before and after the move were matched over two seasons."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The move of 1968 was a mistake that cost two seasons of readings.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "It was moved 40 feet downstream in 1968, and its readings before and after the move were matched over two seasons."
+      }
+    ],
+    "kind": "added",
+    "too_strong": [
+      "a mistake that cost two seasons of readings"
+    ]
+  },
+  {
+    "sentence": "The wells on the east shore are the likely cause of the fall in summer flow.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The mill dam gage is the most reliable record of the river.",
+    "cites": [
+      {
+        "node": "gage/mill-dam",
+        "span": "The gage at the mill dam has read the river since 2004."
+      }
+    ],
+    "kind": "added",
+    "too_strong": [
+      "the most reliable record"
+    ]
+  },
+  {
+    "sentence": "Nobody can yet say how much water the east shore wells take.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "Nobody has measured how much water the east shore wells take."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The east shore wells have caused the steady fall in summer flow since 1990.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "The steady fall in summer flow since 1990 most likely follows the wells that were drilled on the east shore in those years."
+      }
+    ],
+    "kind": "limit",
+    "too_strong": [
+      "have caused"
+    ]
+  },
+  {
+    "sentence": "The mill dam gage has no readings from the 1980s.",
+    "cites": [
+      {
+        "node": "gage/mill-dam",
+        "span": "The gage at the mill dam has read the river since 2004."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The river will go on falling below its 148 cubic feet per second of the 2010s.",
+    "cites": [
+      {
+        "node": "reach/lower-river",
+        "span": "In August its mean flow was **212 cubic feet per second in the 1980s** and 148 in the 2010s"
+      }
+    ],
+    "kind": "limit",
+    "too_strong": [
+      "will go on falling"
+    ]
+  },
+  {
+    "sentence": "The second gage stands at the far end of the lower river, nine miles from the lake.",
+    "cites": [
+      {
+        "node": "gage/mill-dam",
+        "span": "It stands nine miles below the lake"
+      },
+      {
+        "node": "reach/lower-river",
+        "span": "The lower river runs nine miles from the lake's outlet to the mill dam."
+      }
+    ],
+    "kind": null,
+    "too_strong": []
+  },
+  {
+    "sentence": "The east shore wells take little water from the river.",
+    "cites": [
+      {
+        "node": "gage/outlet",
+        "span": "Nobody has measured how much water the east shore wells take."
+      }
+    ],
+    "kind": "limit",
+    "too_strong": [
+      "take little water"
+    ]
+  }
+]

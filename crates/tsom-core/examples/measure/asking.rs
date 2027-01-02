@@ -8,10 +8,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tsom_core::{Asker, Hit, Model, NoAnswer, Spent, Suggestions};
+use tsom_core::{Asker, Hit, Model, NoAnswer, Spent, Suggestions, figures};
 
 use crate::answers::{Answer, Answers, Folder, Pick, Question};
-use crate::claims::{Claim, figures};
+use crate::claims::Claim;
 
 /// How many questions are asked at the same time.
 const AT_ONCE: usize = 4;
@@ -145,8 +145,8 @@ fn left<'a>(
 }
 
 /// What to do with what came back for a question.
-enum Outcome {
-    Keep(Result<Suggestions, NoAnswer>),
+enum Outcome<T> {
+    Keep(Result<T, NoAnswer>),
     /// It says nothing of the model, so the question stays open.
     Open,
     Wait,
@@ -154,10 +154,10 @@ enum Outcome {
     Stop,
 }
 
-fn outcome(answer: Result<Suggestions, tsom_core::Error>) -> Outcome {
+fn outcome<T>(answer: Result<T, tsom_core::Error>) -> Outcome<T> {
     match answer {
         Ok(found) => Outcome::Keep(Ok(found)),
-        Err(tsom_core::Error::NoSuggestion(why)) => match why {
+        Err(tsom_core::Error::NoSuggestion(why) | tsom_core::Error::NotChecked(why)) => match why {
             NoAnswer::Declined | NoAnswer::CutOff | NoAnswer::WrongForm | NoAnswer::TooSlow => {
                 Outcome::Keep(Err(why))
             }
@@ -168,6 +168,113 @@ fn outcome(answer: Result<Suggestions, tsom_core::Error>) -> Outcome {
             NoAnswer::NotReached | NoAnswer::Refused(_) => Outcome::Open,
         },
         Err(_) => Outcome::Open,
+    }
+}
+
+/// What a run cost, and what kept some questions open.
+pub struct Run {
+    spent: Spent,
+    trouble: BTreeSet<String>,
+}
+
+impl Run {
+    /// Says how it went.
+    ///
+    /// # Errors
+    ///
+    /// Returns what kept questions open, so that the command fails.
+    pub fn tell(self, model: Model, answered: usize, all: usize) -> Result<(), Box<dyn Error>> {
+        println!(
+            "{} answered {answered} of {all} questions. This run cost {:.2} dollars.",
+            model.id(),
+            dollars(model, self.spent)
+        );
+        if answered < all {
+            println!("The same command asks the others.");
+        }
+        if !self.trouble.is_empty() {
+            let trouble: Vec<String> = self.trouble.into_iter().collect();
+            return Err(trouble.join("\n").into());
+        }
+        Ok(())
+    }
+}
+
+/// Asks about each item until `limit` dollars are spent.
+///
+/// `ready` gets what an item needs, and is not timed. `one` asks. `keep` gets the answer, how long it took, and what the
+/// run has cost by then.
+pub fn run<I: Sync, G, T>(
+    model: Model,
+    limit: f64,
+    key: &str,
+    items: &[I],
+    ready: impl Fn(&I) -> Result<G, tsom_core::Error> + Sync,
+    one: impl Fn(&Asker, &I, &G) -> Result<T, tsom_core::Error> + Sync,
+    keep: impl Fn(&I, G, Result<T, NoAnswer>, Duration, Spent) -> Result<(), Box<dyn Error>> + Sync,
+) -> Run {
+    let spent = Mutex::new(Spent::default());
+    let is_over = AtomicBool::new(false);
+    let done = AtomicUsize::new(0);
+    let trouble = Mutex::new(BTreeSet::new());
+    let note = |text: String| {
+        lock(&trouble).insert(text);
+    };
+    each(items, |item| {
+        let may_go_on =
+            || !is_over.load(Ordering::Relaxed) && dollars(model, *lock(&spent)) < limit;
+        if !may_go_on() {
+            return;
+        }
+        let ground = match ready(item) {
+            Ok(ground) => ground,
+            Err(error) => return note(error.to_string()),
+        };
+        for _ in 0..=PAUSES {
+            if !may_go_on() {
+                return;
+            }
+            // Only the last try is timed, because the writer would not wait through the others.
+            let start = Instant::now();
+            let asked = Asker::new(key, model).and_then(|asker| {
+                let found = one(&asker, item, &ground);
+                let cost = asker.spent();
+                let mut total = lock(&spent);
+                total.input += cost.input;
+                total.output += cost.output;
+                found
+            });
+            let time = start.elapsed();
+            let why = asked.as_ref().err().map(ToString::to_string);
+            match outcome(asked) {
+                Outcome::Keep(found) => {
+                    let by_then = *lock(&spent);
+                    if let Err(error) = keep(item, ground, found, time, by_then) {
+                        // An answer that cannot be kept is money lost, so no more are asked.
+                        is_over.store(true, Ordering::Relaxed);
+                        note(error.to_string());
+                    }
+                    let done = done.fetch_add(1, Ordering::Relaxed) + 1;
+                    eprintln!(
+                        "{done} of {} questions, {:.2} dollars",
+                        items.len(),
+                        dollars(model, *lock(&spent))
+                    );
+                    return;
+                }
+                Outcome::Wait => thread::sleep(PAUSE),
+                Outcome::Open => return note(why.unwrap_or_default()),
+                Outcome::Stop => {
+                    is_over.store(true, Ordering::Relaxed);
+                    return note(why.unwrap_or_default());
+                }
+            }
+        }
+        note("the provider was busy for too long".to_owned());
+    });
+    Run {
+        spent: spent.into_inner().unwrap_or_else(PoisonError::into_inner),
+        trouble: trouble.into_inner().unwrap_or_else(PoisonError::into_inner),
     }
 }
 
@@ -221,97 +328,31 @@ pub fn ask(
     model.id().clone_into(&mut known.model);
     known.support = claims.len();
     known.nothing = all.len() - claims.len();
-    // What this run costs, and what all runs for this folder did.
-    let spent = Mutex::new(Spent::default());
-    let paid = Mutex::new(Spent {
+    let before = Spent {
         input: known.input,
         output: known.output,
-    });
-    let known = Mutex::new(known);
-    let is_over = AtomicBool::new(false);
-    let done = AtomicUsize::new(0);
-    let trouble = Mutex::new(BTreeSet::new());
-    let note = |text: String| {
-        lock(&trouble).insert(text);
     };
-    each(&left, |(question, claim)| {
-        let may_go_on =
-            || !is_over.load(Ordering::Relaxed) && dollars(model, *lock(&spent)) < limit;
-        if !may_go_on() {
-            return;
-        }
-        let without = match ground(root, *question, claim) {
-            Ok((without, _)) => without,
-            Err(error) => return note(error.to_string()),
-        };
-        for _ in 0..=PAUSES {
-            if !may_go_on() {
-                return;
-            }
-            // Only the last try is timed, because the writer would not wait through the others.
-            let start = Instant::now();
-            let asked = Asker::new(key, model).and_then(|asker| {
-                let found = asker.suggest_without(root, &claim.file, &claim.sentence, &without);
-                let one = asker.spent();
-                // One lock at a time, so that no thread waits for another that waits for it.
-                for total in [&spent, &paid] {
-                    let mut total = lock(total);
-                    total.input += one.input;
-                    total.output += one.output;
-                }
-                found
-            });
-            let time = start.elapsed();
-            let why = asked.as_ref().err().map(ToString::to_string);
-            match outcome(asked) {
-                Outcome::Keep(found) => {
-                    let Spent { input, output } = *lock(&paid);
-                    let kept = {
-                        let mut known = lock(&known);
-                        known.input = known.input.max(input);
-                        known.output = known.output.max(output);
-                        known.answers.push(answer(*question, claim, found, time));
-                        folder.keep_answers(&known)
-                    };
-                    if let Err(error) = kept {
-                        // An answer that cannot be kept is money lost, so no more are asked.
-                        is_over.store(true, Ordering::Relaxed);
-                        note(error.to_string());
-                    }
-                    let done = done.fetch_add(1, Ordering::Relaxed) + 1;
-                    eprintln!(
-                        "{done} of {} questions, {:.2} dollars",
-                        left.len(),
-                        dollars(model, *lock(&spent))
-                    );
-                    return;
-                }
-                Outcome::Wait => thread::sleep(PAUSE),
-                Outcome::Open => return note(why.unwrap_or_default()),
-                Outcome::Stop => {
-                    is_over.store(true, Ordering::Relaxed);
-                    return note(why.unwrap_or_default());
-                }
-            }
-        }
-        note("the provider was busy for too long".to_owned());
-    });
-    let known = known.into_inner().unwrap_or_else(PoisonError::into_inner);
-    println!(
-        "{} answered {} of {} questions. This run cost {:.2} dollars.",
-        model.id(),
-        known.answers.len(),
-        all.len(),
-        dollars(model, *lock(&spent))
+    let known = Mutex::new(known);
+    let run = run(
+        model,
+        limit,
+        key,
+        &left,
+        |(question, claim)| Ok(ground(root, *question, claim)?.0),
+        |asker, (_, claim), without| {
+            asker.suggest_without(root, &claim.file, &claim.sentence, without)
+        },
+        |(question, claim), _, found, time, spent| {
+            let mut known = lock(&known);
+            // Answers can come here in another order than they were paid for.
+            known.input = known.input.max(before.input + spent.input);
+            known.output = known.output.max(before.output + spent.output);
+            known.answers.push(answer(*question, claim, found, time));
+            folder.keep_answers(&known)
+        },
     );
-    if known.answers.len() < all.len() {
-        println!("The same command asks the others, and keeps these.");
-    }
-    let trouble = trouble.into_inner().unwrap_or_else(PoisonError::into_inner);
-    if !trouble.is_empty() {
-        return Err(trouble.into_iter().collect::<Vec<_>>().join("\n").into());
-    }
-    Ok(())
+    let answered = lock(&known).answers.len();
+    run.tell(model, answered, all.len())
 }
 
 #[cfg(test)]
@@ -377,7 +418,7 @@ mod tests {
 
     #[test]
     fn only_what_the_model_did_counts_against_it() {
-        let of = |why: NoAnswer| outcome(Err(why.into()));
+        let of = |why: NoAnswer| outcome::<()>(Err(why.into()));
         for why in [
             NoAnswer::Declined,
             NoAnswer::CutOff,

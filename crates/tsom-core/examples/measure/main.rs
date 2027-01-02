@@ -8,6 +8,7 @@ mod answers;
 mod asking;
 mod claims;
 mod reading;
+mod wording;
 
 use std::env;
 use std::error::Error;
@@ -27,6 +28,15 @@ Usage: mise run measure <what to do>
   ask <root> <work> <model> <dollars> <folder>   asks a model, and keeps its answers in the folder. It costs money
   read <folder>                                  shows you the picks to judge, and keeps what you say
   result <folder>                                says whether each model passes the bar
+
+And for the wording of a sentence:
+
+  try-wording <model> <dollars>                  asks a model about the sentences of app/example. It costs money
+  rule <root> <work> <folder>                    shows you the changed claims in the folder, and keeps your rulings
+  ask-wording <root> <work> <model> <dollars> <folder>
+                                                 asks a model about each claim, as it is and changed. It costs money
+  read-wording <folder>                          shows you the warnings and the softer sentences to judge
+  result-wording <folder>                        says whether each model passes the bar
 
   <root>     a checkout of a corpus that tsom is set up in
   <work>     a work in its tsom.toml
@@ -52,31 +62,70 @@ fn run(args: &[&str]) -> Result<(), Box<dyn Error>> {
             let root = tsom_core::find_root(Path::new(root))?;
             search(&root, &claims::read(&root, work)?)
         }
-        ["ask", root, work, model, dollars, folder] => {
-            let model = match *model {
-                "opus" => Model::Opus,
-                "sonnet" => Model::Sonnet,
-                "haiku" => Model::Haiku,
-                _ => return Err(USAGE.into()),
-            };
-            let limit: f64 = dollars.parse().map_err(|_| USAGE)?;
-            if !limit.is_finite() {
-                return Err(USAGE.into());
-            }
+        [
+            what @ ("ask" | "ask-wording"),
+            root,
+            work,
+            model,
+            dollars,
+            folder,
+        ] => {
+            let (model, limit) = (model_of(model)?, limit_of(dollars)?);
             let folder = Folder::open(Path::new(folder))?;
             let root = tsom_core::find_root(Path::new(root))?;
             let claims = claims::read(&root, work)?;
-            // Not from the environment, because yidam would get that too.
-            let mut key = String::new();
-            stdin().read_line(&mut key)?;
-            asking::ask(&root, &claims, model, limit, &key, &folder)
+            let ask = if *what == "ask" {
+                asking::ask
+            } else {
+                wording::ask
+            };
+            ask(&root, &claims, model, limit, &key()?, &folder)
         }
+        ["try-wording", model, dollars] => {
+            let (model, limit) = (model_of(model)?, limit_of(dollars)?);
+            wording::try_example(model, limit, &key()?)
+        }
+        ["rule", root, work, folder] => {
+            let folder = Folder::open(Path::new(folder))?;
+            let root = tsom_core::find_root(Path::new(root))?;
+            let claims = claims::read(&root, work)?;
+            wording::rule(&root, &claims, &folder, stdin().lock(), stdout())
+        }
+        ["read-wording", folder] => {
+            wording::read(&Folder::open(Path::new(folder))?, stdin().lock(), stdout())
+        }
+        ["result-wording", folder] => wording::result(&Folder::open(Path::new(folder))?),
         ["read", folder] => {
             reading::read(&Folder::open(Path::new(folder))?, stdin().lock(), stdout())
         }
         ["result", folder] => result(&Folder::open(Path::new(folder))?),
         _ => Err(USAGE.into()),
     }
+}
+
+fn model_of(name: &str) -> Result<Model, Box<dyn Error>> {
+    match name {
+        "opus" => Ok(Model::Opus),
+        "sonnet" => Ok(Model::Sonnet),
+        "haiku" => Ok(Model::Haiku),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn limit_of(dollars: &str) -> Result<f64, Box<dyn Error>> {
+    let limit: f64 = dollars.parse().map_err(|_| USAGE)?;
+    if limit.is_finite() {
+        Ok(limit)
+    } else {
+        Err(USAGE.into())
+    }
+}
+
+/// Not from the environment, because yidam would get that too.
+fn key() -> Result<String, Box<dyn Error>> {
+    let mut key = String::new();
+    stdin().read_line(&mut key)?;
+    Ok(key)
 }
 
 /// What the search finds with no model, and how much text the questions would send.
@@ -246,6 +295,8 @@ mod tests {
     fn a_limit_that_is_no_limit_is_refused() {
         for limit in ["inf", "NaN", "much"] {
             let refused = run(&["ask", ".", "work", "haiku", limit, "folder"]).unwrap_err();
+            assert_eq!(refused.to_string(), USAGE, "{limit}");
+            let refused = run(&["try-wording", "haiku", limit]).unwrap_err();
             assert_eq!(refused.to_string(), USAGE, "{limit}");
         }
     }
