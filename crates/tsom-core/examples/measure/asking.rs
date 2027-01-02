@@ -365,6 +365,7 @@ mod tests {
             line,
             sentence: sentence.to_owned(),
             quotes: vec![("a/one".to_owned(), "the words".to_owned())],
+            rests_on: Vec::new(),
         }
     }
 

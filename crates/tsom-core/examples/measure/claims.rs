@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
 
-use tsom_core::figures;
+use serde::{Deserialize, Serialize};
+use tsom_core::{Cited, figures};
 
 /// One claim that a person cited.
 #[derive(Clone)]
@@ -14,6 +15,33 @@ pub struct Claim {
     pub sentence: String,
     /// Each node that it cites, with the words that it quotes from it.
     pub quotes: Vec<(String, String)>,
+    /// Words that it rests on and does not quote, each with its node. Only a sentence that was written for a trial names
+    /// them.
+    pub rests_on: Vec<(String, String)>,
+}
+
+/// A sentence that was written for a trial, as the folder's `claims.json` holds it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Written {
+    pub sentence: String,
+    pub cites: Vec<Cited>,
+    /// Words of the cited nodes that it does not quote.
+    pub rests_on: Vec<Cited>,
+}
+
+impl Written {
+    /// `line` is its place in the file.
+    pub fn claim(self, line: usize) -> Claim {
+        let pairs = |all: Vec<Cited>| all.into_iter().map(|one| (one.node, flat(&one.span)));
+        Claim {
+            file: "claims.json".to_owned(),
+            line,
+            sentence: self.sentence,
+            quotes: pairs(self.cites).collect(),
+            rests_on: pairs(self.rests_on).collect(),
+        }
+    }
 }
 
 impl Claim {
@@ -65,6 +93,7 @@ pub fn read(root: &Path, work: &str) -> Result<Vec<Claim>, Box<dyn Error>> {
                 line: claim.line,
                 sentence,
                 quotes: quotes.map(|a| (a.node.clone(), flat(&a.span))).collect(),
+                rests_on: Vec::new(),
             });
         }
     }
@@ -81,6 +110,7 @@ mod tests {
             line: 1,
             sentence: text.to_owned(),
             quotes: Vec::new(),
+            rests_on: Vec::new(),
         };
         claim.telling_figures().into_iter().collect()
     }
@@ -106,6 +136,7 @@ mod tests {
             line: 1,
             sentence: String::new(),
             quotes: vec![("a/one".to_owned(), "the bridge fell".to_owned())],
+            rests_on: Vec::new(),
         };
         assert!(claim.is_quoted("a/one", "So the  bridge\nfell in May."));
         assert!(claim.is_quoted("a/one", "bridge fell"));
