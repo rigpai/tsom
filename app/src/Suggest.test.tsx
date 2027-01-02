@@ -191,6 +191,7 @@ it('lets the writer pick other words, or go back', async () => {
 	expect(panel().textContent).toContain('The node refuses');
 	await click('Back to the results');
 	expect(passages()).toHaveLength(2);
+	expect(document.activeElement).toBe(passages()[0]);
 	// A node of yidam's results opens with nothing picked.
 	await act(
 		async () =>
@@ -228,6 +229,7 @@ it('throws a suggestion away when its sentence changes, and sends the new one', 
 	const suggest = await cite();
 	await click('Suggest');
 	expect(passages()).toHaveLength(2);
+	await act(async () => void fireEvent.click(passages()[0] as HTMLElement));
 	await select('nine miles', true);
 	await act(async () => {
 		const clipboardData = {
@@ -241,7 +243,9 @@ it('throws a suggestion away when its sentence changes, and sends the new one', 
 			{ clipboardData },
 		);
 	});
+	await click('Back to the results');
 	expect(passages()).toEqual([]);
+	expect(document.activeElement).toBe(screen.getByRole('searchbox'));
 	expect(panel().textContent).toContain('The sentence has changed since.');
 	await click('Suggest');
 	expect(suggest.mock.calls[1]?.[2]).toBe(SENTENCE.replace('nine', 'ten'));
