@@ -341,6 +341,17 @@ fn is_trial(claims: &[Claim]) -> bool {
     claims.iter().any(|one| one.file == "claims.json")
 }
 
+/// The file that the engine is told a claim stands in. tsom asks only about a file of a work, and a sentence of the trial
+/// stands in none. So it is asked about as if a writer had just put it in the first one.
+fn file_of(root: &Path, claim: &Claim) -> Result<String, Box<dyn Error>> {
+    if !is_trial(std::slice::from_ref(claim)) {
+        return Ok(claim.file.clone());
+    }
+    let project = tsom_core::open_project(root)?;
+    let first = project.works.iter().flat_map(|work| &work.files).next();
+    Ok(first.ok_or("tsom.toml names no file")?.file.clone())
+}
+
 /// All that one model said of the wording.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Checked {
@@ -826,12 +837,17 @@ pub fn ask(
         output: known.output,
     };
     let known = Mutex::new(known);
+    let files: Vec<String> = left
+        .iter()
+        .map(|one| file_of(root, one.claim))
+        .collect::<Result<_, _>>()?;
+    let left: Vec<(&Question, String)> = left.into_iter().zip(files).collect();
     let run = asking::run(
         model,
         limit,
         key,
         &left,
-        |one| {
+        |(one, _)| {
             let quotes = one.claim.quotes.iter();
             quotes
                 .map(|(node, span)| {
@@ -840,8 +856,8 @@ pub fn ask(
                 })
                 .collect::<Result<Vec<_>, tsom_core::Error>>()
         },
-        |asker, one, _| asker.check_wording(root, &one.claim.file, one.text(), &cited(one.claim)),
-        |one, evidence, found, time, spent| {
+        |asker, (one, file), _| asker.check_wording(root, file, one.text(), &cited(one.claim)),
+        |(one, _), evidence, found, time, spent| {
             let (found, failed) = match found {
                 Ok(found) => (Some(found), None),
                 Err(why) => (None, Some(why.to_string())),
@@ -1310,6 +1326,16 @@ mod tests {
                 "{said}: {faults:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_sentence_of_the_trial_is_asked_about_as_if_it_stood_in_a_work() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+        let file = file_of(&root, &written().claim(1)).unwrap();
+        let project = tsom_core::open_project(&root).unwrap();
+        let files = project.works.iter().flat_map(|work| &work.files);
+        assert!(files.map(|one| &one.file).any(|one| *one == file), "{file}");
+        assert_eq!(file_of(&root, &claim("One.")).unwrap(), "a.yml");
     }
 
     #[test]
