@@ -815,7 +815,8 @@ from 152 claims to 153, and 94 failed both before and after.
 **The plan for 3.4** (Status: accepted)
 
 3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault. "A node that is too
-long" settles it. "How a warning looks in the panel", below, is the plan for 3.4b.
+long" settles it. "How a warning looks in the panel", below, is the plan for 3.4b. 3.4b is built, and its trial in the
+macOS app is still to come.
 
 *What changes in the design*
 
@@ -1062,6 +1063,7 @@ found and above the cited nodes. So the writer reads the warning right above the
 - **A warning does not look like a finding of yidam.** It has no color of failure, no severity and no standing. The line
   below it says: "This is a model's opinion. yidam does not check the wording."
 - The words are marked by more than color, and only in the panel. A mark on the page would look like a failed check.
+- With an answer on the screen the button goes, so that nobody pays twice for the same words.
 - **An answer belongs to the words and the nodes that were sent.** When the sentence has other words, the panel says
   that it has changed, and hides the answer. When an undo brings the words back, the answer comes back too, and costs
   nothing.

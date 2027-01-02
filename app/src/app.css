@@ -511,8 +511,18 @@ a:hover {
 	display: grid;
 	gap: var(--space-3);
 }
-.app-suggest p {
+.app-suggest p,
+.app-wording > * {
 	margin: 0;
+}
+/* A model's opinion. The bundle's mark for a match is red, and here that would look like a failed check. */
+.app-too-strong {
+	background: none;
+	color: inherit;
+	font-weight: var(--weight-semibold);
+	text-decoration: underline;
+	text-decoration-thickness: var(--border-thick);
+	text-underline-offset: 0.2em;
 }
 .app-suggested {
 	font: var(--text-sm) / var(--leading-relaxed) var(--font-serif);

@@ -2,8 +2,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import logo from '../../vendor/tsom/design/assets/logo.svg?no-inline';
 import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
 import { Button, Dialog, Toast } from '../../vendor/tsom/design/index.js';
+import { useAlone } from './asking.ts';
 import { CitePanel, type Citing, type OnAnswer } from './Citing.tsx';
-import { Editor, type Writing } from './Editor.tsx';
+import { Editor, type InHand, type Writing } from './Editor.tsx';
 import { EvidencePanel, FindingView, SavedAnchor } from './EvidencePanel.tsx';
 import type {
 	CheckReport,
@@ -18,6 +19,7 @@ import { Outline } from './Outline.tsx';
 import { SuggestionsDialog } from './Suggestions.tsx';
 import { useBarHeight } from './useBarHeight.ts';
 import { findingsOfFile, verdictsOf } from './verdicts.ts';
+import { useWordings, WordingPart } from './Wording.tsx';
 
 export function App({ engine }: { engine: Engine }) {
 	const [project, setProject] = useState<Project | null>(null);
@@ -34,7 +36,17 @@ export function App({ engine }: { engine: Engine }) {
 	const [citing, setCiting] = useState<Citing | null>(null);
 	/** The words to cite, as the page has them now. */
 	const [aimed, setAimed] = useState<string | null>(null);
+	/** The sentence of the claim in hand, as the page has it now. */
+	const [inHand, setInHand] = useState<InHand | null>(null);
 	const [isSettingUp, setSettingUp] = useState(false);
+	const alone = useAlone();
+	const wordings = useWordings({
+		engine,
+		root: project?.root ?? '',
+		file: file ?? '',
+		alone,
+		onSetUp: () => setSettingUp(true),
+	});
 	/** What the writer asked for, and would lose their changes by. */
 	const [waiting, setWaiting] = useState<(() => void) | null>(null);
 
@@ -86,6 +98,8 @@ export function App({ engine }: { engine: Engine }) {
 		setFile(next);
 		setSelected(null);
 		setCiting(null);
+		setInHand(null);
+		wordings.forget();
 		void askDocument(() => engine.readDocument(root, next));
 		window.scrollTo(0, 0);
 	}
@@ -116,6 +130,7 @@ export function App({ engine }: { engine: Engine }) {
 	async function checkAgain({ root }: Project) {
 		setProblem(null);
 		setTurn(turn + 1);
+		wordings.forget();
 		void askReport(() => engine.check(root), true);
 		// What the writer typed stays. A save tells them if the file has changed below it.
 		if (file !== null && !isDirty) {
@@ -162,6 +177,13 @@ export function App({ engine }: { engine: Engine }) {
 	const checked = report.state === 'ready' ? report.value : null;
 	const verdicts =
 		text !== null && checked !== null ? verdictsOf(checked, text) : null;
+	const claims = text?.claims ?? [];
+	const cited = inHand?.claims.flatMap((claim) => claims[claim] ?? []) ?? [];
+	// With a part of the evidence missing, a warning would mean little.
+	const canCheck =
+		cited.length > 0 &&
+		cited.at(-1) === claims[selected ?? -1] &&
+		cited.every(({ anchors, broken }) => anchors.length > 0 && !broken);
 	return (
 		<div className="ds-page">
 			<Masthead>
@@ -237,6 +259,7 @@ export function App({ engine }: { engine: Engine }) {
 							onSave={() => void save()}
 							onCite={(words) => setCiting({ kind: 'searching', words })}
 							onAimed={setAimed}
+							onInHand={setInHand}
 							write={(version, changes) =>
 								engine.save(project.root, text.file, version, changes)
 							}
@@ -254,12 +277,29 @@ export function App({ engine }: { engine: Engine }) {
 					<EvidencePanel
 						engine={engine}
 						root={project.root}
-						claims={text?.claims ?? []}
+						claims={claims}
 						verdicts={verdicts}
 						selected={selected}
 						turn={turn}
 						onSelect={stepThroughEvidence}
 						onAnswer={text?.locked === null ? answer : null}
+						wording={
+							inHand !== null &&
+							canCheck && (
+								<WordingPart
+									wordings={wordings}
+									one={{
+										words: inHand.words,
+										cited: cited
+											.flatMap(({ anchors }) => anchors)
+											.map(({ node, span }) => ({ node, span })),
+									}}
+									isDirty={isDirty}
+									canBecome={inHand.canBecome}
+									onUse={(softer) => void writing.current?.reword(softer)}
+								/>
+							)
+						}
 					/>
 				) : (
 					<CitePanel
@@ -269,6 +309,7 @@ export function App({ engine }: { engine: Engine }) {
 						file={file ?? ''}
 						citing={citing}
 						sentence={aimed}
+						alone={alone}
 						onSetUp={() => setSettingUp(true)}
 						onCite={({ node, span, refusals }, isQuoted) => {
 							const place = writing.current?.cite(node, span, isQuoted);

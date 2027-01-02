@@ -14,6 +14,7 @@ import { Editing } from './editing.ts';
 import type { Answer, Change, ManuscriptDocument } from './engine.ts';
 import { KeptBlock, type Reading } from './Kept.tsx';
 import type { Kept } from './page.ts';
+import { editsFor, passageInHand } from './rewording.ts';
 import { Toolbar } from './Toolbar.tsx';
 
 /** What the rest of the app may ask of the page. */
@@ -24,7 +25,19 @@ export interface Writing {
 	cite(node: string, span: string, isQuoted: boolean): Place | null;
 	/** Puts an answer below an anchor of the page. It says whether the anchor is still there. */
 	answer(place: Place, answer: Omit<Answer, 'line'>): boolean;
+	/** Makes the sentence in hand into these words. It says whether it could. */
+	reword(softer: string): boolean;
 	stopCiting(): void;
+}
+
+/** The sentence of the claim in hand, as the page has it now. */
+export interface InHand {
+	/** The words that the claim's footnote supports. */
+	words: string;
+	/** The claims of the sentence up to the one in hand, by their place in the document's claims. */
+	claims: number[];
+	/** Whether the page can make the sentence into these words, and lose no footnote and no emphasis. */
+	canBecome: (softer: string) => boolean;
 }
 
 interface EditorProps extends Reading {
@@ -36,6 +49,8 @@ interface EditorProps extends Reading {
 	onCite: (words: string) => void;
 	/** Takes the words to cite each time that they change on the page. `null` when there are none. */
 	onAimed: (words: string | null) => void;
+	/** Takes the sentence in hand each time that it changes. `null` when the writer cannot edit it. */
+	onInHand: (sentence: InHand | null) => void;
 	/** Writes the changes to this version of the document. */
 	write: (version: string, changes: Change[]) => Promise<ManuscriptDocument>;
 	/** Takes the document as it is after a save, and where the claim in hand went. */
@@ -95,12 +110,40 @@ export function Editor(props: EditorProps) {
 		state === null || target === null ? null : wordsIn(state.doc, target);
 	useEffect(() => latest.current.onAimed(aimed), [aimed]);
 
+	const passage =
+		state === null || document.locked !== null ? null : passageInHand(state);
+	// The same sentence can move on the page, and it can get emphasis and keep its words.
+	const look =
+		state === null || passage === null
+			? null
+			: JSON.stringify([
+					passage.claims,
+					state.doc.slice(passage.from, passage.to).toJSON(),
+				]);
+	const now = useRef({ state, passage });
+	useLayoutEffect(() => {
+		now.current = { state, passage };
+	});
+	useEffect(() => {
+		const { state: page, passage: here } = now.current;
+		latest.current.onInHand(
+			look === null || page === null || here === null
+				? null
+				: {
+						words: wordsIn(page.doc, here),
+						claims: here.claims,
+						canBecome: (softer) => editsFor(page.doc, here, softer) !== null,
+					},
+		);
+	}, [look]);
+
 	useImperativeHandle(
 		props.ref,
 		() => ({
 			save: async () => current.current?.save(),
 			cite: (...anchor) => current.current?.cite(...anchor) ?? null,
 			answer: (...answer) => current.current?.answer(...answer) ?? false,
+			reword: (softer) => current.current?.reword(softer) ?? false,
 			stopCiting: () => current.current?.stopCiting(),
 		}),
 		[],
