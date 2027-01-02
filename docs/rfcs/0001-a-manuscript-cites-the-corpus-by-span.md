@@ -626,10 +626,16 @@ entries of a whole node, and not of one passage, so the panel says that the pass
 **How the app is built**
 
 - A command in `app/src-tauri` only passes a call to the engine, and it never holds up the window.
-- The app uses the vendored tsom bundle for its layout, type and controls. The bundle's `EvidencePanel` takes one anchor
-  and one refusal, with no answer, tier or finding. Its page style is for sentences that are buttons, and not for text
-  that a person edits. The app builds its own panel from the bundle's parts. What it needed goes to `rigpai/design` as a
-  list afterwards.
+- The app uses the vendored tsom bundle for its layout, type and controls. Its page style is for sentences that are
+  buttons, and not for text that a person edits.
+- The Evidence and Cite panels are built from the bundle's parts, which v0.10.0 added: `EvidenceQuote`,
+  `EvidenceRefusal`, `EvidenceAnswer`, `EvidenceFinding`, `EvidenceSource`, `FactList` and `StandingMarker`. Only
+  yidam's standing is a `StandingMarker`. The tier and an anchor's tag are not standings, so each is a plain `Badge`.
+- The frame of both panels is the app's own. Since v0.10.0 the bundle's `EvidencePanel` takes any parts as children. But
+  its heading is always "Evidence", and it has no place for the buttons beside the heading. It also takes no class or
+  ref, and the app needs them to keep the panel in sight and to move the writer to it.
+- Picking words is the app's own too. The bundle's `PassagePicker` picks one whole passage from a list. The writer here
+  picks sentences that stand side by side.
 - ProseMirror holds the page in 2.4. It was tried first under the app's content policy, in the web view of macOS and of
   Linux (WebKitGTK 2.52). Typing, formatting, undo and paste worked in both, and the policy blocked nothing of it.
 - Citing was tried in 2.5 on the affordability corpus, with yidam 0.39.0. A search of its 1,599 nodes took 0.7 seconds,
@@ -639,7 +645,7 @@ entries of a whole node, and not of one passage, so the panel says that the pass
 - yidam reads a tag as the standing of the words before it. Where a node puts the tag first, yidam can give a picked
   sentence another standing than its author meant. The panel shows yidam's.
 - The toolbar, the questions and the notices are the bundle's `Select`, `Button`, `Tooltip`, `Dialog` and `Toast`. The
-  search and the answer are its `Input` and `Textarea`.
+  search is its `SearchField` and `SearchResults`, and the field for an answer is its `Textarea`.
 - The page gets tests of its own, in the `check:app` task. A recorded project stands in for the engine, so the page can
   be seen and tested in a browser. The project is `app/example`, and it is invented. A test holds the recording to what
   the engine says.

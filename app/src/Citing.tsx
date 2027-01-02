@@ -1,9 +1,12 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
 	Badge,
 	Button,
 	Card,
-	Input,
+	EvidenceQuote,
+	EvidenceRefusal,
+	SearchField,
+	SearchResults,
 	Textarea,
 } from '../../vendor/tsom/design/index.js';
 import type { Place } from './citing.ts';
@@ -96,8 +99,8 @@ export function CitePanel({
 							: 'The anchor is on the page. Save, and yidam checks it.'}
 					</output>
 					<section className="app-part">
-						<p className="app-node">{citing.node}</p>
-						<blockquote className="ts-quote">{citing.span}</blockquote>
+						<div className="app-node">{citing.node}</div>
+						<EvidenceQuote>{citing.span}</EvidenceQuote>
 					</section>
 					{citing.refusals.map((refusal) => (
 						<AnswerForm
@@ -132,39 +135,27 @@ function Finder({
 	useEffect(() => {
 		void ask(() => engine.search(root, words));
 	}, [ask, engine, root, words]);
-	const search = (event: FormEvent) => {
-		event.preventDefault();
-		setOpen(false);
-		void ask(() => engine.search(root, query));
-	};
 	return (
 		<>
-			<blockquote className="app-own app-aimed">{words}</blockquote>
-			<form className="ds-stack" onSubmit={search}>
-				<Input
-					label="Search the corpus"
-					type="search"
-					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-				/>
-				<div className="ds-row">
-					<Button
-						type="submit"
-						variant="ghost"
-						size="sm"
-						disabled={query.trim() === ''}
-					>
-						Search
-					</Button>
-					{isOpen && (
+			<blockquote className="app-aimed">{words}</blockquote>
+			<SearchField
+				label="Search the corpus"
+				value={query}
+				onChange={setQuery}
+				onSearch={(asked) => {
+					setOpen(false);
+					void ask(() => engine.search(root, asked));
+				}}
+			/>
+			{isOpen ? (
+				<>
+					<div className="ds-row">
 						<Button variant="subtle" size="sm" onClick={() => setOpen(false)}>
 							Back to the results
 						</Button>
-					)}
-				</div>
-			</form>
-			{isOpen ? (
-				<NodeView node={node} onCite={onCite} />
+					</div>
+					<NodeView node={node} onCite={onCite} />
+				</>
 			) : (
 				<Results
 					found={found}
@@ -188,35 +179,46 @@ function Results({
 	switch (found.state) {
 		case 'none':
 		case 'loading':
-			return <output className="app-said">Searching.</output>;
+			return <SearchResults state="loading" message="Searching." />;
 		case 'failed':
-			return <p role="alert">The search could not run. {found.reason}</p>;
+			return (
+				<SearchResults
+					state="error"
+					message={`The search could not run. ${found.reason}`}
+				/>
+			);
 		case 'ready': {
 			const { hits, absence, by_words } = found.value;
+			if (hits.length === 0) {
+				return (
+					<SearchResults
+						state="empty"
+						message={`yidam found nothing. ${absence ?? ''}`}
+					/>
+				);
+			}
+			const count = `yidam found ${hits.length} ${hits.length === 1 ? 'node' : 'nodes'}.`;
 			return (
-				<>
-					<output className="app-said">
-						{hits.length === 0
-							? `yidam found nothing. ${absence ?? ''}`
-							: `yidam found ${hits.length} ${hits.length === 1 ? 'node' : 'nodes'}.`}
-						{by_words &&
-							hits.length > 0 &&
-							' It has no index here, so it compared words and not meanings.'}
-					</output>
-					{hits.length > 0 && (
-						<ol className="app-hits" aria-label="Nodes">
-							{hits.map(({ node, label, snippet }) => (
-								<li key={node}>
-									<button type="button" onClick={() => onOpen(node)}>
-										<strong>{label}</strong>
-										<span className="app-node">{node}</span>
-										<span className="app-snippet">{snippet}</span>
-									</button>
-								</li>
-							))}
-						</ol>
-					)}
-				</>
+				<SearchResults
+					state="ready"
+					message={
+						by_words
+							? `${count} It has no index here, so it compared words and not meanings.`
+							: count
+					}
+				>
+					<ol className="app-hits" aria-label="Nodes">
+						{hits.map(({ node, label, snippet }) => (
+							<li key={node}>
+								<button type="button" onClick={() => onOpen(node)}>
+									<strong>{label}</strong>
+									<span className="app-node">{node}</span>
+									<span className="app-snippet">{snippet}</span>
+								</button>
+							</li>
+						))}
+					</ol>
+				</SearchResults>
 			);
 		}
 	}
@@ -382,15 +384,17 @@ function Chosen({
 				)}
 			</div>
 			{refusals.length > 0 && (
-				<div className="app-refusal">
-					<h4>The node refuses</h4>
+				<>
 					{refusals.map((refusal) => (
-						<blockquote key={refusal} className="ts-quote">
+						<EvidenceRefusal
+							key={refusal}
+							label={<PartHeading level={4}>The node refuses</PartHeading>}
+						>
 							{refusal}
-						</blockquote>
+						</EvidenceRefusal>
 					))}
 					<p>A footnote can answer this. A quotation in the text cannot.</p>
-				</div>
+				</>
 			)}
 			<div className="ds-row">
 				<Button size="sm" onClick={() => onCite(span, false)}>
@@ -422,6 +426,20 @@ export function wholeWords(span: string, from: number, to: number): string {
 		: span.slice(first.index, last.index + last[0].length);
 }
 
+/** The label of one of the bundle's parts. The part sets it in `strong`, which cannot hold an `h3`. */
+export const PartHeading = ({
+	level,
+	children,
+}: {
+	level: 3 | 4;
+	children: ReactNode;
+}) => (
+	// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- HTML allows no `h3` or `h4` in a `strong`.
+	<span role="heading" aria-level={level}>
+		{children}
+	</span>
+);
+
 /** A refusal, and the place for the writer's own answer. No model and no page suggests one. */
 export function AnswerForm({
 	refusal,
@@ -444,8 +462,9 @@ export function AnswerForm({
 				setState(onAnswer(answer) ? 'given' : 'gone');
 			}}
 		>
-			<h3>Refusal</h3>
-			<blockquote className="ts-quote">{refusal}</blockquote>
+			<EvidenceRefusal label={<PartHeading level={3}>Refusal</PartHeading>}>
+				{refusal}
+			</EvidenceRefusal>
 			<Textarea
 				label="Your answer"
 				helper="Say why your sentence stands although the node says this."
