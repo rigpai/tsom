@@ -42,8 +42,9 @@ anything in a manuscript.
 **Prose goes stale in silence.** One public artifact ran twenty-six days behind its corpus. An audit of 1,365 statements
 found three false or stale, one of them two hours after it was written.
 
-**The commonest real fault is wording stronger than the source.** Three audit sheets found "overstated" more often than
-a missing citation. No person ruled on them by hand, because finding the passage took too long.
+**The commonest real fault is wording stronger than the source.** Two audits of 80 claims each found 7
+overstated, and 3 that no listed source supports. No person ruled on them by hand, because finding the passage took
+too long.
 
 ## Proposal
 
@@ -808,6 +809,90 @@ from 152 claims to 153, and 94 failed both before and after.
 - The sentence was written for the trial, about something that the corpus was known to hold. So this shows that the
   steps work from end to end. "What Claude Sonnet 5.6 did", below, shows how often a suggestion is good.
 - It says nothing of how the panel serves a sentence that the corpus does not support.
+
+**The plan for 3.4** (Status: proposed)
+
+Nothing here is built. When the owner accepts it, "How the wording is checked", above, changes to match.
+
+*What changes in the design*
+
+- **The request holds the whole of each cited node, and not only the paragraph around the quotation.** People often
+  quote a node's title, and the figure stands in another property. Of the 43 ledger claims that hold figures, the
+  paragraph has none of them for 16. A model that saw only the paragraph would warn about claims that are fair.
+- **A sentence fits when a node that it cites says as much, anywhere in it.** Arithmetic on the node's figures, and fair
+  rounding, fit too. Whether the writer quoted the best words is another question, and 3.4 does not ask it.
+- A node above 40,000 characters is not read whole, as in 3.1. The engine sends the paragraph around the quotation, and
+  the panel says so.
+- **If a cited node is private, or cannot be found, nothing is sent**, and the panel says why. With a part of the
+  evidence missing, a warning would mean little.
+- **The model names the words that go too far, and they must be words of the sentence.** The engine drops a warning that
+  names others. The panel shows those words, and one short reason, marked as the model's.
+- **A softer sentence holds no figure that is not in the sentence or in a cited node.** If it does, the engine drops it
+  and keeps the warning.
+- "Check the wording" shows for a sentence whose anchor is in a footnote. A quotation in the flow is the node's own
+  words, so there is nothing to check. A YAML file is not edited in the app, so it has no button either.
+- The notice must say that this job sends whole nodes. So each writer is asked to agree again.
+
+*The two pieces*
+
+| Piece | What it adds | Done when |
+| --- | --- | --- |
+| 3.4a | **The engine checks the wording, and the measure judges it.** The app does not change. | The measure passes the bar below, or 3.4 stops here. |
+| 3.4b | **The panel shows the warning.** The button, the words that go too far, the reason and the softer sentence. | A writer rewords a real sentence after a warning, and yidam still passes its anchor. |
+
+*The bar*
+
+The measure uses the 58 ledger claims twice: as they are, and with one change that makes each say more than its nodes.
+
+1. **Does it find an overstated sentence?** An answer is good when it warns, and names words that the change made too
+   strong. At least three in four are good: 44 of 58.
+2. **Does it leave a fair sentence alone?** A person reads every warning about a claim as it is. A false warning is one
+   that the person does not agree with. At most 5 of the 58 claims get one, which is fewer than one in ten.
+3. **Is it quick?** Half of the answers take less than ten seconds.
+
+The second number is the stricter one. A writer can live with a check that misses some faults. They stop reading one
+that is often wrong.
+
+**The softer sentence has its own bar.** A person reads the first 20 that the model offers for the changed claims. At
+least 15 say no more than the node, and still make the writer's point. If fewer do, 3.4b shows the warning alone.
+
+*How the changed claims are made*
+
+- **They are made because real ones are few.** Two audits of 80 claims each found 7 that were overstated. Those claims
+  stand in nodes and rest on outside sources, so they cannot be used here. In the ledger's history, only two claims were
+  reworded under the same quotations.
+- **Each claim gets one change, of one of four kinds**, in about equal number. The audits' seven show the first three:
+  a part told as the whole; a size or a degree made greater; a judgement that the node does not make. The fourth is a
+  limit, a doubt or an estimate that is left out. A cause that the node does not state counts as the third.
+- **Claude Opus 5.6 drafts the changes, and a person rules on each one.** The person sees the claim, the change, the
+  words that go too far, and the node's words that show it. A draft that they refuse is written again, once. If that is
+  refused too, the claim leaves the first question, and the bar stays at three in four of those that are left.
+- **All of this is settled before the check is asked about any ledger claim.**
+
+*What keeps the measure honest*
+
+- **The request is not built on the ledger.** It is written and tried on at least 20 sentences about `app/example`.
+  Claude drafts them, and the owner agrees to each. Half are fair, and they are kept in this repository. After the
+  ledger is asked, nothing changes.
+- A request that is improved after that must be measured on other claims.
+- Claude Sonnet 5.6 goes first. If it does not pass, the owner decides whether to ask Claude Opus 5.6.
+- The claims, the changes and the marks stay out of this repository, as in 3.1.
+
+*What the owner does, and what it costs*
+
+- **They read about 110 short items:** 20 example sentences, 58 changes, the warnings about the claims as they are, and
+  20 softer sentences.
+- **The 116 questions cost about 2 dollars** with Claude Sonnet 5.6, as an estimate, and stop at 4. Trying the request
+  on the example costs some cents each time. One check in the app costs 1 to 3 cents.
+
+*What this will not show*
+
+- **A made fault may be easier to find than a real one.** The result says how the check does on these four kinds.
+- Some ledger claims may be overstated as they are. For 10 of the 43 with figures, some figure is in no cited node. So a
+  warning there can be right, and the person's reading decides. Claims that the person agrees are overstated are
+  reported beside the bar. They are the only real faults in it.
+- The ledger's claims are longer than one sentence for 41 of 58. The app sends one sentence.
+- It is one corpus, with one reader. With 58 claims, a result of three in four could be some ten points off either way.
 
 **The bar for 3.1**
 
