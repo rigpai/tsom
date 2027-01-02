@@ -737,21 +737,21 @@ that it cites. Each piece is one pull request.
   beta. 3.1 checks its licenses with `check:deny` before anything is built on it.
 - The engine asks for an answer in a fixed JSON form. It still checks the answer, because a model can stop early,
   decline, or miss the form. Each of these gives "no suggestion" with its reason, and has a test.
-- Claude Opus 5.6 is the first choice. 3.1 measures it beside Claude Sonnet 5.6 and Claude Haiku 5.5, and the cheapest
-  that passes the bar becomes the default. The writer does not choose a model.
+- tsom asks Claude Sonnet 5.6. It is the cheapest model that passes the bar for 3.1, below. The writer does not choose a
+  model.
 - Anthropic says that it [deletes what the API gets within 30
   days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions
   that it lists, and that it [trains no model on it without
-  permission](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). Claude Opus 5.6 needs those 30
-  days, unless Anthropic agrees otherwise. The notice links to those pages and promises no more.
+  permission](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). The notice links to those pages
+  and promises no more.
 - The key is kept in the macOS Keychain, or in the Secret Service on Linux. The page sends it once, and after that
   learns only whether there is one.
 - The tests never ask a model. They read answers written by hand, and the browser example shows the same ones.
 
 **The bar for 3.1**
 
-The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar takes its place, and
-it is settled before another model is asked.
+The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar took its place, and
+was settled before another model was asked.
 
 The measure uses the 58 ledger claims below. People chose their passages before tsom existed. It leaves out hb-96,
 because that corpus marks its manuscripts private. The three picks are the passages that the writer would see.
@@ -779,6 +779,27 @@ because that corpus marks its manuscripts private. The three picks are the passa
   corpus, and copies neither claims, picks nor marks into this repository.
 
 If no model passes, step 3 stops, and the writer cites by search and pick.
+
+**What Claude Sonnet 5.6 did**
+
+On 2 January 2027 the measure asked Claude Sonnet 5.6 the 97 questions. The owner then read 56 picks, without the
+model's name or its reasons, and would cite 37 of them.
+
+| The bar | Claude Sonnet 5.6 | Needed |
+| --- | --- | --- |
+| It finds support that a person would cite | 50 of 58 | 44 |
+| It knows when there is none | 35 of 39 | 26 |
+| Time for half of the answers | 5.9 seconds or less | less than 10 |
+
+- **It passes, so step 3 goes on.** No question failed. The run cost 2.75 dollars, which is about 3 cents for a
+  suggestion. Claude Opus 5.6 was not asked.
+- **It found the words that people chose.** For 21 of the 50 good answers, a pick holds words that the claim quotes. The
+  other 29 rest on the owner's marks.
+- **It says "none".** It did so for 24 of the 39. For 11 more, the owner would cite a pick all the same. Without those
+  marks it would not pass this part.
+- **Where it fell short.** It said "none" for 3 claims that the corpus supports. For 5 claims, the owner would cite none
+  of its picks, and most of those support only a part of a long sentence.
+- **This is one run, over one corpus, with one reader.**
 
 **What Claude Haiku 5.5 did**
 
