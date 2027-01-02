@@ -8,7 +8,15 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.tsx';
-import type { Change, Engine, ManuscriptDocument } from './engine.ts';
+import type {
+	Change,
+	CheckReport,
+	Claim,
+	Engine,
+	Finding,
+	ManuscriptDocument,
+	Verdict,
+} from './engine.ts';
 import { recorded, recordedEngine } from './recorded.ts';
 
 const FILE = 'memo/summer-flow.md';
@@ -839,6 +847,75 @@ describe('a citation', () => {
 		expect(JSON.stringify(asked.saves[0]?.changes)).toContain(
 			'"span":"and\\n148 in the 2010s,"',
 		);
+	});
+
+	it('says what yidam found once it is in the file, and not before', async () => {
+		const finding = {
+			file: memo.file,
+			line: 4,
+			finder: 'yidam',
+			severity: 'error',
+			node: 'reach/lower-river',
+			check: 'derive-unanswered-refusal',
+			message: 'The claim does not answer a refusal.',
+		} as Finding;
+		const report = await recordedEngine.check('');
+		// Another claim with a footnote stands before the new one.
+		const [added, ...others] = edit(3).document.claims as [Claim, Claim];
+		const saves = {
+			...edit(3).document,
+			claims: [others[0], added, ...others.slice(1)],
+		};
+		const verdicts = (findings: Finding[]) => ({
+			...report,
+			verdicts: saves.claims.map((claim, at) => ({
+				...(report.verdicts[0] as Verdict),
+				file: saves.file,
+				claim: at,
+				line: claim.line,
+				standings: claim.anchors.map(() => null),
+				findings:
+					claim === added ? findings : [{ ...finding, message: 'Another.' }],
+			})),
+		});
+		let give: (report: CheckReport) => void = nothing;
+		let checks = 0;
+		await look({
+			check: async () => {
+				checks += 1;
+				return checks === 1
+					? report
+					: new Promise((resolve) => {
+							give = resolve;
+						});
+			},
+			readDocument: async () => (checks > 1 ? saves : memo),
+			save: async () => saves,
+		});
+		await click(/^In August its mean flow/);
+		await click('Cite in a footnote');
+		expect(evidence().textContent).toContain('Save, and yidam checks it.');
+		await write('Your answer', 'Half an ans');
+		await click('Save');
+		expect(evidence().textContent).toContain('yidam is checking it.');
+		await act(async () => give(verdicts([finding])));
+		expect(evidence().textContent).toContain('yidam asks for an answer');
+		expect(evidence().textContent).not.toContain('yidam found');
+		expect(evidence().textContent).not.toContain(finding.message);
+		expect(evidence().textContent).not.toContain('Another.');
+		expect(evidence().textContent).not.toContain('is checking');
+		expect(
+			(screen.getByLabelText('Your answer') as HTMLTextAreaElement).value,
+		).toBe('Half an ans');
+		await click('Check again');
+		const drift = { ...finding, check: 'derive-span-drift', message: 'Gone.' };
+		await act(async () => give(verdicts([drift])));
+		expect(evidence().textContent).toContain('yidam found this:');
+		expect(evidence().textContent).toContain('Gone.');
+		expect(evidence().textContent).not.toContain('yidam asks');
+		await click('Check again');
+		await act(async () => give(verdicts([])));
+		expect(evidence().textContent).toContain('yidam found nothing wrong.');
 	});
 
 	it('is one step to undo', async () => {

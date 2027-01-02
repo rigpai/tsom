@@ -601,6 +601,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - When the cited paragraph holds a refusal that the node declares, the panel shows it at once, and the writer can answer
   it there. For an anchor that is in the file, it offers the answer when yidam asks for one. An answer that was given
   can be changed.
+- When the writer saves before they answer, the panel stays open with what they typed, and says that
+  yidam asks for an answer. It shows any other finding on the new anchor in yidam's words.
 - The refusal's words come from the node. yidam's finding gives only the start of them.
 - An answer holds no reference to a source, such as `[@key]`, because the check would read it as one.
 - The engine writes each anchor and answer in one fixed form, with the line breaks that the node has. Before it writes,
