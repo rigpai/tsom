@@ -34,23 +34,29 @@ const AT_ONCE: usize = 4;
 const PAUSE: Duration = Duration::from_secs(20);
 const PAUSES: usize = 30;
 
+/// The longest node for which no request can reach 100,000 tokens. Above that, Claude Haiku 5.5 costs five times as much.
+const LONGEST_CHEAP: usize = 80_000;
+
 /// What a model costs, in dollars for a million tokens in and out. Read in December 2026.
-const fn price(model: Model) -> (f64, f64) {
+const fn price(model: Model, longest: Option<usize>) -> (f64, f64) {
     match model {
         Model::Opus => (4.0, 20.0),
         Model::Sonnet => (2.0, 10.0),
-        // The price of a long request, which is more than most of these cost.
-        Model::Haiku => (0.5, 2.5),
+        Model::Haiku => match longest {
+            // Some requests may be long, so this counts each as if it was.
+            Some(longest) if longest > LONGEST_CHEAP => (0.5, 2.5),
+            _ => (0.1, 0.5),
+        },
     }
 }
 
-fn dollars(model: Model, spent: Spent) -> f64 {
+fn dollars(model: Model, longest: Option<usize>, spent: Spent) -> f64 {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a count of tokens is far below 2^52"
     )]
     let (input, output) = (spent.input as f64, spent.output as f64);
-    let (for_input, for_output) = price(model);
+    let (for_input, for_output) = price(model, longest);
     (input * for_input + output * for_output) / 1_000_000.0
 }
 
@@ -195,7 +201,11 @@ fn search_alone(root: &Path, claims: &[Cited]) -> Result<(), Error> {
         spent.input, spent.output
     );
     for model in [Model::Opus, Model::Sonnet, Model::Haiku] {
-        println!("  {}: {:.2} dollars", model.id(), dollars(model, spent));
+        println!(
+            "  {}: {:.2} dollars",
+            model.id(),
+            dollars(model, None, spent)
+        );
     }
     Ok(())
 }
@@ -235,7 +245,7 @@ fn ask_all(
     let ask = |claim: &Cited, without: &[String]| -> Asked {
         let mut pauses = 0;
         loop {
-            if is_over.load(Ordering::Relaxed) || dollars(model, so_far()) >= limit {
+            if is_over.load(Ordering::Relaxed) || dollars(model, longest, so_far()) >= limit {
                 return None;
             }
             // Only the last try is timed, because the writer would not wait through the others.
@@ -262,7 +272,7 @@ fn ask_all(
         eprintln!(
             "{done} of {} claims, {:.2} dollars",
             claims.len(),
-            dollars(model, so_far())
+            dollars(model, longest, so_far())
         );
         answers
     });
@@ -273,7 +283,7 @@ fn ask_all(
         model.id(),
         spent.input,
         spent.output,
-        dollars(model, spent)
+        dollars(model, longest, spent)
     );
     Ok(())
 }
