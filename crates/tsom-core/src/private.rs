@@ -20,20 +20,23 @@ pub(crate) struct Private {
     paths: Vec<String>,
 }
 
-/// Checks that the project lets a sentence of `file` be sent, and returns what else it keeps private.
-pub(crate) fn may_send(root: &Path, file: &str) -> Result<Private, Error> {
+/// Checks that the project lets a sentence of `file` be sent, and returns what else it keeps private. With no file, it
+/// checks only what holds for every file.
+pub(crate) fn may_send(root: &Path, file: Option<&str>) -> Result<Private, Error> {
     let manifest = Manifest::load(root)?;
     if !manifest.suggestions {
         return Err(Error::SuggestionsOff);
     }
-    if !manifest.files(root)?.contains_key(file) {
+    if let Some(file) = file
+        && !manifest.files(root)?.contains_key(file)
+    {
         return Err(Error::NotInAWork(file.to_owned()));
     }
     let private = Private::load(root)?;
-    if private.holds(file) {
-        return Err(Error::PrivateManuscript(file.to_owned()));
+    match file {
+        Some(file) if private.holds(file) => Err(Error::PrivateManuscript(file.to_owned())),
+        _ => Ok(private),
     }
-    Ok(private)
 }
 
 impl Private {
@@ -184,7 +187,7 @@ mod tests {
     fn a_project_sends_only_what_a_work_names_and_never_when_it_says_no() {
         let root = project("notes/");
         let manifest = |text: &str| fs::write(root.path().join("tsom.toml"), text).unwrap();
-        let ask = |file| may_send(root.path(), file).map(|_| ());
+        let ask = |file| may_send(root.path(), Some(file)).map(|_| ());
         manifest("[work.all]\nfiles = ['Notes/*.md', 'notebook/*.md']\n");
         assert!(ask("notebook/c.md").is_ok());
         assert!(matches!(

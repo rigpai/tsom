@@ -106,7 +106,7 @@ pub enum Error {
     NotReported { path: String },
 
     #[error(
-        "`suggestions = false` in tsom.toml turns suggestions off for this project. Nothing was sent"
+        "`suggestions = false` in tsom.toml turns suggestions off for this project, so nothing is sent"
     )]
     SuggestionsOff,
 
@@ -116,9 +116,24 @@ pub enum Error {
     PrivateManuscript(String),
 
     #[error(
-        "`.yidam/private-paths` cannot be applied: {0}. Nothing was sent, because it may name this text"
+        "`.yidam/private-paths` cannot be applied: {0}. Nothing is sent, because it may name this text"
     )]
     PrivatePaths(String),
+
+    #[error(
+        "you have not agreed that tsom sends anything of this project. Nothing was sent. Choose Suggestions to read what it sends"
+    )]
+    NotAgreed,
+
+    #[error("the notice has no link {0}, and the app opens no other address")]
+    NoLink(usize),
+
+    #[error("{place} does not give tsom its key, or does not take one: {reason}")]
+    KeyStore { place: &'static str, reason: String },
+
+    /// What is wrong with the key, when the writer gave it or tested it, and asked for no suggestion.
+    #[error("{0}")]
+    Key(crate::NoAnswer),
 
     #[error("there is no suggestion: {0}")]
     NoSuggestion(#[from] crate::NoAnswer),

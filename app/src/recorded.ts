@@ -8,6 +8,7 @@ import type {
 	NodeText,
 	Project,
 	Search,
+	Setup,
 } from './engine.ts';
 
 interface Recording {
@@ -25,6 +26,7 @@ interface Recording {
 		changes: Change[];
 		document: ManuscriptDocument;
 	}[];
+	notice: Setup['notice'];
 }
 
 // TypeScript reads each word in a JSON file as any string, so it cannot see that the shapes agree.
@@ -52,6 +54,40 @@ const inOrder = (value: unknown) =>
 		entries.sort();
 		return Object.fromEntries(entries);
 	});
+
+/** Stands in for the consent and the key. It keeps no key that it gets, and it asks no provider. */
+export function pretendSuggestions(): Pick<
+	Engine,
+	'suggestions' | 'agree' | 'keepKey' | 'takeKeyAway' | 'testKey' | 'openLink'
+> {
+	let isAgreed = false;
+	let hasKey = false;
+	return {
+		suggestions: async () => ({
+			notice: recorded.notice,
+			is_agreed: isAgreed,
+			is_off: false,
+			stopped: null,
+			has_key: hasKey,
+			place: 'a stand-in for the system’s store',
+		}),
+		agree: async (_root, next) => {
+			isAgreed = next;
+		},
+		keepKey: async () => {
+			hasKey = true;
+		},
+		takeKeyAway: async () => {
+			hasKey = false;
+		},
+		testKey: async () => {
+			throw new Error('the browser example asks no provider');
+		},
+		openLink: async (at) => {
+			window.open(recorded.notice.links[at]?.address, '_blank', 'noopener');
+		},
+	};
+}
 
 /** Says what the engine said of `app/example`, so that the page works in a browser and in its tests. */
 export const recordedEngine: Engine = {
@@ -88,5 +124,6 @@ export const recordedEngine: Engine = {
 		}
 		return answer.document;
 	},
+	...pretendSuggestions(),
 	holdWindow: async () => {},
 };

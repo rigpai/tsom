@@ -18,6 +18,8 @@ tauri-build = { version = "2.8.1", features = [] }
 [dependencies]
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
+# Only its `open_url`, for the links of the notice. The page cannot reach it.
+tauri-plugin-opener = "2.7.3"
 tsom-core.workspace = true
 
 [lints]

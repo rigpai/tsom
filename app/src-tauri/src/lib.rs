@@ -4,12 +4,15 @@
 //! its own, so the window never waits for it.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::async_runtime::spawn_blocking;
 use tauri::{Manager, State, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tsom_core::{Change, CheckReport, Document, Error, Evidence, NodeText, Project, Search};
+use tsom_core::{
+    Change, CheckReport, Document, Error, Evidence, NodeText, Project, Search, Setup, Suggester,
+};
 
 /// Asks the writer for a folder. `None` when they choose none.
 #[tauri::command]
@@ -60,6 +63,53 @@ async fn save(
     changes: Vec<Change>,
 ) -> Result<Document, String> {
     ask(move || tsom_core::save(&root, &file, &version, &changes)).await
+}
+
+#[tauri::command]
+async fn suggestions(
+    root: PathBuf,
+    file: Option<String>,
+    suggester: State<'_, Arc<Suggester>>,
+) -> Result<Setup, String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.setup(&root, file.as_deref())).await
+}
+
+#[tauri::command]
+async fn agree(
+    root: PathBuf,
+    is_agreed: bool,
+    suggester: State<'_, Arc<Suggester>>,
+) -> Result<(), String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.agree(&root, is_agreed)).await
+}
+
+/// Takes the key from the page. No command gives it back.
+#[tauri::command]
+async fn keep_key(key: String, suggester: State<'_, Arc<Suggester>>) -> Result<(), String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.keep_key(&key)).await
+}
+
+#[tauri::command]
+async fn take_key_away(suggester: State<'_, Arc<Suggester>>) -> Result<(), String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.take_key_away()).await
+}
+
+#[tauri::command]
+async fn test_key(suggester: State<'_, Arc<Suggester>>) -> Result<(), String> {
+    let suggester = suggester.inner().clone();
+    ask(move || suggester.test_key()).await
+}
+
+/// Opens a page that the notice links to, in the writer's own browser. The page names it by its place in the notice, so
+/// it can open no other address.
+#[tauri::command]
+fn open_link(at: usize) -> Result<(), String> {
+    let address = tsom_core::address_of(at).map_err(|error| error.to_string())?;
+    tauri_plugin_opener::open_url(address, None::<&str>).map_err(|error| error.to_string())
 }
 
 /// Whether the page holds words that no file has.
@@ -148,6 +198,11 @@ pub fn run() {
         .manage(Held::default())
         .on_window_event(ask_before_closing)
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let settings = app.path().app_config_dir()?;
+            app.manage(Arc::new(Suggester::new(settings)));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             choose_folder,
             open_project,
@@ -157,6 +212,12 @@ pub fn run() {
             search,
             read_node,
             save,
+            suggestions,
+            agree,
+            keep_key,
+            take_key_away,
+            test_key,
+            open_link,
             hold_window
         ])
         .run(tauri::generate_context!())

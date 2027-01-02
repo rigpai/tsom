@@ -182,6 +182,23 @@ export interface NodeText {
 	passages: Passage[];
 }
 
+/** How suggestions stand in one project. The page learns whether there is a key, and never sees one. */
+export interface Setup {
+	notice: {
+		says: string[];
+		links: { text: string; address: string }[];
+	};
+	/** Whether the writer agreed to this notice for this project. */
+	is_agreed: boolean;
+	/** Whether `tsom.toml` turns suggestions off for everyone. */
+	is_off: boolean;
+	/** Why no sentence of the open document can be sent. */
+	stopped: string | null;
+	has_key: boolean;
+	/** Where the key is kept. */
+	place: string;
+}
+
 /** What the page can ask. Each refusal is a sentence for the writer. */
 export interface Engine {
 	/** `null` when the writer chooses none. */
@@ -200,6 +217,16 @@ export interface Engine {
 		version: string,
 		changes: Change[],
 	): Promise<ManuscriptDocument>;
+	suggestions(root: string, file: string | null): Promise<Setup>;
+	/** Keeps the writer's answer to the notice, for this project. */
+	agree(root: string, isAgreed: boolean): Promise<void>;
+	/** Gives the key to the system's store. Nothing gives it back. */
+	keepKey(key: string): Promise<void>;
+	takeKeyAway(): Promise<void>;
+	/** Asks the provider whether the key works. It sends nothing of the project. */
+	testKey(): Promise<void>;
+	/** Opens a link of the notice in the writer's own browser, by its place there. */
+	openLink(at: number): Promise<void>;
 	/** While the page holds changes that no file has, closing the window asks first. */
 	holdWindow(isHeld: boolean): Promise<void>;
 }
@@ -215,5 +242,11 @@ export const tauriEngine: Engine = {
 	readNode: (root, node) => invoke('read_node', { root, node }),
 	save: (root, file, version, changes) =>
 		invoke('save', { root, file, version, changes }),
+	suggestions: (root, file) => invoke('suggestions', { root, file }),
+	agree: (root, isAgreed) => invoke('agree', { root, isAgreed }),
+	keepKey: (key) => invoke('keep_key', { key }),
+	takeKeyAway: () => invoke('take_key_away'),
+	testKey: () => invoke('test_key'),
+	openLink: (at) => invoke('open_link', { at }),
 	holdWindow: (isHeld) => invoke('hold_window', { isHeld }),
 };
