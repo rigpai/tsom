@@ -317,6 +317,8 @@ tsom adds nothing here. It offers the block in the editor and runs yidam's check
 `tsom.toml` at the repository's root names each work and each destination:
 
 ```toml
+suggestions = false         # no text here goes to a model. Without this line, a writer may ask one
+
 [work.platform]
 files = ["platform/*.md"]
 
@@ -339,7 +341,8 @@ works = ["platform"]        # the works that go there. Without this line, every 
 - First formats: Markdown, HTML and a JSON feed. Citation styles and PDF come with papers and testimony.
 - The sources list is generated. tsom follows each cited node to its catalog entries, and adds each direct citation.
 - Full bibliographic data goes in a `csl:` block in a catalog entry's frontmatter. yidam's schema allows extra keys.
-- Typography is applied only at render time. A span matches on everything but whitespace, so curly quotes would break it.
+- Typography is applied only at render time. A span matches on everything but whitespace, so curly quotes would break
+  it.
 
 ### 8. The app
 
@@ -412,14 +415,15 @@ standing such a quotation gives, and whether a locator is recorded.
 
 ### 10. A model suggests, a person accepts
 
-When the writer finishes a sentence that makes a claim, the app searches the corpus with `yidam retrieve`. A model reads
-the sentence and the candidate passages, and proposes the passage that supports it.
+The writer asks for a suggestion, and the app never asks a model on its own. yidam searches the corpus with the
+sentence. A model names the nodes that are worth reading, and then the sentences in them that support the writer's. It
+names sentences by number, so every quotation is the node's own words.
 
 - **Nothing is anchored until the writer accepts.** Every anchor is still declared by a person.
 - **The model warns when the wording is stronger than the passage**, and offers a softer sentence. This is the fault the
-  audits found most often.
+  audits found most often. It is a job of its own, so it also works for an anchor that is already there.
 - The model never decides a standing or a tier. yidam does.
-- A suggestion sends the sentence and the candidate passages to the model's provider. A project can turn suggestions
+- A suggestion sends the sentence and passages of the corpus to the model's provider. A project can turn suggestions
   off, and paths listed in `.yidam/private-paths` are never sent.
 - **The first release uses the writer's own API key**, kept in the system's keychain and never in a file or the
   repository. rigpai runs no servers for it.
@@ -514,6 +518,8 @@ word.
     a tag, against 4% to 8% in the other three reference corpora. Their citations are not checked yet. The defect in
     section 5 is a separate matter, and yidam should fix it whatever the answer here. Asked as
     [`rigpai/yidam#3438`](https://github.com/rigpai/yidam/issues/3438).
+16. Whether a sentence may be checked against a source that the corpus keeps, and not only against the node's words. The
+    model would then read pages that no anchor quotes.
 
 ## Build order
 
@@ -521,7 +527,7 @@ word.
    because yidam reads the build folder only when `[derive] paths` names it. The proof is that tsom gives each of
    yidam's findings at the right file and line. It is not that the documents pass, which waits on section 5.
 2. The app opens a folder: the page, the evidence panel, citing by search and pick, and the check. The pieces are below.
-3. Suggestions from a model.
+3. Suggestions from a model. The pieces are below. They go on only if the first one passes its measure.
 4. Projects without git words: sign-in, save, versions, latest sources, review.
 5. What changed, repair, and moving and renaming in the app.
 6. Destinations: preview and publish to Markdown, HTML and a JSON feed.
@@ -549,7 +555,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - In a block that changed, the words that stayed keep their line breaks and their markup. New words add no line break,
   so a line can grow long. The engine never breaks the lines of a paragraph again.
 - The page sends a range of blocks and what stands there now: headings, paragraphs, quotations, rules, and blocks kept
-  as they were. A split, a join, a move and a deletion are all such a change. The page need not say which word was where.
+  as they were. A split, a join, a move and a deletion are all such a change. The page need not say which word was
+  where.
 - A word that the writer types is never markup. The engine escapes as little as it can, so `[open]` stays as typed, and
   yidam still reads it as a tag.
 - Before it writes, the engine reads the new text again. If that is not the document on the page, it writes nothing.
@@ -568,7 +575,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - ProseMirror holds the headings, paragraphs, quotations and rules. Every other block, each anchor in the flow and each
   footnote is one piece: the writer can move, copy or delete it, and cannot type in it.
 - The page compares its blocks with the file's and sends only those that differ. With nothing to send, it saves nothing.
-- After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next one.
+- After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next
+  one.
 - An undo can go back past a save, and it changes the file only at the next save. There is one exception. When a save
   takes a piece that cannot be edited out of the file, the page forgets what came before. It never knew how that piece
   was written, so it could not put it back. Since 2.5 this does not hold for an anchor, or for a footnote of only
@@ -668,3 +676,180 @@ entries of a whole node, and not of one passage, so the panel says that the pass
 
 **Left out of step 2:** editing YAML documents, which the app shows with their evidence; figures; lists and tables;
 git; a model; and fetching a yidam.
+
+### Step 3 in pieces
+
+A model does two jobs. It finds the words that support a sentence, and it warns when a sentence says more than the words
+that it cites. Each piece is one pull request.
+
+| Piece | What it adds | Done when |
+| --- | --- | --- |
+| 3.1 | **The engine asks, and a measure judges it.** The request, the answer and every way that it can fail. `mise run measure` runs it over claims that people already cited. The app does not change. | The measure passes the bar below, or step 3 stops here. |
+| 3.2 | **The key and the writer's consent.** A place to give a key, test it and take it away. A notice of what is sent. A switch for the project. | The app never shows a key again, and none reaches a file or a log. With no consent, nothing is sent. |
+| 3.3 | **Suggest a passage.** In the Cite panel, the model's passages stand above yidam's results. | A writer cites a real sentence from a suggestion, and yidam passes it. |
+| 3.4 | **Check the wording.** For a sentence with an anchor, the panel shows the model's warning and a softer sentence. | The warning finds overstated sentences that it was not built on, and seldom warns about a fair one. The numbers for both are set here before it is built. |
+
+**How a passage is suggested**
+
+1. The writer puts the cursor in a sentence, chooses Cite, and then chooses Suggest.
+2. yidam searches the corpus with the sentence, as in 2.5. The engine keeps the first ten nodes.
+3. The first request holds the sentence and the passage that yidam found in each node. The model names up to three nodes
+   that are worth reading, or none.
+4. The engine reads those nodes whole, and cuts them into numbered sentences, as the panel does.
+5. The second request holds the sentence and the numbered sentences. The model answers with numbers, or with none.
+6. The engine turns the numbers back into the node's words. The writer picks one of them, as in 2.5, or none.
+
+- **The model never writes a quotation.** It answers with numbers, so it cannot change a word or invent one. The engine
+  drops a number that it did not send.
+- **"None" is a good answer.** The panel then says that the model found no support, and shows yidam's results.
+- The model gives one short reason for each passage. The panel marks it as the model's words. It never goes into a file.
+- A suggestion has no standing and no score. yidam gives the standing after the save.
+- A suggestion for a sentence that has changed since is thrown away.
+
+**How the wording is checked**
+
+- The writer asks for it, on a sentence that has an anchor. The request holds the sentence, and the paragraph around
+  each quotation that it cites, with the refusals that the node declares there.
+- The model answers that the sentence fits or that it says more, and names the words that go too far. It can offer a
+  softer sentence.
+- The writer can take the softer sentence. It is then an edit like any other: undo takes it back, and nothing is written
+  until the writer saves. The anchors stay.
+- A warning is never a verdict. It is not counted with the claims that fail, it does not stay after the sentence
+  changes, and `tsom check` never shows one or asks a model.
+
+**What is sent, and when**
+
+- Nothing is sent until the writer chooses Suggest or Check the wording. The app never asks a model on its own.
+- The first time in each project, the app shows what it will send and to whom, and asks. The answer is kept with the
+  app's settings on that computer, and not in the repository.
+- Only the texts named above are sent. No file name, no path, no node's name, and nothing about the writer. The library
+  adds its own version, and the kind of operating system and processor.
+- `suggestions = false` in `tsom.toml` turns both jobs off for everyone who opens the project.
+- `.yidam/private-paths` is read again for each suggestion. A manuscript below one of its paths is never sent, and
+  neither is a node. If the file cannot be read, or a line in it is not a path that tsom can apply, nothing is sent. The
+  panel says which of these it was.
+- **So a corpus whose manuscripts are private gets no suggestions.** One reference corpus lists all of its own there.
+- The engine makes the request, and the page does not. The page's content policy stays as it is.
+
+**The model and the key**
+
+- The first release uses Claude, through Anthropic's own Rust library, pinned to an exact version. The library is in
+  beta. 3.1 checks its licenses with `check:deny` before anything is built on it.
+- The engine asks for an answer in a fixed JSON form. It still checks the answer, because a model can stop early,
+  decline, or miss the form. Each of these gives "no suggestion" with its reason, and has a test.
+- tsom asks Claude Sonnet 5.6. It is the cheapest model that passes the bar for 3.1, below. The writer does not choose a
+  model.
+- Anthropic says that it [deletes what the API gets within 30
+  days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions
+  that it lists, and that it [trains no model on it without
+  permission](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). The notice links to those pages
+  and promises no more.
+- The key is kept in the macOS Keychain, or in the Secret Service on Linux. The page sends it once, and after that
+  learns only whether there is one.
+- The tests never ask a model. They read answers written by hand, and the browser example shows the same ones.
+
+**The bar for 3.1**
+
+The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar took its place, and
+was settled before another model was asked.
+
+The measure uses the 58 ledger claims below. People chose their passages before tsom existed. It leaves out hb-96,
+because that corpus marks its manuscripts private. The three picks are the passages that the writer would see.
+
+1. **Does it find support?** The measure asks about all 58 claims, with the whole corpus. An answer is good when it has
+   a pick that a person would cite for the sentence, alone or beside another. At least 44 answers are good, which is
+   three in four.
+2. **Does it know when there is none?** The measure asks again about the 39 claims that hold a telling figure. This time
+   it takes out every node that the claim cites, and every node that holds one of its telling figures. An answer is good
+   when it is "none", or when it has a pick that a person would cite all the same. At least 26 answers are good, which
+   is two in three.
+3. **Is it quick?** Half of the answers take less than ten seconds.
+
+- **A telling figure** has a decimal, or three digits or more, and is not a year. The measure looks for it in the whole
+  node, and not only in the passage that yidam found. Some nodes hold the same figure by chance, and are taken out too.
+  That does no harm, because the search goes on until it has ten nodes that are left. All 39 claims have them.
+- **A person reads the picks.** The measure does not ask about a pick that holds words of a quotation that the claim
+  uses, from the node that it cites, because a person chose those words already. It lists the other picks for reading.
+  The list names no model and gives no reason, and its order is mixed. A mark is kept, so that no one reads the same
+  pick for the same sentence twice. For Claude Haiku 5.5, the first question would leave 93 picks of 42 claims to read.
+- **Nothing changes after a result.** The bar, the claims and the two requests stay as they are until Claude Sonnet 5.6
+  and Claude Opus 5.6 are judged. A request that is improved on these claims must be measured on other claims.
+- **The cheaper model goes first.** Claude Sonnet 5.6 costs about 3 dollars, and Claude Opus 5.6 about 6. If the first
+  passes, the second is not asked. The measure runs only when the owner asks. It reads the claims from a checkout of the
+  corpus, and copies neither claims, picks nor marks into this repository.
+
+If no model passes, step 3 stops, and the writer cites by search and pick.
+
+**What Claude Sonnet 5.6 did**
+
+On 2 January 2027 the measure asked Claude Sonnet 5.6 the 97 questions. The owner then read 56 picks, without the
+model's name or its reasons, and would cite 37 of them.
+
+| The bar | Claude Sonnet 5.6 | Needed |
+| --- | --- | --- |
+| It finds support that a person would cite | 50 of 58 | 44 |
+| It knows when there is none | 35 of 39 | 26 |
+| Time for half of the answers | 5.9 seconds or less | less than 10 |
+
+- **It passes, so step 3 goes on.** No question failed. The run cost 2.75 dollars, which is about 3 cents for a
+  suggestion. Claude Opus 5.6 was not asked.
+- **It found the words that people chose.** For 21 of the 50 good answers, a pick holds words that the claim quotes. The
+  other 29 rest on the owner's marks.
+- **It says "none".** It did so for 24 of the 39. For 11 more, the owner would cite a pick all the same. Without those
+  marks it would not pass this part.
+- **Where it fell short.** It said "none" for 3 claims that the corpus supports. For 5 claims, the owner would cite none
+  of its picks, and most of those support only a part of a long sentence.
+- **This is one run, over one corpus, with one reader.**
+
+**What Claude Haiku 5.5 did**
+
+On 2 January 2027 the measure asked Claude Haiku 5.5 about the 58 claims, by the first bar. That bar counted only the
+nodes that the claim cites. Its second run took out those nodes and no others.
+
+| The first bar | Claude Haiku 5.5 | Needed |
+| --- | --- | --- |
+| A cited node is among the three picks | 19 of 58 | 44 |
+| With the cited nodes out, the answer is "none" | 3 of 58 | 29 |
+| Time for half of the answers | less than 3.3 seconds | less than 10 |
+
+- **It did not pass.** One of the 116 questions got an answer of the wrong form. The suggestions took 1.56 million
+  tokens in and 31,000 out, which is about 17 cents.
+- **It passed over the right node.** The first three results of the search hold a cited node for 39 claims, and its
+  first request named one for 26. It often named the node that defines a figure, and not the one that states it.
+- **It gave weak picks.** For 8 claims, each of its reasons held a doubt, such as "gives no figure".
+- **It did not find the words.** Its picks held words that the claim quotes for 13 claims. The first three passages of
+  the search do so for 14, with no model, though those passages are longer.
+- **The first bar was wrong in two ways.** This corpus often states one fact in several nodes. Of the 39 claims where no
+  pick was from a cited node, 19 have picks that hold at least half of the claim's figures, and 16 have picks that hold
+  them all. And with the cited nodes out, the picks still hold all the figures of 16 claims, so "none" was not the right
+  answer there.
+- **The new bar does not save it.** With those 19 claims counted as good, Haiku comes to 38, and 44 are needed. A figure
+  is only a sign of support, so this is a rough count, and no person has marked the picks. Haiku is not asked again.
+
+**Measured for this plan**
+
+On 58 claims in the affordability ledger and 10 in the hb-96 dossier, with yidam 0.39.0 and no index. For a claim of
+several paragraphs, the search used the first.
+
+- **Search finds the right node, and puts it first less than half the time.** A node that a person cited is first for 32
+  of 68 claims, in the first five for 54 and in the first ten for 59. Twenty results give 62.
+- **The passage that yidam returns is often not the one that was quoted.** In the ledger, 49 claims had a cited node in
+  the first ten. For only 22 of these did yidam's passage hold a quotation that the claim uses. The others quote a
+  property of the node, such as `counter_account`. This is why the second request reads whole nodes.
+- **Whole nodes are too much for ten.** Ten of them hold 98,000 characters at the median, and up to 410,000. The ten
+  passages, each cut at 4,000, hold 14,000, and three whole nodes 23,000. A node above 40,000 characters is not read
+  whole. The engine sends the passage that yidam found, and the panel says so. Of the 80 ledger quotations, 15 are of
+  such a node, and a higher limit may find more. It would change the request, so it waits until the models are judged.
+- **People quote whole sentences.** Of 144 quotations, 97 are one or more whole sentences, 43 hold part of one, and 4
+  are not in the node as it is now. So a suggestion is whole sentences, and the writer can keep fewer words.
+- **What it costs, as an estimate.** Two requests were put at about 11,000 tokens, and came to 13,800 with Claude Haiku
+  5.5. At the prices of December 2026 that is some 6 cents for a suggestion with Claude Opus 5.6, 3 with Claude Sonnet
+  5.6, and far below 1 with Claude Haiku 5.5.
+- **A small model does not know when to say "none".** Llama 3.1 8B ran on one Mac, with one request for each claim, over
+  ledger claims whose quotation was in the passages sent. It picked a cited node for 9 of 13. With the cited nodes taken
+  out it picked something every time, 11 of 11. This is why the bar counts "none". It is too few claims to judge the
+  model.
+
+**Left out of step 3:** suggestions as the writer types; other providers; a model on the writer's own computer; a second
+passage that says the opposite; a service that rigpai runs; and any text that a model writes into a manuscript, apart
+from a softer sentence that the writer takes.

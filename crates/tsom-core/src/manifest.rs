@@ -35,10 +35,17 @@ impl Reach {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Manifest {
+    /// Whether a writer may ask a model about the words here.
+    #[serde(default = "yes")]
+    pub suggestions: bool,
     #[serde(default)]
     pub work: BTreeMap<String, Work>,
     #[serde(default)]
     destination: BTreeMap<String, Destination>,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize)]

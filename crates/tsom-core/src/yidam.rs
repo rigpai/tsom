@@ -113,6 +113,15 @@ pub(crate) fn show(yidam: &Path, root: &Path, node: &str) -> Result<Shown, Error
     Ok(shown)
 }
 
+/// How much of each node `yidam retrieve` gives.
+#[derive(Clone, Copy)]
+pub(crate) enum Show {
+    /// Some words around those that matched, for a person to look through.
+    Snippet,
+    /// The whole passage that matched.
+    Passage,
+}
+
 /// The part of `yidam retrieve --format json` that tsom reads.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Retrieved {
@@ -127,6 +136,9 @@ pub(crate) struct Retrieved {
 pub(crate) struct Found {
     pub id: String,
     pub label: Option<String>,
+    /// The node's file. Without it, no private path can be told from an open one.
+    #[serde(default)]
+    pub path: String,
     pub text: String,
 }
 
@@ -135,9 +147,20 @@ pub(crate) struct Absence {
     pub message: String,
 }
 
-pub(crate) fn retrieve(yidam: &Path, root: &Path, query: &str) -> Result<Retrieved, Error> {
+pub(crate) fn retrieve(
+    yidam: &Path,
+    root: &Path,
+    query: &str,
+    count: usize,
+    show: Show,
+) -> Result<Retrieved, Error> {
     // After `--`, what the writer looks for is never read as an option.
-    let args = ["--format", "json", "--k", "10", "--", query];
+    let count = count.to_string();
+    let mut args = vec!["--format", "json", "--k", &count];
+    if matches!(show, Show::Passage) {
+        args.extend(["--text", "passage"]);
+    }
+    args.extend(["--", query]);
     let (_, found, _) = ask(yidam, root, "retrieve", &args, &[0])?;
     Ok(found)
 }
