@@ -341,7 +341,8 @@ works = ["platform"]        # the works that go there. Without this line, every 
 - First formats: Markdown, HTML and a JSON feed. Citation styles and PDF come with papers and testimony.
 - The sources list is generated. tsom follows each cited node to its catalog entries, and adds each direct citation.
 - Full bibliographic data goes in a `csl:` block in a catalog entry's frontmatter. yidam's schema allows extra keys.
-- Typography is applied only at render time. A span matches on everything but whitespace, so curly quotes would break it.
+- Typography is applied only at render time. A span matches on everything but whitespace, so curly quotes would break
+  it.
 
 ### 8. The app
 
@@ -554,7 +555,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - In a block that changed, the words that stayed keep their line breaks and their markup. New words add no line break,
   so a line can grow long. The engine never breaks the lines of a paragraph again.
 - The page sends a range of blocks and what stands there now: headings, paragraphs, quotations, rules, and blocks kept
-  as they were. A split, a join, a move and a deletion are all such a change. The page need not say which word was where.
+  as they were. A split, a join, a move and a deletion are all such a change. The page need not say which word was
+  where.
 - A word that the writer types is never markup. The engine escapes as little as it can, so `[open]` stays as typed, and
   yidam still reads it as a tag.
 - Before it writes, the engine reads the new text again. If that is not the document on the page, it writes nothing.
@@ -573,7 +575,8 @@ Each piece is one pull request, and the app is usable after each from the second
 - ProseMirror holds the headings, paragraphs, quotations and rules. Every other block, each anchor in the flow and each
   footnote is one piece: the writer can move, copy or delete it, and cannot type in it.
 - The page compares its blocks with the file's and sends only those that differ. With nothing to send, it saves nothing.
-- After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next one.
+- After a save the page stays as it was, with the writer's place. What they typed during the save waits for the next
+  one.
 - An undo can go back past a save, and it changes the file only at the next save. There is one exception. When a save
   takes a piece that cannot be edited out of the file, the page forgets what came before. It never knew how that piece
   was written, so it could not put it back. Since 2.5 this does not hold for an anchor, or for a footnote of only
@@ -722,9 +725,9 @@ that it cites. Each piece is one pull request.
 - Only the texts named above are sent. No file name, no path, no node's name, and nothing about the writer. The library
   adds its own version, and the kind of operating system and processor.
 - `suggestions = false` in `tsom.toml` turns both jobs off for everyone who opens the project.
-- `.yidam/private-paths` is read before each request. A manuscript below one of its paths is never sent, and neither is
-  a node. If the file cannot be read, or a line in it is not a path that tsom can apply, nothing is sent. The panel says
-  which of these it was.
+- `.yidam/private-paths` is read again for each suggestion. A manuscript below one of its paths is never sent, and
+  neither is a node. If the file cannot be read, or a line in it is not a path that tsom can apply, nothing is sent. The
+  panel says which of these it was.
 - **So a corpus whose manuscripts are private gets no suggestions.** One reference corpus lists all of its own there.
 - The engine makes the request, and the page does not. The page's content policy stays as it is.
 
@@ -745,24 +748,62 @@ that it cites. Each piece is one pull request.
   learns only whether there is one.
 - The tests never ask a model. They read answers written by hand, and the browser example shows the same ones.
 
-**The bar for 3.1**
+**The bar for 3.1** (Status: proposed)
+
+The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar takes its place, and
+it is settled before another model is asked.
 
 The measure uses the 58 ledger claims below. People chose their passages before tsom existed. It leaves out hb-96,
-because that corpus marks its manuscripts private. It runs each claim twice: as it is, and with the cited nodes taken
-out of the search. The three picks are the passages that the writer would see. It reads the claims from a checkout of
-the corpus, and copies none into this repository. It runs only when the owner asks, because it costs money: about 12
-dollars for the three models, as an estimate.
+because that corpus marks its manuscripts private. The three picks are the passages that the writer would see.
 
-- With the nodes in, a cited node is among the model's three picks for at least 44 of the 58. The first three results of
-  the search already hold one for 39. The first ten hold one for 49, which is the most that the model can reach.
-- With the nodes out, the model answers "none" for at least half. A person reads the other picks, because another node
-  may support the claim too.
-- An answer takes less than ten seconds for half of the claims.
+1. **Does it find support?** The measure asks about all 58 claims, with the whole corpus. An answer is good when it has
+   a pick that a person would cite for the sentence, alone or beside another. At least 44 answers are good, which is
+   three in four.
+2. **Does it know when there is none?** The measure asks again about the 39 claims that hold a telling figure. This time
+   it takes out every node that the claim cites, and every node that holds one of its telling figures. An answer is good
+   when it is "none", or when it has a pick that a person would cite all the same. At least 26 answers are good, which
+   is two in three.
+3. **Is it quick?** Half of the answers take less than ten seconds.
 
-It also counts two things that are no part of the bar: how often a pick holds the words that a person quoted, and how
-often the first request named a cited node. In the search's own first ten, 22 passages held words that the claim quotes.
+- **A telling figure** has a decimal, or three digits or more, and is not a year. The measure looks for it in the whole
+  node, and not only in the passage that yidam found. Some nodes hold the same figure by chance, and are taken out too.
+  That does no harm, because the search goes on until it has ten nodes that are left. All 39 claims have them.
+- **A person reads the picks.** The measure does not ask about a pick that holds words of a quotation that the claim
+  uses, from the node that it cites, because a person chose those words already. It lists the other picks for reading.
+  The list names no model and gives no reason, and its order is mixed. A mark is kept, so that no one reads the same
+  pick for the same sentence twice. For Claude Haiku 5.5, the first question would leave 93 picks of 42 claims to read.
+- **Nothing changes after a result.** The bar, the claims and the two requests stay as they are until Claude Sonnet 5.6
+  and Claude Opus 5.6 are judged. A request that is improved on these claims must be measured on other claims.
+- **The cheaper model goes first.** Claude Sonnet 5.6 costs about 3 dollars, and Claude Opus 5.6 about 6. If the first
+  passes, the second is not asked. The measure runs only when the owner asks. It reads the claims from a checkout of the
+  corpus, and copies neither claims, picks nor marks into this repository.
 
 If no model passes, step 3 stops, and the writer cites by search and pick.
+
+**What Claude Haiku 5.5 did**
+
+On 2 January 2027 the measure asked Claude Haiku 5.5 about the 58 claims, by the first bar. That bar counted only the
+nodes that the claim cites. Its second run took out those nodes and no others.
+
+| The first bar | Claude Haiku 5.5 | Needed |
+| --- | --- | --- |
+| A cited node is among the three picks | 19 of 58 | 44 |
+| With the cited nodes out, the answer is "none" | 3 of 58 | 29 |
+| Time for half of the answers | less than 3.3 seconds | less than 10 |
+
+- **It did not pass.** One of the 116 questions got an answer of the wrong form. The suggestions took 1.56 million
+  tokens in and 31,000 out, which is about 17 cents.
+- **It passed over the right node.** The first three results of the search hold a cited node for 39 claims, and its
+  first request named one for 26. It often named the node that defines a figure, and not the one that states it.
+- **It gave weak picks.** For 8 claims, each of its reasons held a doubt, such as "gives no figure".
+- **It did not find the words.** Its picks held words that the claim quotes for 13 claims. The first three passages of
+  the search do so for 14, with no model, though those passages are longer.
+- **The first bar was wrong in two ways.** This corpus often states one fact in several nodes. Of the 39 claims where no
+  pick was from a cited node, 19 have picks that hold at least half of the claim's figures, and 16 have picks that hold
+  them all. And with the cited nodes out, the picks still hold all the figures of 16 claims, so "none" was not the right
+  answer there.
+- **The new bar does not save it.** With those 19 claims counted as good, Haiku comes to 38, and 44 are needed. A figure
+  is only a sign of support, so this is a rough count, and no person has marked the picks. Haiku is not asked again.
 
 **Measured for this plan**
 
@@ -780,13 +821,13 @@ several paragraphs, the search used the first.
   such a node, so 3.1 also tries a higher limit.
 - **People quote whole sentences.** Of 144 quotations, 97 are one or more whole sentences, 43 hold part of one, and 4
   are not in the node as it is now. So a suggestion is whole sentences, and the writer can keep fewer words.
-- **What it costs, as an estimate.** Two requests come to about 11,000 tokens. At the prices of December 2026 that is
-  some 6 cents for a suggestion with Claude Opus 5.6, 3 with Claude Sonnet 5.6, and far below 1 with Claude Haiku 5.5.
-  3.1 measures it.
+- **What it costs, as an estimate.** Two requests were put at about 11,000 tokens, and came to 13,800 with Claude Haiku
+  5.5. At the prices of December 2026 that is some 6 cents for a suggestion with Claude Opus 5.6, 3 with Claude Sonnet
+  5.6, and far below 1 with Claude Haiku 5.5.
 - **A small model does not know when to say "none".** Llama 3.1 8B ran on one Mac, with one request for each claim, over
   ledger claims whose quotation was in the passages sent. It picked a cited node for 9 of 13. With the cited nodes taken
   out it picked something every time, 11 of 11. This is why the bar counts "none". It is too few claims to judge the
-  model, and no Claude model has been tried.
+  model.
 
 **Left out of step 3:** suggestions as the writer types; other providers; a model on the writer's own computer; a second
 passage that says the opposite; a service that rigpai runs; and any text that a model writes into a manuscript, apart
