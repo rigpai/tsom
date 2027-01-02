@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::anchor::flatten;
-use crate::corpus::{paragraphs, refusals_in};
+use crate::corpus::{node_file, paragraphs, refusals_in};
 use crate::figures::figures;
 use crate::private::{Private, may_send};
 use crate::suggest::{LONGEST_REASON, Task};
@@ -178,15 +178,28 @@ fn notes(
         .collect()
 }
 
-/// Returns nothing when no words of the node can be sent.
-fn note(node: &str, content: &str, spans: &[String], longest: usize) -> Option<Note> {
-    let declared = yaml::node(content);
-    // A value of one word is sent too. A node often has its figure in one.
-    let mut parts: Vec<(String, String)> = Vec::new();
-    for (key, text) in &declared.texts {
+/// Each paragraph that a node says, and each short value, with the key that holds it. The check can send all of them.
+///
+/// # Errors
+///
+/// Returns an error when yidam does not give the node.
+pub fn node_parts(root: &Path, node: &str) -> Result<Vec<(String, String)>, Error> {
+    Ok(parts(&yaml::node(&node_file(root, node)?)))
+}
+
+fn parts(node: &yaml::NodeWords) -> Vec<(String, String)> {
+    let mut parts = Vec::new();
+    for (key, text) in &node.texts {
         let paragraphs = paragraphs(text).into_iter();
         parts.extend(paragraphs.map(|one| (flatten(key), flatten(&one))));
     }
+    parts
+}
+
+/// Returns nothing when no words of the node can be sent.
+fn note(node: &str, content: &str, spans: &[String], longest: usize) -> Option<Note> {
+    let declared = yaml::node(content);
+    let mut parts = parts(&declared);
     let words: Vec<&str> = parts.iter().map(|(_, text)| text.as_str()).collect();
     let words = words.join("\n");
     let size: usize = parts.iter().map(|(_, text)| text.chars().count()).sum();
@@ -474,6 +487,12 @@ mod tests {
             assert!(!body.contains(name), "{name}: {body}");
         }
         assert!(body.contains("claude-sonnet-5-6") && body.contains("json_schema"));
+        // The measure shows a person the same words.
+        let parts = node_parts(project.0.path(), "reach/lower").unwrap();
+        assert_eq!(parts.len(), 4);
+        for (key, words) in parts {
+            assert!(sent(&api).contains(&format!("<part name=\"{key}\">\n{words}\n</part>")));
+        }
     }
 
     #[test]

@@ -883,6 +883,9 @@ least 15 say no more than the node, and still make the writer's point. If fewer 
   Claude drafts them, and the owner agrees to each. Half are fair, and they are kept in this repository. After the
   ledger is asked, nothing changes.
 - A request that is improved after that must be measured on other claims.
+- **The person judges by the nodes, and not by the quotation alone.** They see the whole of each cited node that is
+  short. Of a long one they see the quoted paragraphs, the ones beside them, and each that holds a figure of the words
+  to judge. They can open the file for the rest.
 - Claude Sonnet 5.6 goes first. If it does not pass, the owner decides whether to ask Claude Opus 5.6.
 - The claims, the changes and the marks stay out of this repository, as in 3.1.
 

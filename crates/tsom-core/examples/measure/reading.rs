@@ -143,7 +143,13 @@ pub fn read(
     )
 }
 
+/// An empty line in the text stays one.
 fn wrapped(text: &str) -> String {
+    let paragraphs: Vec<String> = text.split("\n\n").map(wrapped_paragraph).collect();
+    paragraphs.join("\n\n")
+}
+
+fn wrapped_paragraph(text: &str) -> String {
     let mut lines = vec![String::new()];
     for word in flat(text).split(' ') {
         let line = lines.last().map_or(0, |line| line.chars().count());

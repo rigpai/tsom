@@ -35,7 +35,7 @@ And for the wording of a sentence:
   rule <root> <work> <folder>                    shows you the changed claims in the folder, and keeps your rulings
   ask-wording <root> <work> <model> <dollars> <folder>
                                                  asks a model about each claim, as it is and changed. It costs money
-  read-wording <folder>                          shows you the warnings and the softer sentences to judge
+  read-wording <root> <folder>                   shows you the warnings and the softer sentences to judge
   result-wording <folder>                        says whether each model passes the bar
 
   <root>     a checkout of a corpus that tsom is set up in
@@ -91,8 +91,11 @@ fn run(args: &[&str]) -> Result<(), Box<dyn Error>> {
             let claims = claims::read(&root, work)?;
             wording::rule(&root, &claims, &folder, stdin().lock(), stdout())
         }
-        ["read-wording", folder] => {
-            wording::read(&Folder::open(Path::new(folder))?, stdin().lock(), stdout())
+        ["read-wording", root, folder] => {
+            let folder = Folder::open(Path::new(folder))?;
+            let root = tsom_core::find_root(Path::new(root))?;
+            let parts = |node: &str| tsom_core::node_parts(&root, node);
+            wording::read(&folder, parts, stdin().lock(), stdout())
         }
         ["result-wording", folder] => wording::result(&Folder::open(Path::new(folder))?),
         ["read", folder] => {

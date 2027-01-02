@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tsom_core::{Asker, Cited, Model, Spent, Wording};
+use tsom_core::{Asker, Cited, Model, Spent, Wording, figures};
 
 use crate::answers::{Folder, middle};
 use crate::asking::{self, lock};
@@ -20,6 +20,9 @@ use crate::reading::{self, Card};
 
 /// The public sentences that the request is tried on.
 const EXAMPLE: &str = include_str!("../../../../app/example/wording.json");
+
+/// The most characters of a node that a person is shown whole.
+const SHOWN_WHOLE: usize = 8_000;
 
 /// How many softer sentences a person reads.
 const SOFTER: usize = 20;
@@ -355,9 +358,42 @@ impl Checked {
     }
 }
 
+/// What a person is shown of a node, and whether that is all of it.
+///
+/// A node can say a thing anywhere. So they see the whole of it, or of a long one the quoted paragraphs, the ones beside
+/// them, and each that holds a telling figure of the words to judge.
+fn shown(parts: &[(String, String)], quoted: &[&str], judged: &str) -> (String, bool) {
+    let size: usize = parts.iter().map(|(_, words)| words.chars().count()).sum();
+    let telling = |text: &str| -> BTreeSet<String> {
+        let figures = figures(text).into_iter();
+        figures
+            .filter_map(|(one, is_telling)| is_telling.then_some(one))
+            .collect()
+    };
+    let judged = telling(judged);
+    let is_quoted = |at: usize| {
+        parts
+            .get(at)
+            .is_some_and(|(_, words)| quoted.contains(&words.as_str()))
+    };
+    let keep = |at: usize| {
+        size <= SHOWN_WHOLE
+            || is_quoted(at)
+            || is_quoted(at + 1)
+            || at.checked_sub(1).is_some_and(is_quoted)
+            || !telling(&parts[at].1).is_disjoint(&judged)
+    };
+    let kept: Vec<String> = (0..parts.len())
+        .filter(|at| keep(*at))
+        .map(|at| format!("{}: {}", parts[at].0, parts[at].1))
+        .collect();
+    (kept.join("\n\n"), kept.len() == parts.len())
+}
+
 /// Shows a person what they decide: the warnings about the claims as they are, and then the softer sentences.
 pub fn read(
     folder: &Folder,
+    parts_of: impl Fn(&str) -> Result<Vec<(String, String)>, tsom_core::Error>,
     input: impl std::io::BufRead,
     mut output: impl std::io::Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -375,6 +411,16 @@ pub fn read(
         let softer = checked.softer().into_iter();
         items.extend(softer.map(|(said, softer)| (What::Softer, said, softer.to_owned())));
     }
+    let mut nodes: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
+    for (node, _) in items.iter().flat_map(|(_, said, _)| &said.evidence) {
+        if !nodes.contains_key(node.as_str()) {
+            nodes.insert(node, parts_of(node)?);
+        }
+    }
+    writeln!(
+        output,
+        "Judge only by the nodes that the sentence cites. They can say it anywhere, in other words, or by arithmetic."
+    )?;
     reading::go(
         folder.opinions()?,
         |opinions: &[Opinion]| {
@@ -406,8 +452,22 @@ pub fn read(
                 let name = format!("WHAT {} SAYS", change.node);
                 parts.push((name, change.shown_by.clone()));
             }
-            for (node, words) in &said.evidence {
-                parts.push((format!("QUOTED FROM {node}"), words.clone()));
+            let cited: BTreeSet<&str> = said
+                .evidence
+                .iter()
+                .map(|(node, _)| node.as_str())
+                .collect();
+            for node in cited {
+                let quotes = said.evidence.iter().filter(|(one, _)| one == node);
+                let quotes: Vec<String> = quotes.map(|(_, words)| flat(words)).collect();
+                let quotes: Vec<&str> = quotes.iter().map(String::as_str).collect();
+                let (text, is_whole) = shown(&nodes[node], &quotes, words);
+                let name = if is_whole {
+                    format!("ALL OF {node}")
+                } else {
+                    format!("PARTS OF {node}. The rest is in .yidam/corpus/{node}.yml")
+                };
+                parts.push((name, text));
             }
             Some(Card {
                 left: open.len(),
@@ -1063,7 +1123,13 @@ mod tests {
         let folder = Folder::open(place.path()).unwrap();
         folder.keep_checked(all).unwrap();
         let mut seen = Vec::new();
-        read(&folder, keys.as_bytes(), &mut seen).unwrap();
+        let parts = |_: &str| {
+            let parts = [("description", "It fell."), ("value", "36.6")];
+            Ok(parts
+                .map(|(key, words)| (key.to_owned(), words.to_owned()))
+                .to_vec())
+        };
+        read(&folder, parts, keys.as_bytes(), &mut seen).unwrap();
         (String::from_utf8(seen).unwrap(), folder.opinions().unwrap())
     }
 
@@ -1082,6 +1148,8 @@ mod tests {
         let (seen, opinions) = typed(&all, &"y\n".repeat(40));
         assert_eq!(opinions.len(), 21);
         assert_eq!(opinions[0].of, What::Warning);
+        // The quotation does not hold the value, and the person sees it.
+        assert!(seen.contains("ALL OF a/one") && seen.contains("value: 36.6"));
         assert!(!seen.contains("Not read.") && !seen.to_lowercase().contains("claude"));
         let bar = Bar::of(&all, &opinions);
         assert_eq!(
@@ -1091,6 +1159,29 @@ mod tests {
         // With a question left to ask, which are the first twenty is not known.
         all.changed += 1;
         assert_eq!(typed(&all, &"y\n".repeat(40)).1.len(), 1);
+    }
+
+    #[test]
+    fn of_a_long_node_a_person_sees_what_is_near_the_quotation_or_has_its_figures() {
+        let mut parts: Vec<(String, String)> = (0..9)
+            .map(|at| ("d".to_owned(), format!("Part {at}.")))
+            .collect();
+        parts[7].1 = "It was 36.60%.".to_owned();
+        let (text, is_whole) = shown(&parts, &["Part 3."], "by 36.6");
+        assert!(is_whole && text.contains("Part 0."));
+        parts[0].1 = "x".repeat(SHOWN_WHOLE);
+        let (text, is_whole) = shown(&parts, &["Part 3."], "by 36.6");
+        assert_eq!(
+            text,
+            "d: Part 2.\n\nd: Part 3.\n\nd: Part 4.\n\nd: It was 36.60%."
+        );
+        assert!(!is_whole);
+        // The first paragraph has none before it.
+        assert!(
+            shown(&parts, &["Part 1."], "")
+                .0
+                .ends_with("d: Part 1.\n\nd: Part 2.")
+        );
     }
 
     #[test]
