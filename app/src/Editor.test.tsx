@@ -6,7 +6,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import type {
 	Change,
@@ -758,6 +758,58 @@ const picked = () =>
 		?.value;
 
 describe('a citation', () => {
+	it('opens Cite at the top on phones and returns to the manuscript on Cancel', async () => {
+		await open();
+		await caret('The lake');
+		const offset = getSelection()?.anchorOffset;
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query === '(width < 48rem)',
+		}));
+		try {
+			await click('Cite');
+			const scroll = vi.mocked(Element.prototype.scrollIntoView);
+			expect(scroll.mock.contexts.at(-1)).toBe(
+				document.getElementById('evidence'),
+			);
+			expect(scroll).toHaveBeenLastCalledWith({ block: 'start' });
+			// A writer can go back to the manuscript and ask again while Cite is open.
+			await caret('The lake');
+			await click('Cite');
+			expect(document.activeElement).toBe(document.getElementById('evidence'));
+			await click('Cancel');
+			expect(document.activeElement).toBe(page());
+			expect(getSelection()?.anchorOffset).toBe(offset);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('returns to the result that opened the node and to the editor after Done', async () => {
+		await look();
+		expect(document.activeElement).toBe(button('Back to the results'));
+		await click('Back to the results');
+		expect(document.activeElement).toBe(button(/^The lower river/));
+		await click(/^The lower river/);
+		await click(/^The lower river runs nine miles/);
+		await click('Cite in a footnote');
+		await click('Done');
+		expect(document.activeElement).toBe(page());
+		expect(saved()).toBe('Not saved');
+	});
+
+	it('renders a preview without turning the source into a link or changing its tags', async () => {
+		await open();
+		await caret('The lake');
+		await click('Cite');
+		const result = button(/^The lower river/);
+		expect(result.querySelector('.app-snippet strong')?.textContent).toBe(
+			'212 cubic feet per second in the 1980s',
+		);
+		expect(result.textContent).toContain('by the station record.');
+		expect(result.textContent).toContain('[verified]');
+		expect(result.querySelector('a')).toBeNull();
+	});
+
 	it('goes into a footnote, and the writer answers what the node refuses', async () => {
 		const asked = await look();
 		expect(aimed()).toBe(SENTENCE);
@@ -1030,8 +1082,9 @@ describe('a citation', () => {
 		expect(searches).toEqual([SENTENCE]);
 		await click('Search');
 		expect(searches).toEqual([SENTENCE, 'zebra']);
-		expect(evidence().textContent).toContain(
-			'yidam found nothing. none of the 3 node(s)',
+		expect(evidence().textContent).toContain('yidam found nothing');
+		expect(evidence().querySelector('details')?.textContent).toContain(
+			'none of the 3 node(s)',
 		);
 		await write('Search the corpus', 'other');
 		await click('Search');

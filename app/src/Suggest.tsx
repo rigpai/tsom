@@ -55,11 +55,13 @@ export function useSuggestions({
 
 /** What a model suggests for the sentence in hand. It has no standing here, because yidam gives that. */
 export function SuggestPart({
+	restore,
 	asked,
 	sentence,
 	onSuggest,
 	onOpen,
 }: {
+	restore: (passage: Suggested, button: HTMLButtonElement | null) => void;
 	asked: Load<Asked>;
 	sentence: string | null;
 	onSuggest: () => void;
@@ -90,7 +92,11 @@ export function SuggestPart({
 								<li
 									key={`${passage.node} ${passage.passage} ${passage.from} ${passage.to}`}
 								>
-									<button type="button" onClick={() => onOpen(passage)}>
+									<button
+										ref={(button) => restore(passage, button)}
+										type="button"
+										onClick={() => onOpen(passage)}
+									>
 										<span className="app-suggested">{flat(passage.span)}</span>
 										<strong>{passage.label ?? passage.node}</strong>
 										<span className="app-node">{passage.node}</span>

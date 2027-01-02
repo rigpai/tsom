@@ -157,7 +157,9 @@ export class Editing {
 	}
 
 	stopCiting() {
-		this.view.dispatch(aimAt(this.view.state.tr, null));
+		// ProseMirror has mapped the selection through any edits and the new marker.
+		this.view.focus();
+		this.view.dispatch(aimAt(this.view.state.tr, null).scrollIntoView());
 	}
 
 	/**

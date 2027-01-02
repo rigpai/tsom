@@ -78,11 +78,15 @@ export function CitePanel({
 	const heading = useId();
 	const isSearching = citing.kind === 'searching';
 	const top = useRef<HTMLDivElement>(null);
-	// The writer asked for this panel, so their place goes with them.
+	// A fresh request can arrive while Cite is open. Saving or answering must keep focus in place.
+	const request = citing.kind === 'searching' ? citing : null;
 	useEffect(() => {
+		const panel = top.current?.parentElement;
+		if (request && panel) panel.scrollTop = 0;
 		top.current?.focus({ preventScroll: true });
-		top.current?.scrollIntoView?.({ block: 'nearest' });
-	}, []);
+		const stacked = window.matchMedia?.('(width < 48rem)').matches;
+		top.current?.scrollIntoView({ block: stacked ? 'start' : 'nearest' });
+	}, [request]);
 	return (
 		<Card
 			as="aside"
@@ -141,6 +145,16 @@ export function CitePanel({
 	);
 }
 
+function focusInPanel(control: HTMLElement | null) {
+	control?.focus({ preventScroll: true });
+	control?.scrollIntoView({ block: 'nearest' });
+}
+
+// Only move focus when the open node replaces the results, never when its text arrives.
+function focusBack(row: HTMLDivElement | null) {
+	if (row) focusInPanel(row.querySelector('button'));
+}
+
 function Finder({
 	engine,
 	root,
@@ -170,7 +184,27 @@ function Finder({
 		sentence,
 		onSetUp,
 	});
+	// A suggested passage and a search hit can lead to the same node.
+	const origin = useRef<string | Suggested | null>(null);
+	const restore = (
+		item: string | Suggested,
+		button: HTMLButtonElement | null,
+	) => {
+		if (button && origin.current === item) {
+			origin.current = null;
+			focusInPanel(button);
+		}
+	};
+	const searchId = useId();
+	useEffect(() => {
+		// After the buttons mount, a remaining origin means the suggestion is gone.
+		if (node.state === 'none' && origin.current !== null) {
+			origin.current = null;
+			focusInPanel(document.getElementById(searchId));
+		}
+	}, [node.state, searchId]);
 	const open = (name: string, passage: Suggested | null) => {
+		origin.current = passage ?? name;
 		setSuggested(passage);
 		void askNode(() => engine.readNode(root, name));
 	};
@@ -181,6 +215,7 @@ function Finder({
 		<>
 			<blockquote className="app-aimed">{words}</blockquote>
 			<SuggestPart
+				restore={restore}
 				asked={asked}
 				sentence={sentence}
 				onSuggest={() => void suggest()}
@@ -191,22 +226,25 @@ function Finder({
 				}
 			/>
 			<SearchField
+				id={searchId}
 				label="Search the corpus"
 				value={query}
 				busy={found.state === 'loading'}
 				onChange={(value) => {
+					origin.current = null;
 					setQuery(value);
 					closeNode();
 					clearResults();
 				}}
 				onSearch={(next) => {
+					origin.current = null;
 					closeNode();
 					void ask(() => engine.search(root, next));
 				}}
 			/>
 			{node.state !== 'none' ? (
 				<>
-					<div className="ds-row">
+					<div className="ds-row" ref={focusBack}>
 						<Button variant="subtle" size="sm" onClick={closeNode}>
 							Back to the results
 						</Button>
@@ -215,6 +253,7 @@ function Finder({
 				</>
 			) : (
 				<Results
+					restore={restore}
 					found={found}
 					onRetry={() => void ask(() => engine.search(root, query.trim()))}
 					onOpen={(hit) => open(hit, null)}
@@ -224,11 +263,28 @@ function Finder({
 	);
 }
 
+/** Only the preview loses Markdown delimiters. The picker reads the original node. */
+function Snippet({ text }: { text: string }) {
+	const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]\n]+\]\([^()\s]+\))/g);
+	return (
+		<span className="app-snippet">
+			{parts.map((part, i) => {
+				if (i % 2 === 0) return part;
+				if (part.startsWith('**'))
+					return <strong key={i}>{part.slice(2, -2)}</strong>;
+				return part.slice(1, part.indexOf(']('));
+			})}
+		</span>
+	);
+}
+
 function Results({
+	restore,
 	found,
 	onRetry,
 	onOpen,
 }: {
+	restore: (node: string, button: HTMLButtonElement | null) => void;
 	found: Load<Search>;
 	onRetry: () => void;
 	onOpen: (node: string) => void;
@@ -252,10 +308,22 @@ function Results({
 			const { hits, absence, by_words } = found.value;
 			if (hits.length === 0) {
 				return (
-					<SearchResults
-						state="empty"
-						message={`yidam found nothing. ${absence ?? ''}`}
-					/>
+					<div className="ds-stack">
+						<SearchResults
+							state="empty"
+							message={
+								by_words
+									? 'yidam found nothing by matching words.'
+									: 'yidam found nothing.'
+							}
+						/>
+						{absence && (
+							<details className="app-absence">
+								<summary>How yidam searched</summary>
+								<p>{absence}</p>
+							</details>
+						)}
+					</div>
 				);
 			}
 			const count = `yidam found ${hits.length} ${hits.length === 1 ? 'node' : 'nodes'}.`;
@@ -271,10 +339,14 @@ function Results({
 					<ol className="app-hits" aria-label="Nodes">
 						{hits.map(({ node, label, snippet }) => (
 							<li key={node}>
-								<button type="button" onClick={() => onOpen(node)}>
+								<button
+									ref={(button) => restore(node, button)}
+									type="button"
+									onClick={() => onOpen(node)}
+								>
 									<strong>{label}</strong>
 									<span className="app-node">{node}</span>
-									<span className="app-snippet">{snippet}</span>
+									<Snippet text={snippet} />
 								</button>
 							</li>
 						))}

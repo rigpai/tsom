@@ -196,7 +196,6 @@ a:hover {
 .app-toolbar {
 	column-gap: var(--space-1-5);
 	row-gap: var(--space-1);
-	border-bottom: var(--border-thin) solid var(--border-ui);
 	padding-block: var(--space-2);
 	background: var(--surface-base);
 	border-bottom: var(--border-thin) solid var(--border-ui);
@@ -463,6 +462,14 @@ a:hover {
 .app-panel .ds-search > :first-child {
 	flex-basis: 18rem;
 }
+.app-absence summary {
+	cursor: pointer;
+	color: var(--text-accent);
+}
+.app-absence p {
+	margin: var(--space-2) 0 0;
+	color: var(--text-secondary);
+}
 .app-hits {
 	display: grid;
 	gap: var(--space-2);
@@ -486,13 +493,18 @@ a:hover {
 .app-hits button:hover {
 	background: var(--surface-overlay);
 }
+.app-hits .app-node {
+	color: var(--text-secondary);
+}
 .app-snippet {
 	display: -webkit-box;
 	overflow: hidden;
-	color: var(--text-secondary);
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	line-clamp: 3;
+	font-family: var(--font-serif);
+	font-size: var(--passage-size);
+	color: var(--text-primary);
+	-webkit-line-clamp: 4;
+	line-clamp: 4;
 }
 /* What a model suggests. Its reason must not look like the corpus's words. */
 .app-suggest {
@@ -627,6 +639,9 @@ a:hover {
 	}
 }
 @media (width < 48rem) {
+	.app-panel .ds-search input {
+		--text-sm: var(--text-base);
+	}
 	.app-panel-head {
 		scroll-margin-top: var(--space-8);
 	}
