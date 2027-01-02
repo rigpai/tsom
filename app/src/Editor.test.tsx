@@ -785,7 +785,16 @@ describe('a citation', () => {
 	});
 
 	it('returns to the result that opened the node and to the editor after Done', async () => {
-		await look();
+		await open();
+		await caret('The lake');
+		await click('Cite');
+		await write('Search the corpus', 'river');
+		await click('Search');
+		const results = within(
+			screen.getByRole('list', { name: 'Nodes' }),
+		).getAllByRole('button');
+		expect(results[1]).toBe(button(/^The lower river/));
+		await click(/^The lower river/);
 		expect(document.activeElement).toBe(button('Back to the results'));
 		await click('Back to the results');
 		expect(document.activeElement).toBe(button(/^The lower river/));
@@ -1015,6 +1024,60 @@ describe('a citation', () => {
 		expect(page().textContent).toContain(`${SENTENCE}lower-river This memo`);
 	});
 
+	it('marks the literal query in the preview and keeps the source intact', async () => {
+		await open({
+			search: async () => ({
+				hits: [
+					{
+						label: 'The lower river',
+						node: 'reach/lower-river',
+						snippet: '**River** [river](river) and riverbed. [verified]',
+					},
+				],
+				absence: null,
+				by_words: true,
+			}),
+		});
+		await caret('The lake');
+		await click('Cite');
+		expect(evidence().querySelector('mark')).toBeNull();
+		await write('Search the corpus', '  RIVER  ');
+		await click('Search');
+		const hit = button(/^The lower river/);
+		expect(
+			Array.from(hit.querySelectorAll('mark'), (mark) => mark.textContent),
+		).toEqual(['river', 'river', 'River', 'river', 'river']);
+		expect(hit.querySelector('.app-snippet strong')?.textContent).toBe('River');
+		expect(hit.querySelector('.app-snippet')?.textContent).toBe(
+			'River river and riverbed. [verified]',
+		);
+		await click(/^The lower river/);
+		await click(/^The lower river runs nine miles/);
+		expect(picked()).toBe(
+			"The lower river runs nine miles from the lake's outlet to the mill dam.",
+		);
+	});
+
+	it('clears a pending search without submitting or bringing back stale hits', async () => {
+		const [pending, finish] = gate();
+		const search = vi.fn(async (root: string, query: string) => {
+			await pending;
+			return recordedEngine.search(root, query);
+		});
+		await open({ search });
+		await caret('The lake');
+		await click('Cite');
+		await click('Clear search');
+		const field = screen.getByRole('searchbox') as HTMLInputElement;
+		expect(field.value).toBe('');
+		expect(document.activeElement).toBe(field);
+		expect(aimed()).toBe(SENTENCE);
+		await act(async () => finish());
+		expect(search).toHaveBeenCalledTimes(1);
+		expect(evidence().textContent).toContain('Search to see matching nodes.');
+		expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+	});
+
 	it('drops the earlier passage as soon as the search changes', async () => {
 		await look();
 		await click(/^The lower river runs nine miles/);
@@ -1062,7 +1125,9 @@ describe('a citation', () => {
 		await caret('The lake');
 		await click('Cite');
 		expect(screen.getByRole('alert').textContent).toContain('Unavailable');
+		button('Try again').focus();
 		await click('Try again');
+		expect(document.activeElement).toBe(screen.getByRole('searchbox'));
 		expect(queries).toEqual([SENTENCE, SENTENCE]);
 		expect(evidence().textContent).toContain('yidam found 3 nodes');
 	});

@@ -493,6 +493,9 @@ a:hover {
 .app-hits button:hover {
 	background: var(--surface-overlay);
 }
+.app-hits .ds-match {
+	text-decoration-style: solid;
+}
 .app-hits .app-node {
 	color: var(--text-secondary);
 }
@@ -649,8 +652,27 @@ a:hover {
 	}
 }
 @media (width < 48rem) {
-	.app-panel .ds-search input {
-		--text-sm: var(--text-base);
+	.ds-page:not(.app-welcome) .ds-masthead {
+		row-gap: var(--space-1-5);
+		padding-block: var(--space-2);
+		margin-bottom: var(--space-2);
+	}
+	.app-page {
+		gap: var(--space-3);
+	}
+	.app-toolbar {
+		padding-block: var(--space-1);
+		column-gap: var(--space-1);
+	}
+	.app-toolbar .app-save,
+	.ds-masthead .app-actions {
+		gap: var(--space-1);
+	}
+	/* Override only the inline horizontal padding of the shared small buttons. */
+	.app-toolbar button,
+	.ds-masthead .app-actions button {
+		min-width: var(--control-height-sm);
+		padding-inline: var(--action-inset, var(--space-2)) !important;
 	}
 	.app-panel-head {
 		scroll-margin-top: var(--space-8);
@@ -664,5 +686,11 @@ a:hover {
 	.app-panel {
 		position: static;
 		max-height: none;
+	}
+}
+@media (width < 22rem) {
+	.ds-masthead .app-actions {
+		--action-inset: var(--space-1);
+		gap: var(--space-0-5);
 	}
 }
