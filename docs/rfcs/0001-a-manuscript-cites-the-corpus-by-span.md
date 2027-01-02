@@ -814,8 +814,8 @@ from 152 claims to 153, and 94 failed both before and after.
 
 **The plan for 3.4** (Status: accepted)
 
-The code of 3.4a is built, and the request is tried on the example. The ledger is not asked about yet, so 3.4a is not
-done.
+3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault that 3.4b must
+settle first.
 
 *What changes in the design*
 
@@ -900,6 +900,37 @@ are in `app/example/wording.json`. Claude Sonnet 5.6 was asked about them once, 
 - It offered a softer sentence for 11 of the 12 that the engine could keep.
 - **The request stays as it is.** One near miss is too little to change it for.
 - The example is easier than the ledger. Its nodes are short, and Claude wrote both the sentences and the request.
+
+*What the ledger showed*
+
+Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an answer that tsom can use. The owner refused
+4 of the 58 changes at first, and agreed to all 4 when they were written again. So no claim left the first question.
+
+| | Result | The bar |
+| --- | --- | --- |
+| Finds an overstated sentence | 57 of 58 | 44 |
+| False warnings about the claims as they are | 3 of 58 | at most 5 |
+| Half of the answers take less than | 3.9 seconds | 10 seconds |
+| Good softer sentences | 20 of 20 | 15 |
+
+- **It misses little.** In the one that is not good, it named the right words, and most of the others too.
+- **It warned about 20 claims as they are, and the owner agreed with 17.** Most of these hold a figure or a comparison
+  that no cited node gives. The figure may be right, and stand in a node that the claim does not cite.
+- **All 3 false warnings are about a node that was not read whole.** 11 of the claims cite one. It warned about 4 of
+  them, and was wrong about 3. It said that the node lacks something, and that stood in a part that was not sent. Of the
+  47 claims whose nodes were read whole, it warned about 16, and the owner agreed with all 16.
+- **So 3.4b must settle what the check does with a node that is not read whole.** To say so in the panel is not enough
+  when such a warning is mostly wrong. This is open.
+- **The owner's first reading agreed with all 20 warnings.** Claude then searched the whole nodes for what each warning
+  called missing, and showed the owner these 3. They changed their answer to each. For two, the words had been on the
+  screen. For the third, the measure had not shown them. A few of the 17 are close, so 3 may be a little low.
+- **The reading was too long, and that makes the softer sentences less certain.** Each item showed up to two pages of
+  a node. The owner said that it was hard to compare the text after 10 to 20 items. The 20 warnings came first, and
+  Claude searched the nodes for each. The 20 softer sentences all came after them, and nobody has read them again. So
+  their 20 of 20 is the weakest number here.
+- **A later reading is made easier.** A sitting has at most ten items. An item shows the words to judge beside the few
+  passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
+  two kinds of item take turns.
 
 *What the owner does, and what it costs*
 
