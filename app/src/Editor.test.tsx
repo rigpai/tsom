@@ -963,6 +963,58 @@ describe('a citation', () => {
 		expect(page().textContent).toContain(`${SENTENCE}lower-river This memo`);
 	});
 
+	it('drops the earlier passage as soon as the search changes', async () => {
+		await look();
+		await click(/^The lower river runs nine miles/);
+		expect(picked()).toBeTruthy();
+		await write('Search the corpus', 'zebra');
+		expect(picked()).toBeUndefined();
+		expect(
+			screen.queryByRole('button', { name: 'Cite in a footnote' }),
+		).toBeNull();
+		expect(
+			screen.queryByRole('button', { name: 'Back to the results' }),
+		).toBeNull();
+		expect(aimed()).toBe(SENTENCE);
+		expect(saved()).toBe('Saved');
+	});
+
+	it('ignores an earlier response after editing during a search', async () => {
+		const [pending, finish] = gate();
+		await open({
+			search: async (root, query) => {
+				await pending;
+				return recordedEngine.search(root, query);
+			},
+		});
+		await caret('The lake');
+		await click('Cite');
+		expect((button('Search') as HTMLButtonElement).disabled).toBe(true);
+		await write('Search the corpus', 'zebra');
+		expect((button('Search') as HTMLButtonElement).disabled).toBe(false);
+		await act(async () => finish());
+		expect(evidence().textContent).not.toContain('yidam found');
+		await click('Search');
+		expect(evidence().textContent).toContain('yidam found nothing');
+	});
+
+	it('can retry a failed search with the submitted words', async () => {
+		const queries: string[] = [];
+		await open({
+			search: async (root, query) => {
+				queries.push(query);
+				if (queries.length === 1) throw new Error('Unavailable');
+				return recordedEngine.search(root, query);
+			},
+		});
+		await caret('The lake');
+		await click('Cite');
+		expect(screen.getByRole('alert').textContent).toContain('Unavailable');
+		await click('Try again');
+		expect(queries).toEqual([SENTENCE, SENTENCE]);
+		expect(evidence().textContent).toContain('yidam found 3 nodes');
+	});
+
 	it('starts a new search when the writer asks, and says why one found nothing', async () => {
 		const searches: string[] = [];
 		await open({

@@ -20,6 +20,7 @@ export function reasonOf(error: unknown): string {
 export function useLoad<T>(): [
 	Load<T>,
 	(ask: () => Promise<T>, isQuiet?: boolean) => Promise<void>,
+	() => void,
 ] {
 	const [load, setLoad] = useState<Load<T>>({ state: 'none' });
 	const last = useRef(0);
@@ -41,5 +42,10 @@ export function useLoad<T>(): [
 			setLoad(next);
 		}
 	}, []);
-	return [load, start];
+	const clear = useCallback(() => {
+		// A late reply must not put back a result the writer cleared.
+		last.current += 1;
+		setLoad({ state: 'none' });
+	}, []);
+	return [load, start, clear];
 }
