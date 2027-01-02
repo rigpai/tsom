@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from 'react';
 import {
 	Badge,
 	Button,
@@ -10,8 +17,9 @@ import {
 	Textarea,
 } from '../../vendor/tsom/design/index.js';
 import type { Place } from './citing.ts';
-import type { Engine, NodeText, Passage, Search } from './engine.ts';
+import type { Engine, NodeText, Passage, Search, Suggested } from './engine.ts';
 import { type Load, useLoad } from './load.ts';
+import { SuggestPart, useSuggestions } from './Suggest.tsx';
 
 /** What the writer is doing with the corpus. */
 export type Citing =
@@ -44,7 +52,10 @@ export type OnAnswer = (
 export function CitePanel({
 	engine,
 	root,
+	file,
 	citing,
+	sentence,
+	onSetUp,
 	onCite,
 	onAnswer,
 	onClose,
@@ -52,7 +63,12 @@ export function CitePanel({
 }: {
 	engine: Engine;
 	root: string;
+	file: string;
 	citing: Citing;
+	/** The words to cite as the page has them now. `null` when they are gone. */
+	sentence: string | null;
+	/** Opens the notice, the consent and the key. */
+	onSetUp: () => void;
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 	onAnswer: OnAnswer;
 	onClose: () => void;
@@ -91,7 +107,10 @@ export function CitePanel({
 					key={citing.words}
 					engine={engine}
 					root={root}
+					file={file}
 					words={citing.words}
+					sentence={sentence}
+					onSetUp={onSetUp}
 					onCite={onCite}
 				/>
 			) : (
@@ -125,23 +144,52 @@ export function CitePanel({
 function Finder({
 	engine,
 	root,
+	file,
 	words,
+	sentence,
+	onSetUp,
 	onCite,
 }: {
 	engine: Engine;
 	root: string;
+	file: string;
 	words: string;
+	sentence: string | null;
+	onSetUp: () => void;
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 }) {
 	const [query, setQuery] = useState(words);
 	const [found, ask, clearResults] = useLoad<Search>();
 	const [node, askNode, closeNode] = useLoad<NodeText>();
+	/** The passage that the open node was opened for. */
+	const [suggested, setSuggested] = useState<Suggested | null>(null);
+	const [asked, suggest] = useSuggestions({
+		engine,
+		root,
+		file,
+		sentence,
+		onSetUp,
+	});
+	const open = (name: string, passage: Suggested | null) => {
+		setSuggested(passage);
+		void askNode(() => engine.readNode(root, name));
+	};
 	useEffect(() => {
 		void ask(() => engine.search(root, words));
 	}, [ask, engine, root, words]);
 	return (
 		<>
 			<blockquote className="app-aimed">{words}</blockquote>
+			<SuggestPart
+				asked={asked}
+				sentence={sentence}
+				onSuggest={() => void suggest()}
+				onOpen={
+					node.state === 'none'
+						? (passage) => open(passage.node, passage)
+						: null
+				}
+			/>
 			<SearchField
 				label="Search the corpus"
 				value={query}
@@ -151,9 +199,9 @@ function Finder({
 					closeNode();
 					clearResults();
 				}}
-				onSearch={(asked) => {
+				onSearch={(next) => {
 					closeNode();
-					void ask(() => engine.search(root, asked));
+					void ask(() => engine.search(root, next));
 				}}
 			/>
 			{node.state !== 'none' ? (
@@ -163,15 +211,13 @@ function Finder({
 							Back to the results
 						</Button>
 					</div>
-					<NodeView node={node} onCite={onCite} />
+					<NodeView node={node} suggested={suggested} onCite={onCite} />
 				</>
 			) : (
 				<Results
 					found={found}
 					onRetry={() => void ask(() => engine.search(root, query.trim()))}
-					onOpen={(hit) => {
-						void askNode(() => engine.readNode(root, hit));
-					}}
+					onOpen={(hit) => open(hit, null)}
 				/>
 			)}
 		</>
@@ -246,14 +292,24 @@ interface Picked {
 	to: number;
 }
 
+const wordsOf = (passage: Passage, { from, to }: Picked) =>
+	passage.pieces
+		.slice(from, to + 1)
+		.map(({ text }) => text)
+		.join('');
+
 function NodeView({
 	node,
+	suggested,
 	onCite,
 }: {
 	node: Load<NodeText>;
+	/** What a model pointed to in this node. Its words start as picked, and the writer can pick others. */
+	suggested: Suggested | null;
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 }) {
-	const [picked, setPicked] = useState<Picked | null>(null);
+	/** `undefined` until the writer picks here. */
+	const [own, setPicked] = useState<Picked | null>();
 	if (node.state === 'failed') {
 		return <p role="alert">The node could not be read. {node.reason}</p>;
 	}
@@ -261,7 +317,13 @@ function NodeView({
 		return <output className="app-said">Reading the node.</output>;
 	}
 	const { passages, label } = node.value;
-	const passage = picked === null ? undefined : passages[picked.passage];
+	// The node may have changed since the model read it.
+	const pointed = suggested === null ? undefined : passages[suggested.passage];
+	const isThere =
+		suggested !== null &&
+		pointed !== undefined &&
+		wordsOf(pointed, suggested) === suggested.span;
+	const picked = own === undefined ? (isThere ? suggested : null) : own;
 	return (
 		<section className="app-part">
 			<h3>{label ?? node.value.node}</h3>
@@ -271,33 +333,38 @@ function NodeView({
 					? 'This node has no words to quote.'
 					: 'Pick one sentence, or some that stand side by side.'}
 			</p>
-			{passages.map((one, at) => (
-				<PassageView
-					key={at}
-					passage={one}
-					isNamed={one.key !== passages[at - 1]?.key}
-					picked={picked?.passage === at ? picked : null}
-					onPick={(range) =>
-						setPicked(range === null ? null : { passage: at, ...range })
-					}
-				/>
-			))}
-			{picked !== null && passage !== undefined && (
-				<Chosen
-					key={`${picked.passage} ${picked.from} ${picked.to}`}
-					words={passage.pieces
-						.slice(picked.from, picked.to + 1)
-						.map(({ text }) => text)
-						.join('')}
-					refusals={passage.refusals}
-					onCite={(span, isQuoted) =>
-						onCite(
-							{ node: node.value.node, span, refusals: passage.refusals },
-							isQuoted,
-						)
-					}
-				/>
+			{suggested !== null && !isThere && (
+				<p role="alert">
+					The node has changed since the model read it, so none of it is picked.
+				</p>
 			)}
+			{passages.map((one, at) => (
+				<Fragment key={at}>
+					<PassageView
+						passage={one}
+						isNamed={one.key !== passages[at - 1]?.key}
+						picked={picked?.passage === at ? picked : null}
+						onPick={(range) =>
+							setPicked(range === null ? null : { passage: at, ...range })
+						}
+					/>
+					{/* Here and not below the node, so that the writer sees the words in their paragraph. */}
+					{picked?.passage === at && (
+						<Chosen
+							key={`${picked.passage} ${picked.from} ${picked.to}`}
+							words={wordsOf(one, picked)}
+							isShown={own === undefined}
+							refusals={one.refusals}
+							onCite={(span, isQuoted) =>
+								onCite(
+									{ node: node.value.node, span, refusals: one.refusals },
+									isQuoted,
+								)
+							}
+						/>
+					)}
+				</Fragment>
+			))}
 		</section>
 	);
 }
@@ -354,16 +421,28 @@ function PassageView({
 /** The words that the writer picked. They can keep fewer of them, and cannot change them. */
 function Chosen({
 	words,
+	isShown,
 	refusals,
 	onCite,
 }: {
 	words: string;
+	/** Whether to take the writer here, because they did not pick the words in the node themselves. */
+	isShown: boolean;
 	refusals: string[];
 	onCite: (span: string, isQuoted: boolean) => void;
 }) {
 	const id = useId();
+	const part = useRef<HTMLElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const [span, setSpan] = useState(words);
+	const start = useRef(isShown);
+	useEffect(() => {
+		if (start.current) {
+			field.current?.focus({ preventScroll: true });
+			// In the middle, the sentence above and the buttons below show too. The panel's end can be below the window.
+			part.current?.scrollIntoView?.({ block: 'center' });
+		}
+	}, []);
 	const keep = () => {
 		if (field.current !== null) {
 			setSpan(
@@ -376,7 +455,7 @@ function Chosen({
 		}
 	};
 	return (
-		<section className="app-part">
+		<section ref={part} className="app-part">
 			<label htmlFor={id}>
 				<h4>The words to cite</h4>
 			</label>

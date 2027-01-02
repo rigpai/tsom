@@ -331,6 +331,7 @@ mod tests {
         Suggestions {
             passages: Vec::new(),
             read: Vec::new(),
+            offered: 0,
             read_in_part: Vec::new(),
             withheld: Vec::new(),
         }

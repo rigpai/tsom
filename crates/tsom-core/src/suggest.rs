@@ -137,6 +137,8 @@ pub enum NoAnswer {
 pub struct Suggestions {
     /// The strongest first. Empty when the model found no support.
     pub passages: Vec<Suggested>,
+    /// How many of the nodes that yidam found the model chose from. With none, no model was asked.
+    pub offered: usize,
     /// The nodes that the model chose to read.
     pub read: Vec<String>,
     /// The nodes that are too long to read whole. The model read only what yidam had found in them.
@@ -266,6 +268,7 @@ impl Asker {
             found.into_iter().partition(|hit| !private.holds(&hit.path));
         let mut suggestions = Suggestions {
             passages: Vec::new(),
+            offered: found.len(),
             read: Vec::new(),
             read_in_part: Vec::new(),
             withheld: withheld.into_iter().map(|hit| hit.id).collect(),
@@ -735,6 +738,7 @@ mod tests {
                         reason: "It says so.".to_owned(),
                     },
                 ],
+                offered: 2,
                 read: vec!["gage/outlet".to_owned(), "reach/lower".to_owned()],
                 read_in_part: vec![],
                 withheld: vec!["gage/secret".to_owned()],
@@ -931,7 +935,7 @@ mod tests {
         assert!(matches!(project.suggest(&api), Err(Error::PrivatePaths(_))));
         project.write(".yidam/private-paths", "corpus/\n");
         let found = project.suggest(&api).unwrap();
-        assert_eq!(found.withheld.len(), 3);
+        assert_eq!((found.withheld.len(), found.offered), (3, 0));
         assert!(found.passages.is_empty());
         project.write(
             "tsom.toml",

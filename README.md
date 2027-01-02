@@ -5,8 +5,8 @@ tracking and refactoring. A **corpus** is a Git repository of linked notes, kept
 rests on one.
 
 > **Early stage.** `tsom init`, `tsom check` and `tsom adopt` work for Markdown and YAML files. The app shows a
-> manuscript beside its sources, edits its text, and cites a sentence. It takes your key and your consent for a model,
-> but no model suggests a passage yet.
+> manuscript beside its sources, edits its text, and cites a sentence. With your key and your consent, a model suggests
+> a passage of the corpus for it.
 
 The design is [RFC-0001](docs/rfcs/0001-a-manuscript-cites-the-corpus-by-span.md). Read it first. In short:
 
@@ -197,6 +197,9 @@ one of those files or an answer of the engine, record it again with a real yidam
 ```sh
 TSOM_RECORD_WITH=/path/to/yidam mise run record
 ```
+
+No model is asked in a browser. Its suggestions stand in [`app/example/suggestions.json`](app/example/suggestions.json),
+which a person writes.
 
 **To change a tool's version:**
 

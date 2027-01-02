@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import 'prosemirror-view/style/prosemirror.css';
-import { aim, type Place } from './citing.ts';
+import { aim, type Place, targetOf, wordsIn } from './citing.ts';
 import { Editing } from './editing.ts';
 import type { Answer, Change, ManuscriptDocument } from './engine.ts';
 import { KeptBlock, type Reading } from './Kept.tsx';
@@ -34,6 +34,8 @@ interface EditorProps extends Reading {
 	onSave: () => void;
 	/** Takes the words that the writer wants to cite. */
 	onCite: (words: string) => void;
+	/** Takes the words to cite each time that they change on the page. `null` when there are none. */
+	onAimed: (words: string | null) => void;
 	/** Writes the changes to this version of the document. */
 	write: (version: string, changes: Change[]) => Promise<ManuscriptDocument>;
 	/** Takes the document as it is after a save, and where the claim in hand went. */
@@ -87,6 +89,11 @@ export function Editor(props: EditorProps) {
 		const failed = (verdicts ?? []).filter((verdict) => verdict.failed);
 		editing?.show(selected, new Set(failed.map(({ claim }) => claim)));
 	}, [editing, selected, verdicts]);
+
+	const target = state === null ? null : targetOf(state);
+	const aimed =
+		state === null || target === null ? null : wordsIn(state.doc, target);
+	useEffect(() => latest.current.onAimed(aimed), [aimed]);
 
 	useImperativeHandle(
 		props.ref,

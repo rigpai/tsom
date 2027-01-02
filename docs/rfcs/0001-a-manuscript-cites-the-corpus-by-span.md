@@ -777,6 +777,30 @@ that it cites. Each piece is one pull request.
 - `mise run measure` does not use the dialog's key or consent. A person runs it, with a key in the environment.
 - The store is reached through `keyring-core` and one small library for each system.
 
+**How a suggestion looks in the panel (3.3)**
+
+"Suggest" stands in the Cite panel, below the sentence and above the search. Nothing is sent before the writer chooses
+it.
+
+- **With no consent or no key, it opens the "Suggestions" dialog and sends nothing.** The writer then chooses Suggest
+  again. The dialog never goes on by itself, because the writer may have opened it only to read.
+- **The sentence that is sent is the one on the page now.** The writer can go on typing. The passages show only while
+  the sentence has the words that were sent. When it has others, the panel says so and shows none.
+- Only one request runs at a time. The writer can search, and open a node, while the model reads.
+- **Each passage shows the node's own words, the node, and the model's reason.** The panel says that the reason is the
+  model's. It gives no standing and no score.
+- **Choosing a passage opens its node, with those words picked.** From there it is as in 2.5. The writer sees what stands
+  around the words and what the node refuses. They can pick others, keep fewer, or go back. Only "Cite in a footnote"
+  and "Quote in the text" put an anchor on the page.
+- The words to cite, and the buttons, stand right below the paragraph that holds them. In a long node the writer then
+  sees both. It is so for words that the writer picks by hand too.
+- **The node is read again then.** If it no longer has those words in that place, the panel says so and picks none.
+- "No support" names how many nodes the model chose from. If yidam found none that can be sent, no model is asked, and
+  the panel says that instead.
+- The panel names the nodes that were too long to read whole, and those that were not sent because they are private.
+- The browser example reads its suggestions from `app/example/suggestions.json`, which a person wrote. A test holds them
+  to the engine's form, and to the words of the example's nodes.
+
 **The bar for 3.1**
 
 The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar took its place, and

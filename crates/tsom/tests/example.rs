@@ -11,7 +11,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use tsom_core::{Anchor, Change, Content, Document, Note};
+use tsom_core::{Anchor, Change, Content, Document, Note, Suggested, Suggestions};
 
 /// Where the recording says that the project is.
 const ROOT: &str = "/example";
@@ -201,4 +201,62 @@ fn the_recorded_project_is_what_the_engine_says() {
             "{part}: `mise run record` records it again"
         );
     }
+}
+
+/// The suggestions of the browser example are written by hand, because no test asks a model.
+#[test]
+fn the_written_suggestions_are_what_the_engine_could_say() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+    let read = |file: &str| -> Value {
+        serde_json::from_str(&fs::read_to_string(example.join(file)).unwrap()).unwrap()
+    };
+    let (written, recorded) = (read("suggestions.json"), read("recorded/engine.json"));
+    let text = |value: &Value| value.as_str().unwrap().to_owned();
+    let count = |value: &Value| usize::try_from(value.as_u64().unwrap()).unwrap();
+    let texts = |value: &Value| {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(text)
+            .collect::<Vec<_>>()
+    };
+    let mut passages = 0;
+    for (sentence, answer) in written.as_object().unwrap() {
+        let suggestions = Suggestions {
+            passages: answer["passages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|one| Suggested {
+                    node: text(&one["node"]),
+                    label: one["label"].as_str().map(str::to_owned),
+                    passage: count(&one["passage"]),
+                    from: count(&one["from"]),
+                    to: count(&one["to"]),
+                    span: text(&one["span"]),
+                    reason: text(&one["reason"]),
+                })
+                .collect(),
+            offered: count(&answer["offered"]),
+            read: texts(&answer["read"]),
+            read_in_part: texts(&answer["read_in_part"]),
+            withheld: texts(&answer["withheld"]),
+        };
+        // It has each key that the engine writes, and no other.
+        assert_eq!(&serde_json::to_value(&suggestions).unwrap(), answer);
+        for one in &suggestions.passages {
+            let node = &recorded["nodes"][&one.node];
+            assert_eq!(node["label"].as_str(), one.label.as_deref(), "{sentence}");
+            let pieces = node["passages"][one.passage]["pieces"].as_array().unwrap();
+            let words: String = pieces[one.from..=one.to]
+                .iter()
+                .map(|piece| text(&piece["text"]))
+                .collect();
+            assert_eq!(words, one.span, "{sentence}");
+            assert!(suggestions.read.contains(&one.node), "{sentence}");
+            passages += 1;
+        }
+    }
+    assert!(passages > 0);
 }

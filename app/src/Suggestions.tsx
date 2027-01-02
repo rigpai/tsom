@@ -268,7 +268,7 @@ function Key({
 }
 
 /** The engine's words. What stands between backticks is code. */
-function Words({ children }: { children: string }) {
+export function Words({ children }: { children: string }) {
 	return children
 		.split('`')
 		.map((part, at) => (at % 2 === 1 ? <code key={at}>{part}</code> : part));
