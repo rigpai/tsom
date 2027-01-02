@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::claims::{Claim, Written};
 use crate::wording::{Change, Checked, Opinion, Ruling};
 
 /// The models whose answers a folder can hold.
@@ -201,6 +202,12 @@ impl Folder {
             return Err(format!("{} holds no answers", self.0.display()).into());
         }
         Ok(all)
+    }
+
+    /// The sentences that were written for a trial, or nothing when the folder is about the claims of a work.
+    pub fn written(&self) -> Result<Option<Vec<Claim>>, Box<dyn Error>> {
+        let written: Option<Vec<Written>> = self.read("claims.json")?;
+        Ok(written.map(|all| (1..).zip(all).map(|(line, one)| one.claim(line)).collect()))
     }
 
     /// The claims with one change each, which Claude drafted.

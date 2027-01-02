@@ -7,12 +7,13 @@
 mod answers;
 mod asking;
 mod claims;
+mod layout;
 mod reading;
 mod wording;
 
 use std::env;
 use std::error::Error;
-use std::io::{stdin, stdout};
+use std::io::{StdinLock, Stdout, stdin, stdout};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -20,6 +21,8 @@ use tsom_core::{Model, Spent};
 
 use crate::answers::{Count, Folder, Question};
 use crate::claims::Claim;
+use crate::layout::Look;
+use crate::reading::Desk;
 
 const USAGE: &str = "\
 Usage: mise run measure <what to do>
@@ -39,7 +42,7 @@ And for the wording of a sentence:
   result-wording <folder>                        says whether each model passes the bar
 
   <root>     a checkout of a corpus that tsom is set up in
-  <work>     a work in its tsom.toml
+  <work>     a work in its tsom.toml. For the wording it can be -, which is the sentences in the folder's claims.json
   <model>    opus, sonnet or haiku. The key is read from the standard input
   <dollars>  where to stop. The few questions that are asked by then still finish, and cost a little more
   <folder>   any folder that is not in tsom's repository";
@@ -73,13 +76,12 @@ fn run(args: &[&str]) -> Result<(), Box<dyn Error>> {
             let (model, limit) = (model_of(model)?, limit_of(dollars)?);
             let folder = Folder::open(Path::new(folder))?;
             let root = tsom_core::find_root(Path::new(root))?;
-            let claims = claims::read(&root, work)?;
-            let ask = if *what == "ask" {
-                asking::ask
-            } else {
-                wording::ask
-            };
-            ask(&root, &claims, model, limit, &key()?, &folder)
+            if *what == "ask" {
+                let claims = claims::read(&root, work)?;
+                return asking::ask(&root, &claims, model, limit, &key()?, &folder);
+            }
+            let claims = claims_of(&root, work, &folder)?;
+            wording::ask(&root, &claims, model, limit, &key()?, &folder)
         }
         ["try-wording", model, dollars] => {
             let (model, limit) = (model_of(model)?, limit_of(dollars)?);
@@ -88,21 +90,37 @@ fn run(args: &[&str]) -> Result<(), Box<dyn Error>> {
         ["rule", root, work, folder] => {
             let folder = Folder::open(Path::new(folder))?;
             let root = tsom_core::find_root(Path::new(root))?;
-            let claims = claims::read(&root, work)?;
-            wording::rule(&root, &claims, &folder, stdin().lock(), stdout())
+            let claims = claims_of(&root, work, &folder)?;
+            wording::rule(&root, &claims, &folder, &mut desk())
         }
         ["read-wording", root, folder] => {
             let folder = Folder::open(Path::new(folder))?;
             let root = tsom_core::find_root(Path::new(root))?;
             let parts = |node: &str| tsom_core::node_parts(&root, node);
-            wording::read(&folder, parts, stdin().lock(), stdout())
+            wording::read(&folder, &parts, &mut desk())
         }
         ["result-wording", folder] => wording::result(&Folder::open(Path::new(folder))?),
-        ["read", folder] => {
-            reading::read(&Folder::open(Path::new(folder))?, stdin().lock(), stdout())
-        }
+        ["read", folder] => reading::read(&Folder::open(Path::new(folder))?, &mut desk()),
         ["result", folder] => result(&Folder::open(Path::new(folder))?),
         _ => Err(USAGE.into()),
+    }
+}
+
+fn desk() -> Desk<StdinLock<'static>, Stdout> {
+    Desk {
+        input: stdin().lock(),
+        output: stdout(),
+        look: Look::of_this_terminal(),
+    }
+}
+
+/// The claims that a question of the wording is about. A folder holds the answers about one of the two, and never both.
+fn claims_of(root: &Path, work: &str, folder: &Folder) -> Result<Vec<Claim>, Box<dyn Error>> {
+    match (work, folder.written()?) {
+        ("-", Some(written)) => Ok(written),
+        ("-", None) => Err("the folder holds no claims.json".into()),
+        (_, Some(_)) => Err("the folder is about its own claims.json. Give - for the work".into()),
+        (work, None) => claims::read(root, work),
     }
 }
 
@@ -292,6 +310,23 @@ mod tests {
         assert_eq!(all_pass([Some(true); 3]), Some(true));
         assert_eq!(all_pass([Some(true), None, Some(true)]), None);
         assert_eq!(all_pass([None, Some(false), Some(true)]), Some(false));
+    }
+
+    #[test]
+    fn a_folder_is_about_a_work_or_about_its_own_sentences_and_never_both() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+        let place = tempfile::tempdir().unwrap();
+        let folder = Folder::open(place.path()).unwrap();
+        let refused = |work: &str| {
+            claims_of(&root, work, &folder)
+                .err()
+                .map(|one| one.to_string())
+        };
+        assert_eq!(refused("-").unwrap(), "the folder holds no claims.json");
+        let file = r#"[{"sentence": "One.", "cites": [], "rests_on": []}]"#;
+        std::fs::write(place.path().join("claims.json"), file).unwrap();
+        assert!(refused("-").is_none());
+        assert!(refused("memo").unwrap().contains("its own claims.json"));
     }
 
     #[test]

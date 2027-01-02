@@ -150,9 +150,14 @@ pub enum Error {
     PrivateNode(String),
 
     #[error(
-        "tsom could not read the words that the sentence cites from `{0}`. Nothing was sent, because a warning needs every node that the sentence cites"
+        "tsom could not read any words of `{0}`. Nothing was sent, because a warning needs every node that the sentence cites"
     )]
     NodeNotRead(String),
+
+    #[error(
+        "the nodes that the sentence cites are too long to check: {0}. Nothing was sent, because a warning needs the whole of each"
+    )]
+    NodesTooLong(String),
 
     #[error("yidam says that the check failed, and its report holds no error that tsom can read")]
     Unexplained,

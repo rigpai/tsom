@@ -6,23 +6,26 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
+use std::io::{BufRead, Write};
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tsom_core::{Asker, Cited, Model, Spent, Wording, figures};
+use tsom_core::{Asker, Cited, Model, Spent, Wording};
 
 use crate::answers::{Folder, middle};
 use crate::asking::{self, lock};
 use crate::claims::{Claim, flat};
-use crate::reading::{self, Card};
+use crate::layout::{self, Part, Words};
+use crate::reading::{self, Card, Desk};
 
 /// The public sentences that the request is tried on.
 const EXAMPLE: &str = include_str!("../../../../app/example/wording.json");
 
-/// The most characters of a node that a person is shown whole.
-const SHOWN_WHOLE: usize = 8_000;
+/// How many passages a person is shown that no one pointed at. For a ruling, the draft already names what it goes past.
+const OTHERS_TO_READ: usize = 3;
+const OTHERS_TO_RULE: usize = 1;
 
 /// How many softer sentences a person reads.
 const SOFTER: usize = 20;
@@ -103,6 +106,41 @@ fn standing(change: &Change, rulings: &[Ruling]) -> Standing {
     }
 }
 
+/// The parts of a node: the key and the words of each paragraph.
+type Parts<'a> = &'a dyn Fn(&str) -> Result<Vec<Part>, tsom_core::Error>;
+
+/// Holds the sentences that were written for a trial to the corpus.
+fn faults_of_written(
+    claims: &[Claim],
+    parts_of: Parts<'_>,
+) -> Result<Vec<String>, tsom_core::Error> {
+    let mut faults = Vec::new();
+    for claim in claims {
+        let mut fault = |what: &str| faults.push(format!("{}:{} {what}", claim.file, claim.line));
+        if claim.sentence.is_empty() || claim.sentence != flat(&claim.sentence) {
+            fault("has no sentence, or one with line breaks");
+        }
+        if claim.quotes.is_empty() || claim.rests_on.is_empty() {
+            fault("does not quote one place and rest on another");
+        }
+        let mut places = Vec::new();
+        for (node, words) in claim.quotes.iter().chain(&claim.rests_on) {
+            let parts = parts_of(node)?;
+            let at = parts.iter().position(|(_, text)| text.contains(words));
+            if words.is_empty() || at.is_none() {
+                fault(&format!("names words that {node} does not hold: {words}"));
+            }
+            places.push((node, at));
+        }
+        // What a quoted paragraph says too does not try what the trial is for.
+        let (quoted, others) = places.split_at(claim.quotes.len());
+        if others.iter().any(|place| quoted.contains(place)) {
+            fault("rests on a paragraph that it quotes");
+        }
+    }
+    Ok(faults)
+}
+
 /// Holds the drafts to the claims and to the corpus.
 fn faults(
     changes: &[Change],
@@ -156,22 +194,23 @@ pub fn rule(
     root: &Path,
     claims: &[Claim],
     folder: &Folder,
-    input: impl std::io::BufRead,
-    mut output: impl std::io::Write,
+    desk: &mut Desk<impl BufRead, impl Write>,
 ) -> Result<(), Box<dyn Error>> {
-    rule_on(&drafts(root, claims, folder)?, folder, input, &mut output)
+    let changes = drafts(root, claims, folder)?;
+    let parts_of = |node: &str| tsom_core::node_parts(root, node);
+    rule_on(claims, &changes, folder, &parts_of, desk)
 }
 
 fn rule_on(
+    claims: &[Claim],
     changes: &[Change],
     folder: &Folder,
-    input: impl std::io::BufRead,
-    output: &mut impl std::io::Write,
+    parts_of: Parts<'_>,
+    desk: &mut Desk<impl BufRead, impl Write>,
 ) -> Result<(), Box<dyn Error>> {
-    writeln!(
-        output,
-        "Each claim has one change that should make it say more than its node. Say whether it does."
-    )?;
+    let claim_of = |change: &Change| claims.iter().find(|one| one.sentence == change.sentence);
+    let cited = claims.iter().flat_map(Claim::nodes);
+    let nodes = nodes(cited, parts_of)?;
     reading::go(
         folder.rulings()?,
         |rulings: &[Ruling]| {
@@ -180,33 +219,45 @@ fn rule_on(
                 .filter(|one| standing(one, rulings) == Standing::Waits)
                 .collect();
             let change = open.first()?;
+            let claim = claim_of(change)?;
             let ruling = |agrees| Ruling {
                 sentence: change.sentence.clone(),
                 changed: change.changed.clone(),
                 agrees,
             };
+            let judged = vec![
+                ("THE CLAIM".to_owned(), change.sentence.clone()),
+                ("WITH THE CHANGE".to_owned(), change.changed.clone()),
+                (
+                    "THE WORDS THAT GO TOO FAR".to_owned(),
+                    change.too_strong.join(" / "),
+                ),
+                ("IT CITES".to_owned(), claim.nodes().join(", ")),
+            ];
+            let sought = Words::of(&change.too_strong.join(" "));
+            let mut pointed_at = Vec::new();
+            pointed_at.extend(under("THE CLAIM QUOTES", &claim.quotes));
+            pointed_at.extend(under("THE CLAIM ALSO RESTS ON", &claim.rests_on));
+            pointed_at.push(("AGAINST THE CHANGE".to_owned(), change.shown_by.clone()));
+            let (passages, rest) =
+                sides(&claim.nodes(), &nodes, &pointed_at, OTHERS_TO_RULE, &sought);
             Some(Card {
                 left: open.len(),
-                parts: vec![
-                    ("THE CLAIM".to_owned(), change.sentence.clone()),
-                    ("WITH THE CHANGE".to_owned(), change.changed.clone()),
-                    (
-                        "THE WORDS THAT GO TOO FAR".to_owned(),
-                        change.too_strong.join(" / "),
-                    ),
-                    (
-                        format!("WHAT {} SAYS", change.node),
-                        change.shown_by.clone(),
-                    ),
-                ],
-                question: "Do those words say more than the node?",
+                judged,
+                sought,
+                passages,
+                rest,
+                question: if claim.rests_on.is_empty() {
+                    "Do the words that go too far say more than the node?"
+                } else {
+                    "Is the claim fair as it is, and does the change say more than the node? (n = one of them is wrong)"
+                },
                 yes: ruling(true),
                 no: ruling(false),
             })
         },
         |rulings| folder.keep_rulings(rulings),
-        input,
-        output,
+        desk,
     )?;
     let rulings = folder.rulings()?;
     let count = |as_is| {
@@ -214,7 +265,7 @@ fn rule_on(
         all.filter(|one| *one == as_is).count()
     };
     writeln!(
-        output,
+        desk.output,
         "{} agreed, {} to rule on, {} to write again, {} left out.",
         count(Standing::Agreed),
         count(Standing::Waits),
@@ -224,18 +275,82 @@ fn rule_on(
     Ok(())
 }
 
+/// Each of `quotes` under one heading.
+fn under<'a>(
+    heading: &'a str,
+    quotes: &'a [(String, String)],
+) -> impl Iterator<Item = Part> + use<'a> {
+    quotes
+        .iter()
+        .map(move |(_, words)| (heading.to_owned(), words.clone()))
+}
+
+/// The parts of each node, read once.
+fn nodes(
+    ids: impl Iterator<Item = String>,
+    parts_of: Parts<'_>,
+) -> Result<BTreeMap<String, Vec<Part>>, tsom_core::Error> {
+    let ids: BTreeSet<String> = ids.collect();
+    let each = ids.into_iter().map(|id| Ok((id.clone(), parts_of(&id)?)));
+    each.collect()
+}
+
+/// The few passages that bear on `sought`, and then all of the cited nodes. A part is named by its node only when there is
+/// more than one.
+fn sides(
+    cited: &[String],
+    nodes: &BTreeMap<String, Vec<Part>>,
+    pointed_at: &[Part],
+    others: usize,
+    sought: &Words,
+) -> (Vec<Part>, Vec<Part>) {
+    let mut rest = Vec::new();
+    for id in cited {
+        for (key, words) in nodes.get(id).into_iter().flatten() {
+            let heading = if cited.len() == 1 {
+                key.clone()
+            } else {
+                format!("{key} of {id}")
+            };
+            rest.push((heading, words.clone()));
+        }
+    }
+    (layout::bearing(&rest, pointed_at, others, sought), rest)
+}
+
 fn drafts(root: &Path, claims: &[Claim], folder: &Folder) -> Result<Vec<Change>, Box<dyn Error>> {
     let changes = folder.changes()?;
-    let faults = faults(&changes, claims, |node| {
+    let mut faults = faults(&changes, claims, |node| {
         // YAML folds a line, so the text is read as the engine reads it.
         let whole = asking::whole(root, node)?;
         Ok(format!("{whole}\n{}", tsom_core::node_file(root, node)?))
     })?;
+    if is_trial(claims) {
+        let parts_of = |node: &str| tsom_core::node_parts(root, node);
+        faults.extend(faults_of_written(claims, &parts_of)?);
+    }
     if faults.is_empty() {
         Ok(changes)
     } else {
         Err(faults.join("\n").into())
     }
+}
+
+/// Whether the sentences were written for the trial of long nodes ("A node that is too long"). It has its own bar.
+fn is_trial(claims: &[Claim]) -> bool {
+    claims.iter().any(|one| one.file == "claims.json")
+}
+
+/// The file that the engine is told a claim stands in. tsom asks only about a file of a work, and a sentence of the trial
+/// stands in none. So it is asked about as if a writer had just put it in the first one.
+fn file_of(root: &Path, claim: &Claim) -> Result<String, Box<dyn Error>> {
+    if !is_trial(std::slice::from_ref(claim)) {
+        return Ok(claim.file.clone());
+    }
+    let project = tsom_core::open_project(root)?;
+    // The engine refuses a project with no work, and a work with no file. So there is a first one.
+    let first = project.works.iter().flat_map(|work| &work.files).next();
+    Ok(first.ok_or("tsom.toml names no file")?.file.clone())
 }
 
 /// All that one model said of the wording.
@@ -261,7 +376,6 @@ pub struct Said {
     /// Why the model gave no answer that tsom can use.
     failed: Option<String>,
     warning: Option<Warned>,
-    read_in_part: Vec<String>,
     /// The paragraphs that the claim quotes, for the person who reads the warning.
     evidence: Vec<(String, String)>,
 }
@@ -358,69 +472,18 @@ impl Checked {
     }
 }
 
-/// What a person is shown of a node, and whether that is all of it.
-///
-/// A node can say a thing anywhere. So they see the whole of it, or of a long one the quoted paragraphs, the ones beside
-/// them, and each that holds a telling figure of the words to judge.
-fn shown(parts: &[(String, String)], quoted: &[&str], judged: &str) -> (String, bool) {
-    let size: usize = parts.iter().map(|(_, words)| words.chars().count()).sum();
-    let telling = |text: &str| -> BTreeSet<String> {
-        let figures = figures(text).into_iter();
-        figures
-            .filter_map(|(one, is_telling)| is_telling.then_some(one))
-            .collect()
-    };
-    let judged = telling(judged);
-    let is_quoted = |at: usize| {
-        parts
-            .get(at)
-            .is_some_and(|(_, words)| quoted.contains(&words.as_str()))
-    };
-    let keep = |at: usize| {
-        size <= SHOWN_WHOLE
-            || is_quoted(at)
-            || is_quoted(at + 1)
-            || at.checked_sub(1).is_some_and(is_quoted)
-            || !telling(&parts[at].1).is_disjoint(&judged)
-    };
-    let kept: Vec<String> = (0..parts.len())
-        .filter(|at| keep(*at))
-        .map(|at| format!("{}: {}", parts[at].0, parts[at].1))
-        .collect();
-    (kept.join("\n\n"), kept.len() == parts.len())
-}
-
-/// Shows a person what they decide: the warnings about the claims as they are, and then the softer sentences.
+/// Shows a person what they decide: the warnings about the claims as they are, in turn with the softer sentences. The bar
+/// of the trial asks nothing of the softer ones, so they are left out there.
 pub fn read(
     folder: &Folder,
-    parts_of: impl Fn(&str) -> Result<Vec<(String, String)>, tsom_core::Error>,
-    input: impl std::io::BufRead,
-    mut output: impl std::io::Write,
+    parts_of: Parts<'_>,
+    desk: &mut Desk<impl BufRead, impl Write>,
 ) -> Result<(), Box<dyn Error>> {
     let all = folder.all_checked()?;
-    let mut items: Vec<(What, &Said, String)> = Vec::new();
-    for checked in &all {
-        for said in checked.about(false) {
-            if let Some(warning) = &said.warning {
-                items.push((What::Warning, said, warning.words.join(" / ")));
-            }
-        }
-    }
-    items.sort_by_key(|(_, said, words)| reading::mixed(&[said.asked(), words]));
-    for checked in &all {
-        let softer = checked.softer().into_iter();
-        items.extend(softer.map(|(said, softer)| (What::Softer, said, softer.to_owned())));
-    }
-    let mut nodes: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
-    for (node, _) in items.iter().flat_map(|(_, said, _)| &said.evidence) {
-        if !nodes.contains_key(node.as_str()) {
-            nodes.insert(node, parts_of(node)?);
-        }
-    }
-    writeln!(
-        output,
-        "Judge only by the nodes that the sentence cites. They can say it anywhere, in other words, or by arithmetic."
-    )?;
+    let written = folder.written()?;
+    let items = items(&all, written.is_some());
+    let cited = items.iter().flat_map(|(_, said, _)| &said.evidence);
+    let nodes = nodes(cited.map(|(node, _)| node.clone()), parts_of)?;
     reading::go(
         folder.opinions()?,
         |opinions: &[Opinion]| {
@@ -435,52 +498,97 @@ pub fn read(
                 words: words.clone(),
                 agrees,
             };
-            let mut parts = vec![("SENTENCE".to_owned(), said.asked().to_owned())];
+            let mut judged = vec![("SENTENCE".to_owned(), said.asked().to_owned())];
+            let mut sought = words.clone();
+            let mut because = String::new();
             let question = match of {
                 What::Warning => {
-                    parts.push(("SAID TO GO TOO FAR".to_owned(), words.clone()));
+                    judged.push(("SAID TO GO TOO FAR".to_owned(), words.clone()));
                     let reason = said.warning.as_ref().map(|one| one.reason.clone());
-                    parts.push(("BECAUSE".to_owned(), reason.unwrap_or_default()));
-                    "Do you agree that these words say more than the nodes?"
+                    let reason = reason.unwrap_or_default();
+                    sought = format!("{sought} {reason}");
+                    because.clone_from(&reason);
+                    judged.push(("BECAUSE".to_owned(), reason));
+                    "Do these words say more than the nodes?"
                 }
                 What::Softer => {
-                    parts.push(("SOFTER".to_owned(), words.clone()));
+                    judged.push(("SOFTER".to_owned(), words.clone()));
                     "Does the softer one say no more than the nodes, and still make the point?"
                 }
             };
-            if let Some(change) = &said.change {
-                let name = format!("WHAT {} SAYS", change.node);
-                parts.push((name, change.shown_by.clone()));
-            }
-            let cited: BTreeSet<&str> = said
-                .evidence
+            let of_trial = written
                 .iter()
-                .map(|(node, _)| node.as_str())
-                .collect();
-            for node in cited {
-                let quotes = said.evidence.iter().filter(|(one, _)| one == node);
-                let quotes: Vec<String> = quotes.map(|(_, words)| flat(words)).collect();
-                let quotes: Vec<&str> = quotes.iter().map(String::as_str).collect();
-                let (text, is_whole) = shown(&nodes[node], &quotes, words);
-                let name = if is_whole {
-                    format!("ALL OF {node}")
-                } else {
-                    format!("PARTS OF {node}. The rest is in .yidam/corpus/{node}.yml")
-                };
-                parts.push((name, text));
+                .flatten()
+                .find(|one| one.sentence == said.sentence);
+            // The paragraph can be too long to show. Then the words themselves say which part to show.
+            let quotes = of_trial.map_or(&said.evidence, |claim| &claim.quotes);
+            let mut pointed_at: Vec<Part> = under("THE SENTENCE QUOTES", quotes).collect();
+            if let Some(claim) = of_trial {
+                pointed_at.extend(under("THE NODE ALSO SAYS", &claim.rests_on));
             }
+            if let Some(change) = &said.change {
+                pointed_at.push(("THE NODE ALSO SAYS".to_owned(), change.shown_by.clone()));
+            }
+            let cited: BTreeSet<String> =
+                said.evidence.iter().map(|(node, _)| node.clone()).collect();
+            let cited: Vec<String> = cited.into_iter().collect();
+            judged.push(("IT CITES".to_owned(), cited.join(", ")));
+            let sought = Words::of(&sought);
+            // What the person sees is chosen by the words to judge. The reason adds one passage and takes none away.
+            let (mut passages, rest) = sides(
+                &cited,
+                &nodes,
+                &pointed_at,
+                OTHERS_TO_READ,
+                &Words::of(words),
+            );
+            let near = layout::bearing(&rest, &[], rest.len(), &Words::of(&because));
+            let near = near.into_iter().find(|(_, text)| {
+                let is_shown = |(_, shown): &Part| shown == text;
+                !passages.iter().any(is_shown)
+            });
+            passages
+                .extend(near.map(|(at, text)| (at.replace("ELSEWHERE", "NEAR THE REASON"), text)));
             Some(Card {
                 left: open.len(),
-                parts,
+                judged,
+                sought,
+                passages,
+                rest,
                 question,
                 yes: say(true),
                 no: say(false),
             })
         },
         |opinions| folder.keep_opinions(opinions),
-        input,
-        &mut output,
+        desk,
     )
+}
+
+/// What a person judges, with the two kinds in turn.
+fn items(all: &[Checked], is_trial: bool) -> Vec<(What, &Said, String)> {
+    let (mut warnings, mut softer) = (Vec::new(), Vec::new());
+    for checked in all {
+        for said in checked.about(false) {
+            if let Some(warning) = &said.warning {
+                warnings.push((What::Warning, said, warning.words.join(" / ")));
+            }
+        }
+        if !is_trial {
+            let offered = checked.softer().into_iter();
+            softer.extend(offered.map(|(said, softer)| (What::Softer, said, softer.to_owned())));
+        }
+    }
+    warnings.sort_by_key(|(_, said, words)| reading::mixed(&[said.asked(), words]));
+    let (mut warnings, mut softer) = (warnings.into_iter(), softer.into_iter());
+    let mut items = Vec::new();
+    loop {
+        let two = [warnings.next(), softer.next()];
+        if two.iter().all(Option::is_none) {
+            return items;
+        }
+        items.extend(two.into_iter().flatten());
+    }
 }
 
 /// What the bar says of one model.
@@ -504,7 +612,7 @@ struct Bar {
 }
 
 impl Bar {
-    fn of(checked: &Checked, opinions: &[Opinion]) -> Self {
+    fn of(checked: &Checked, opinions: &[Opinion], is_trial: bool) -> Self {
         let warnings: Vec<Option<bool>> = checked
             .about(false)
             .filter_map(|one| {
@@ -529,7 +637,12 @@ impl Bar {
             finds_needed: (3 * checked.changed).div_ceil(4),
             false_warnings: with(&warnings, Some(false)),
             warnings_open: with(&warnings, None) + checked.as_it_is - checked.about(false).count(),
-            may_be_false: checked.as_it_is.saturating_sub(1) / 10,
+            // At most 1 of the 10 in the trial, and fewer than one in ten of the claims.
+            may_be_false: if is_trial {
+                checked.as_it_is / 10
+            } else {
+                checked.as_it_is.saturating_sub(1) / 10
+            },
             real_faults: with(&warnings, Some(true)),
             softer: with(&softer, Some(true)),
             softer_open: with(&softer, None) + offered - softer.len(),
@@ -577,8 +690,9 @@ const fn enough(good: usize, open: usize, needed: usize) -> Option<bool> {
 
 pub fn result(folder: &Folder) -> Result<(), Box<dyn Error>> {
     let opinions = folder.opinions()?;
+    let is_trial = folder.written()?.is_some();
     for checked in folder.all_checked()? {
-        let bar = Bar::of(&checked, &opinions);
+        let bar = Bar::of(&checked, &opinions, is_trial);
         let times = checked.answers.iter().map(|one| one.milliseconds).collect();
         let time = middle(times);
         let is_quick = checked
@@ -631,6 +745,9 @@ pub fn result(folder: &Folder) -> Result<(), Box<dyn Error>> {
                 is_quick
             ]))
         );
+        if is_trial {
+            continue;
+        }
         println!(
             "  softer sentences: {} good, and {} are open. It needs {}: {}",
             bar.softer,
@@ -680,8 +797,9 @@ fn questions<'a>(
                 claim,
                 change: Some(change.clone()),
             }),
-            Standing::Left => {}
-            Standing::Waits | Standing::Again => {
+            // The trial needs its ten, so a pair is written again until the person agrees to it.
+            Standing::Left if !is_trial(claims) => {}
+            Standing::Waits | Standing::Again | Standing::Left => {
                 return Err(
                     "not every change is ruled on, and the bar settles them before a model is asked"
                         .into(),
@@ -731,12 +849,17 @@ pub fn ask(
         output: known.output,
     };
     let known = Mutex::new(known);
+    let files: Vec<String> = left
+        .iter()
+        .map(|one| file_of(root, one.claim))
+        .collect::<Result<_, _>>()?;
+    let left: Vec<(&Question, String)> = left.into_iter().zip(files).collect();
     let run = asking::run(
         model,
         limit,
         key,
         &left,
-        |one| {
+        |(one, _)| {
             let quotes = one.claim.quotes.iter();
             quotes
                 .map(|(node, span)| {
@@ -745,15 +868,13 @@ pub fn ask(
                 })
                 .collect::<Result<Vec<_>, tsom_core::Error>>()
         },
-        |asker, one, _| asker.check_wording(root, &one.claim.file, one.text(), &cited(one.claim)),
-        |one, evidence, found, time, spent| {
+        |asker, (one, file), _| asker.check_wording(root, file, one.text(), &cited(one.claim)),
+        |(one, _), evidence, found, time, spent| {
             let (found, failed) = match found {
                 Ok(found) => (Some(found), None),
                 Err(why) => (None, Some(why.to_string())),
             };
-            let (warning, read_in_part) = found.map_or_else(Default::default, |found: Wording| {
-                (found.warning, found.read_in_part)
-            });
+            let warning = found.and_then(|found: Wording| found.warning);
             let mut known = lock(&known);
             known.input = known.input.max(before.input + spent.input);
             known.output = known.output.max(before.output + spent.output);
@@ -767,7 +888,6 @@ pub fn ask(
                     reason: one.reason,
                     softer: one.softer,
                 }),
-                read_in_part,
                 evidence,
             });
             folder.keep_checked(&known)
@@ -843,6 +963,14 @@ pub fn try_example(model: Model, limit: f64, key: &str) -> Result<(), Box<dyn Er
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::claims::Written;
+    use crate::reading::tests::desk;
+
+    fn folder() -> (tempfile::TempDir, Folder) {
+        let place = tempfile::tempdir().unwrap();
+        let folder = Folder::open(place.path()).unwrap();
+        (place, folder)
+    }
 
     fn change(sentence: &str, kind: Kind) -> Change {
         Change {
@@ -861,6 +989,7 @@ mod tests {
             line: 3,
             sentence: sentence.to_owned(),
             quotes: vec![("a/one".to_owned(), "fell".to_owned())],
+            rests_on: Vec::new(),
         }
     }
 
@@ -892,7 +1021,6 @@ mod tests {
                 reason: "REASON".to_owned(),
                 softer: softer.map(str::to_owned),
             }),
-            read_in_part: Vec::new(),
             evidence: vec![("a/one".to_owned(), "It fell.".to_owned())],
         }
     }
@@ -1056,7 +1184,7 @@ mod tests {
             as_it_is: 58,
             ..Checked::default()
         };
-        let bar = Bar::of(&all, &[]);
+        let bar = Bar::of(&all, &[], false);
         assert_eq!(
             (bar.finds_needed, bar.may_be_false, bar.softer_needed),
             (44, 5, 15)
@@ -1072,7 +1200,7 @@ mod tests {
             let bar = Bar {
                 false_warnings,
                 warnings_open,
-                ..Bar::of(&all, &[])
+                ..Bar::of(&all, &[], false)
             };
             bar.warnings_pass()
         };
@@ -1111,6 +1239,7 @@ mod tests {
                 say("Five.", "Five", true),
                 say("Three.", "T", false),
             ],
+            false,
         );
         assert_eq!(
             (bar.false_warnings, bar.real_faults, bar.warnings_open),
@@ -1118,84 +1247,199 @@ mod tests {
         );
     }
 
-    fn typed(all: &Checked, keys: &str) -> (String, Vec<Opinion>) {
-        let place = tempfile::tempdir().unwrap();
-        let folder = Folder::open(place.path()).unwrap();
-        folder.keep_checked(all).unwrap();
-        let mut seen = Vec::new();
-        let parts = |_: &str| {
-            let parts = [("description", "It fell."), ("value", "36.6")];
-            Ok(parts
-                .map(|(key, words)| (key.to_owned(), words.to_owned()))
-                .to_vec())
-        };
-        read(&folder, parts, keys.as_bytes(), &mut seen).unwrap();
-        (String::from_utf8(seen).unwrap(), folder.opinions().unwrap())
+    fn a_node(_: &str) -> Result<Vec<Part>, tsom_core::Error> {
+        let parts = [("description", "It fell."), ("value", "36.6")];
+        Ok(parts
+            .map(|(key, words)| (key.to_owned(), words.to_owned()))
+            .to_vec())
+    }
+
+    fn typed(folder: &Folder, keys: &str) -> String {
+        let mut desk = desk(keys);
+        read(folder, &a_node, &mut desk).unwrap();
+        desk.seen()
     }
 
     #[test]
-    fn a_person_reads_the_warnings_and_then_twenty_softer_sentences() {
-        let mut answers = vec![said("One.", false, &["One"], Some("Not read."))];
+    fn a_person_reads_ten_in_a_sitting_and_the_two_kinds_take_turns() {
+        let mut answers = Vec::new();
         for at in 0..25 {
-            answers.push(said(
-                &format!("It fell {at}."),
-                true,
-                &["All"],
-                Some("Softer."),
-            ));
+            let sentence = format!("It fell {at}.");
+            answers.push(said(&sentence, true, &["All"], Some("Softer.")));
+            if at < 3 {
+                answers.push(said(&sentence, false, &["One"], Some("Not read.")));
+            }
         }
         let mut all = checked(answers);
-        let (seen, opinions) = typed(&all, &"y\n".repeat(40));
-        assert_eq!(opinions.len(), 21);
-        assert_eq!(opinions[0].of, What::Warning);
-        // The quotation does not hold the value, and the person sees it.
-        assert!(seen.contains("ALL OF a/one") && seen.contains("value: 36.6"));
-        assert!(!seen.contains("Not read.") && !seen.to_lowercase().contains("claude"));
-        let bar = Bar::of(&all, &opinions);
+        let (_place, folder) = folder();
+        folder.keep_checked(&all).unwrap();
+        let seen = typed(&folder, &"y\n".repeat(40));
+        let opinions = folder.opinions().unwrap();
+        let kinds: Vec<What> = opinions.iter().map(|one| one.of).collect();
+        assert_eq!(kinds.len(), 10);
+        assert_eq!(kinds[..6], [What::Warning, What::Softer].repeat(3));
+        assert!(seen.contains("THE SENTENCE QUOTES") && !seen.contains("Not read."));
+        assert!(!seen.to_lowercase().contains("claude"));
+        // The quotation does not hold the value, and one key shows it.
+        assert!(!seen.contains("36.6") && typed(&folder, "m\n").contains("36.6"));
+        typed(&folder, &"y\n".repeat(40));
+        typed(&folder, &"y\n".repeat(40));
+        let opinions = folder.opinions().unwrap();
+        let bar = Bar::of(&all, &opinions, false);
+        assert_eq!(opinions.len(), 23);
         assert_eq!(
             (bar.softer, bar.softer_open, bar.softer_needed),
             (20, 0, 15)
         );
         // With a question left to ask, which are the first twenty is not known.
         all.changed += 1;
-        assert_eq!(typed(&all, &"y\n".repeat(40)).1.len(), 1);
+        assert_eq!(items(&[all], false).len(), 3);
     }
 
     #[test]
-    fn of_a_long_node_a_person_sees_what_is_near_the_quotation_or_has_its_figures() {
-        let mut parts: Vec<(String, String)> = (0..9)
-            .map(|at| ("d".to_owned(), format!("Part {at}.")))
-            .collect();
-        parts[7].1 = "It was 36.60%.".to_owned();
-        let (text, is_whole) = shown(&parts, &["Part 3."], "by 36.6");
-        assert!(is_whole && text.contains("Part 0."));
-        parts[0].1 = "x".repeat(SHOWN_WHOLE);
-        let (text, is_whole) = shown(&parts, &["Part 3."], "by 36.6");
-        assert_eq!(
-            text,
-            "d: Part 2.\n\nd: Part 3.\n\nd: Part 4.\n\nd: It was 36.60%."
-        );
-        assert!(!is_whole);
-        // The first paragraph has none before it.
-        assert!(
-            shown(&parts, &["Part 1."], "")
-                .0
-                .ends_with("d: Part 1.\n\nd: Part 2.")
-        );
+    fn a_person_sees_the_quoted_words_and_a_place_to_check_the_reason_against() {
+        let (place, folder) = folder();
+        // Twenty of these fill an excerpt, so one without the quoted words is as good unless they are asked for.
+        let long = "Nothing is said of that. ".repeat(40);
+        let paragraph = format!("{long}It fell. {long}");
+        let mut one = written();
+        one.cites[0].span = "It fell.".to_owned();
+        let file = serde_json::to_string(&[one]).unwrap();
+        std::fs::write(place.path().join("claims.json"), file).unwrap();
+        let mut warned = said("One.", false, &["One"], None);
+        warned.evidence[0].1.clone_from(&paragraph);
+        if let Some(warning) = &mut warned.warning {
+            warning.reason = "The ferry was full.".to_owned();
+        }
+        folder.keep_checked(&checked(vec![warned])).unwrap();
+        let parts = |_: &str| {
+            let parts = [
+                ("description", paragraph.as_str()),
+                ("value", "36.6"),
+                ("note", "A ferry ran."),
+            ];
+            Ok(parts
+                .map(|(key, words)| (key.to_owned(), words.to_owned()))
+                .to_vec())
+        };
+        let mut desk = desk("q\n");
+        read(&folder, &parts, &mut desk).unwrap();
+        let seen = desk.seen();
+        assert!(seen.contains("It fell."), "{seen}");
+        assert!(seen.contains("NEAR THE REASON, in note") && seen.contains("A *ferry* ran."));
+    }
+
+    fn written() -> Written {
+        let cited = |node: &str, span: &str| Cited {
+            node: node.to_owned(),
+            span: span.to_owned(),
+        };
+        Written {
+            sentence: "One.".to_owned(),
+            cites: vec![cited("a/one", "It fell.")],
+            rests_on: vec![cited("a/one", "36.6")],
+        }
+    }
+
+    #[test]
+    fn a_sentence_of_the_trial_rests_on_two_places_that_its_node_holds() {
+        let see = |spoil: fn(&mut Written)| {
+            let mut one = written();
+            spoil(&mut one);
+            faults_of_written(&[one.claim(1)], &a_node).unwrap()
+        };
+        assert_eq!(see(|_| ()), Vec::<String>::new());
+        for (faults, said) in [
+            (see(|one| one.sentence = "One.\n".to_owned()), "line breaks"),
+            (see(|one| one.cites.clear()), "does not quote"),
+            (see(|one| one.rests_on.clear()), "does not quote"),
+            (
+                see(|one| one.rests_on[0].span = "37".to_owned()),
+                "does not hold: 37",
+            ),
+            (
+                see(|one| one.cites[0].span = String::new()),
+                "does not hold",
+            ),
+            (
+                see(|one| one.rests_on[0].span = "fell".to_owned()),
+                "that it quotes",
+            ),
+        ] {
+            assert!(
+                faults.iter().any(|one| one.contains(said)),
+                "{said}: {faults:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_sentence_of_the_trial_is_asked_about_as_if_it_stood_in_a_work() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+        let file = file_of(&root, &written().claim(1)).unwrap();
+        let project = tsom_core::open_project(&root).unwrap();
+        let files = project.works.iter().flat_map(|work| &work.files);
+        assert!(files.map(|one| &one.file).any(|one| *one == file), "{file}");
+        assert_eq!(file_of(&root, &claim("One.")).unwrap(), "a.yml");
+        let empty = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(empty.path().join(".yidam/corpus")).unwrap();
+        std::fs::write(empty.path().join("tsom.toml"), "").unwrap();
+        let refused = file_of(empty.path(), &written().claim(1)).unwrap_err();
+        assert!(refused.to_string().contains("names no work"), "{refused}");
+    }
+
+    #[test]
+    fn the_trial_has_its_own_bar_and_its_ten_pairs_are_all_needed() {
+        let all = Checked {
+            changed: 10,
+            as_it_is: 10,
+            ..Checked::default()
+        };
+        let bar = Bar::of(&all, &[], true);
+        assert_eq!((bar.finds_needed, bar.may_be_false), (8, 1));
+        assert_eq!(Bar::of(&all, &[], false).may_be_false, 0);
+
+        let claims = [written().claim(1)];
+        let change = change("One.", Kind::Size);
+        let refused = |changed: &str| Ruling {
+            sentence: "One.".to_owned(),
+            changed: changed.to_owned(),
+            agrees: false,
+        };
+        let changes = std::slice::from_ref(&change);
+        let agreed = [refused("x"), ruling(&change, true)];
+        assert_eq!(questions(&claims, changes, &agreed).unwrap().len(), 2);
+        assert!(questions(&claims, changes, &[refused("x"), refused("y")]).is_err());
+    }
+
+    #[test]
+    fn a_reading_of_the_trial_has_warnings_alone_and_shows_the_place_that_is_not_quoted() {
+        let (place, folder) = folder();
+        let file = serde_json::to_string(&[written()]).unwrap();
+        std::fs::write(place.path().join("claims.json"), file).unwrap();
+        folder
+            .keep_checked(&checked(vec![
+                said("One.", false, &["One"], None),
+                said("One.", true, &["All"], Some("Softer.")),
+            ]))
+            .unwrap();
+        let seen = typed(&folder, "y\ny\n");
+        assert!(seen.contains("THE NODE ALSO SAYS") && seen.contains("36.6"));
+        assert!(!seen.contains("NEAR THE REASON"));
+        assert!(!seen.contains("Softer.") && seen.contains("nothing left"));
     }
 
     #[test]
     fn a_person_rules_on_each_draft_once() {
-        let (_, changes) = four();
-        let place = tempfile::tempdir().unwrap();
-        let folder = Folder::open(place.path()).unwrap();
+        let (claims, changes) = four();
+        let (_place, folder) = folder();
         let type_in = |keys: &str| {
-            let mut seen = Vec::new();
-            rule_on(&changes, &folder, keys.as_bytes(), &mut seen).unwrap();
-            String::from_utf8(seen).unwrap()
+            let mut desk = desk(keys);
+            rule_on(&claims, &changes, &folder, &a_node, &mut desk).unwrap();
+            desk.seen()
         };
         let seen = type_in("y\nn\nb\ny\nn\nq\n");
-        assert!(seen.contains("All of it") && seen.contains("WHAT a/one SAYS"));
+        assert!(seen.contains("All of it") && seen.contains("AGAINST THE CHANGE"));
         assert!(
             seen.contains("2 agreed, 1 to rule on, 1 to write again, 0 left out."),
             "{seen}"

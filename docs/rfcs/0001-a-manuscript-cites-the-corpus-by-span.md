@@ -827,8 +827,8 @@ settle first.
 - **Short values are sent too**, each with the name of its property. Many nodes keep their figure in one, such as
   `value: 52.4`. The engine sends only what stands under `description`, `properties` and `refuses`. It does not send the
   label or the links.
-- A node above 40,000 characters is not read whole, as in 3.1. The engine sends the paragraph around the quotation, and
-  the panel says so.
+- **Each cited node is read whole.** When they are too long together, nothing is sent, and the panel says so. See "A
+  node that is too long", below.
 - **If a cited node is private, or cannot be found, nothing is sent**, and the panel says why. With a part of the
   evidence missing, a warning would mean little.
 - **The model names the words that go too far, and they must be words of the sentence.** The engine drops a warning that
@@ -920,7 +920,7 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   them, and was wrong about 3. It said that the node lacks something, and that stood in a part that was not sent. Of the
   47 claims whose nodes were read whole, it warned about 16, and the owner agreed with all 16.
 - **So 3.4b must settle what the check does with a node that is not read whole.** To say so in the panel is not enough
-  when such a warning is mostly wrong. This is open.
+  when such a warning is mostly wrong. "A node that is too long", below, gives the answer.
 - **The owner's first reading agreed with all 20 warnings.** Claude then searched the whole nodes for what each warning
   called missing, and showed the owner these 3. They changed their answer to each. For two, the words had been on the
   screen. For the third, the measure had not shown them. A few of the 17 are close, so 3 may be a little low.
@@ -930,14 +930,74 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   their 20 of 20 is the weakest number here.
 - **A later reading is made easier.** A sitting has at most ten items. An item shows the words to judge beside the few
   passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
-  two kinds of item take turns.
+  two kinds of item take turns. It was tried on the 3 warnings that the owner first agreed with and then did not. For
+  each, the passage that settles it is now on the first page.
+
+*A node that is too long* (Status: accepted)
+
+**The check reads every cited node whole, or it does not run.** Nothing is checked from a part.
+
+- **The limit for the check is 300,000 characters**, for all the nodes that one sentence cites. It was 40,000 for each
+  node. Every node that was counted is below it: 15,794 in 32 corpora, the longest with 219,000.
+- **Above the limit, nothing is sent.** The panel says that the cited nodes are too long to check, and names them.
+- So an answer no longer names nodes that were read in part. There are none.
+- "Suggest" keeps its limit of 40,000. It reads three nodes to find a passage, and it makes no claim about what a node
+  lacks.
+
+*Why not leave those sentences unchecked?* It is simpler, and only 20 of the 15,794 nodes are above 40,000 characters.
+But people cite the long ones more: 11 of the 58 ledger claims rest on one. They are the nodes that hold an argument, so
+a claim about one is easy to overstate.
+
+*What it costs.* Most checks cost what they did. A check with a node of 41,000 to 84,000 characters costs about 3 to 6
+cents, and with the longest one about 16. At the limit it is about 22. These are estimates, at 2.75 characters for each
+token, which is what the ledger's questions came to. The notice says that a long node costs more.
+
+*What must be shown first.* The ledger's result stands for a sentence whose nodes were sent whole, because its request
+does not change. For a long node the request does change. So it is tried on sentences that the model was not asked
+about:
+
+1. Claude drafts ten fair sentences, two for each of the five nodes of the affordability corpus above 40,000 characters.
+   Each rests on two places that stand far apart, and quotes only one. That is where the check went wrong. Claude also
+   drafts one change to each, so there are 20 questions.
+2. The owner agrees to each pair first. There are ten, in one sitting, shown in the easier form above.
+3. **The bar:** at most 1 of the 10 fair sentences gets a false warning, at least 8 of the 10 changes are found, and
+   half of the answers take less than 10 seconds.
+4. It costs about 1.50 dollars with Claude Sonnet 5.6, and stops at 3.
+
+**If it does not pass, a sentence that cites a node above 40,000 characters is not checked**, and the panel says so. The
+rest of 3.4b does not wait on the result.
+
+*What this will not show.* Ten pairs are few, and all five nodes are from one corpus. Claude drafts the sentences, and
+they are not ones that a person wrote. Three of them use a figure that a ledger claim uses too.
+
+*What the long nodes showed*
+
+Claude Sonnet 5.6 answered the 20 questions on 2 January 2027, for 1.50 dollars. **The bar passes, so a long node is
+checked like any other.**
+
+| What | Result | What the bar asks |
+| --- | --- | --- |
+| Changes that it finds | 10 of 10 | 8 |
+| Fair sentences with a false warning | 1 of 10 | at most 1 |
+| Half of the answers came within | 5.1 seconds | 10 seconds |
+
+- **The false warnings are at the limit of the bar.** With one more, it would not pass. Ten sentences are too few to say
+  how often a writer will see one.
+- **No warning called something missing that the node says.** That was the fault when a node was read in part. Claude
+  looked up the reason of each of the 3 warnings, and the node holds it.
+- **The model is strict about what a sentence leaves out.** It warned about 3 of the 10 fair sentences. One set a figure
+  for a single year beside a figure for eight years, and did not say so. One did not say which kind of application it was
+  about. One said "will be" of a sum that its node does not call a forecast.
+- **The owner agreed with the first two, and not with the third.** They had ruled all ten fair before they saw a warning.
+  So the check found two faults in Claude's drafts that neither of them had seen.
+- The slowest answer took 11.7 seconds.
 
 *What the owner does, and what it costs*
 
 - **They read about 110 short items:** 24 example sentences, 58 changes, the warnings about the claims as they are, and
   20 softer sentences.
 - **The 116 questions cost about 2 dollars** with Claude Sonnet 5.6, as an estimate, and stop at 4. Trying the request
-  on the example costs some cents each time. One check in the app costs 1 to 3 cents.
+  on the example costs some cents each time. One check in the app costs 1 to 3 cents, and more with a long node.
 
 *What this will not show*
 
@@ -1035,7 +1095,8 @@ several paragraphs, the search used the first.
   of 68 claims, in the first five for 54 and in the first ten for 59. Twenty results give 62.
 - **The passage that yidam returns is often not the one that was quoted.** In the ledger, 49 claims had a cited node in
   the first ten. For only 22 of these did yidam's passage hold a quotation that the claim uses. The others quote a
-  property of the node, such as `counter_account`. This is why the second request reads whole nodes.
+  property of the node, such as `counter_account`. This is why the second request reads whole nodes. yidam searches the
+  whole node, and without an index it always shows the `description` (`rigpai/yidam#3478`).
 - **Whole nodes are too much for ten.** Ten of them hold 98,000 characters at the median, and up to 410,000. The ten
   passages, each cut at 4,000, hold 14,000, and three whole nodes 23,000. A node above 40,000 characters is not read
   whole. The engine sends the passage that yidam found, and the panel says so. Of the 80 ledger quotations, 15 are of
