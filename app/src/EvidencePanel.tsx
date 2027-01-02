@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import {
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from 'react';
 import {
 	Badge,
 	Button,
@@ -37,6 +44,8 @@ interface PanelProps {
 	onSelect: (claim: number) => void;
 	/** `null` when the writer cannot edit the file. */
 	onAnswer: OnAnswer | null;
+	/** What a model says of the wording. `null` when it can say nothing of the claim. */
+	wording: ReactNode;
 }
 
 /** yidam's word for a refusal that a cited paragraph makes and the claim does not answer. */
@@ -122,6 +131,7 @@ function ClaimEvidence({
 	place,
 	selected,
 	onAnswer,
+	wording,
 }: PanelProps & {
 	claim: Claim;
 	verdict: Verdict | undefined;
@@ -141,6 +151,7 @@ function ClaimEvidence({
 			{verdict?.findings.map((finding, at) => (
 				<FindingView key={at} finding={finding} />
 			))}
+			{wording}
 			{claim.anchors.length === 0 && !claim.broken && (
 				<p>This claim says that it rests on nothing.</p>
 			)}

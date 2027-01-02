@@ -50,7 +50,7 @@ pub use manifest::Reach;
 pub use project::{ListedFile, Project, WorkFiles, open_project};
 pub use save::{Change, Draft, save};
 pub use suggest::{Asker, Model, NoAnswer, Spent, Suggested, Suggestions, candidates};
-pub use wording::{Cited, Warning, Wording, node_parts};
+pub use wording::{Checked, Cited, Warning, Wording, node_parts};
 
 /// Returns the engine's version.
 #[must_use]

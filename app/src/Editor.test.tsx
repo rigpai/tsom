@@ -1156,6 +1156,7 @@ it('gives each part of the panel its heading', async () => {
 	await caret('August flow fell');
 	expect(headings()).toEqual([
 		'2 Evidence',
+		'3 Wording',
 		'3 The lower river',
 		'4 In the node',
 		'4 Sources that the node names',
@@ -1290,6 +1291,21 @@ describe('an answer', () => {
 		);
 		expect(want).toContain('New words.');
 		expect(sent).toEqual(JSON.parse(want));
+	});
+
+	it('leaves its claim in the panel when the cursor is in another one', async () => {
+		await open();
+		await caret('The gage at the outlet moved');
+		await click('Next');
+		const claim = /Claim 2 of/;
+		expect(evidence().textContent).toMatch(claim);
+		await click('Change the answer');
+		fireEvent.change(screen.getByLabelText('Your answer'), {
+			target: { value: 'It reports only the fall.' },
+		});
+		await click(/answer$/);
+		expect(saved()).not.toBe('Saved');
+		expect(evidence().textContent).toMatch(claim);
 	});
 
 	it('stays in its field over a save that did not hold it', async () => {

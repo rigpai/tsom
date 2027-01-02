@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::key::{KeyStore, PLACE};
 use crate::private::may_send;
 use crate::suggest::{CANDIDATES, PICKS};
-use crate::{Asker, Error, Model, Suggestions};
+use crate::{Asker, Checked, Cited, Error, Model, Suggestions};
 
 const FILE: &str = "settings.json";
 
@@ -45,10 +45,15 @@ pub fn notice() -> Notice {
                  passages that yidam finds for it in your corpus, from {CANDIDATES} nodes at most. The model names up to \
                  {PICKS} of those nodes, and tsom then sends their text."
             ),
+            "When you ask tsom to check the wording, it sends the sentence, and the whole text of each node that the \
+             sentence cites, with what the node refuses."
+                .to_owned(),
             "Nothing is sent before you ask. tsom adds no name of a file, a folder or a node. What \
              `.yidam/private-paths` names is never sent. Each request also says which kind of computer you use."
                 .to_owned(),
-            "Your account at Anthropic pays. A suggestion costs about 3 cents.".to_owned(),
+            "Your account at Anthropic pays. A suggestion costs about 3 cents, and a check of the wording 1 to 3 cents. \
+             When the cited nodes are long, a check costs more, and tsom first says how much."
+                .to_owned(),
             "Anthropic says that it deletes what it gets within 30 days, with exceptions that it lists. It also says \
              that it trains no model on what it keeps without your permission."
                 .to_owned(),
@@ -194,11 +199,38 @@ impl Suggester {
     /// Returns an error, and sends nothing, when the project does not let the file be sent, when the writer has not
     /// agreed, and when there is no key. It also gives the errors of [`Asker::suggest`].
     pub fn suggest(&self, root: &Path, file: &str, sentence: &str) -> Result<Suggestions, Error> {
+        self.asker(root, file)?.suggest(root, file, sentence)
+    }
+
+    /// Asks whether `sentence`, which stands in `file`, says more than the nodes that it cites. When those are long, it
+    /// gives the cost and sends nothing, until `cents` is as much as that.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, and sends nothing, when [`Self::suggest`] would. It also gives the errors of
+    /// [`Asker::check_wording`].
+    pub fn check_wording(
+        &self,
+        root: &Path,
+        file: &str,
+        sentence: &str,
+        cited: &[Cited],
+        cents: Option<usize>,
+    ) -> Result<Checked, Error> {
+        let asker = self.asker(root, file).map_err(|error| match error {
+            Error::NoSuggestion(reason) => Error::NotChecked(reason),
+            other => other,
+        })?;
+        asker.check_wording_for(root, file, sentence, cited, cents)
+    }
+
+    /// The gate. What the project says comes first, then the writer's consent, and then the key.
+    fn asker(&self, root: &Path, file: &str) -> Result<Asker, Error> {
         may_send(root, Some(file))?;
         if !self.is_agreed(root)? {
             return Err(Error::NotAgreed);
         }
-        (self.connect)(&self.keys.read()?)?.suggest(root, file, sentence)
+        (self.connect)(&self.keys.read()?)
     }
 
     fn is_agreed(&self, root: &Path) -> Result<bool, Error> {
@@ -311,13 +343,31 @@ mod tests {
                 .unwrap()
         }
 
-        /// The reason for no suggestion. It fails the test when anything was sent.
+        fn check(&self) -> Result<Checked, Error> {
+            let cited = [Cited {
+                node: "reach/lower".to_owned(),
+                span: "It fell.".to_owned(),
+            }];
+            let (root, sentence) = (self.root.path(), "The river fell.");
+            self.suggester
+                .check_wording(root, "memo/a.md", sentence, &cited, Some(100))
+        }
+
+        /// The reason for no suggestion, which is also the one for no check of the wording. It fails the test when
+        /// anything was sent.
         fn refusal(&self) -> Error {
             let asked = self
                 .suggester
                 .suggest(self.root.path(), "memo/a.md", "The river fell.");
+            let (error, other) = (asked.unwrap_err(), self.check().unwrap_err());
             assert!(self.api.requests().is_empty(), "something was sent");
-            asked.unwrap_err()
+            let bare = |error: &Error| match error {
+                Error::NoSuggestion(reason) | Error::NotChecked(reason) => reason.to_string(),
+                other => other.to_string(),
+            };
+            assert_eq!(bare(&error), bare(&other));
+            assert!(!matches!(other, Error::NoSuggestion(_)), "{other}");
+            error
         }
     }
 
@@ -371,6 +421,16 @@ mod tests {
             .suggest(stage.root.path(), "memo/a.md", "The river fell.");
         assert!(asked.unwrap().passages.is_empty());
         assert_eq!(stage.api.requests().len(), 1);
+        let node =
+            json!({ "format_version": "1", "label": "Lower", "content": "description: It fell." });
+        stage.write(".yidam/bin/yidam", &format!("#!/bin/sh\necho '{node}'\n"));
+        let fits = json!({ "says_more": false, "words": [], "reason": "", "softer": "" });
+        stage.api.push_message(Message::mock(fits.to_string()));
+        let Checked::Answer(wording) = stage.check().unwrap() else {
+            panic!("a short node needs no yes to its cost");
+        };
+        assert_eq!(wording.read, ["reach/lower"]);
+        assert_eq!(stage.api.requests().len(), 2);
     }
 
     #[test]
@@ -584,7 +644,13 @@ mod tests {
     fn the_notice_names_the_model_and_links_to_safe_pages() {
         let notice = notice();
         let says = words_of(&notice);
-        for part in ["Anthropic", "Claude Sonnet 5.6", "10 nodes", "up to 3 of"] {
+        for part in [
+            "Anthropic",
+            "Claude Sonnet 5.6",
+            "10 nodes",
+            "up to 3 of",
+            "the whole text of each node",
+        ] {
             assert!(says.contains(part), "{part}: {says}");
         }
         assert!(!notice.links.is_empty());

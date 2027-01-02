@@ -1,7 +1,9 @@
 import recording from '../example/recorded/engine.json';
 import written from '../example/suggestions.json';
+import warnings from '../example/warnings.json';
 import type {
 	Change,
+	Checked,
 	CheckReport,
 	Engine,
 	Evidence,
@@ -37,6 +39,9 @@ export const recorded = recording as unknown as Recording;
 /** By the sentence. A person wrote them, and no model was asked. */
 export const suggested: Record<string, Suggestions> = written;
 
+/** By the sentence too. They were written for the example, and tsom asked no model for them. */
+export const warned = warnings as Record<string, Checked>;
+
 async function find<T>(
 	answers: Record<string, T>,
 	key: string,
@@ -69,6 +74,7 @@ export function pretendSuggestions(): Pick<
 	| 'takeKeyAway'
 	| 'testKey'
 	| 'suggest'
+	| 'checkWording'
 	| 'openLink'
 > {
 	let isAgreed = false;
@@ -102,6 +108,16 @@ export function pretendSuggestions(): Pick<
 				suggested,
 				sentence,
 				'the browser example asks no model, and `app/example/suggestions.json` has no answer for this sentence',
+			);
+		},
+		checkWording: async (_root, _file, sentence) => {
+			if (!isAgreed || !hasKey) {
+				throw new Error('there is no consent or no key');
+			}
+			return find(
+				warned,
+				sentence,
+				'the browser example asks no model, and `app/example/warnings.json` has no answer for this sentence',
 			);
 		},
 		openLink: async (at) => {

@@ -226,6 +226,23 @@ export interface Suggested {
 }
 
 /** What the page can ask. Each refusal is a sentence for the writer. */
+/** What came of a check of the wording. */
+export type Checked =
+	| { kind: 'answer'; warning: Warning | null; read: string[] }
+	/** The nodes are long, and nothing was sent. It is sent when the writer agrees to this many cents. */
+	| { kind: 'costs'; cents: number };
+
+/** A model's opinion of a sentence, and no verdict. */
+export interface Warning {
+	/** The words of the sentence that go too far. */
+	words: string[];
+	reason: string;
+	softer: string | null;
+}
+
+/** A node that a sentence cites, and the words that it quotes from it. */
+export type Cited = Pick<Anchor, 'node' | 'span'>;
+
 export interface Engine {
 	/** `null` when the writer chooses none. */
 	chooseFolder(): Promise<string | null>;
@@ -253,6 +270,14 @@ export interface Engine {
 	testKey(): Promise<void>;
 	/** Sends the sentence, and passages of the corpus. The engine sends nothing without the writer's consent and key. */
 	suggest(root: string, file: string, sentence: string): Promise<Suggestions>;
+	/** Sends the sentence, and the whole of each cited node. `cents` is what the writer has agreed to for long ones. */
+	checkWording(
+		root: string,
+		file: string,
+		sentence: string,
+		cited: Cited[],
+		cents: number | null,
+	): Promise<Checked>;
 	/** Opens a link of the notice in the writer's own browser, by its place there. */
 	openLink(at: number): Promise<void>;
 	/** While the page holds changes that no file has, closing the window asks first. */
@@ -277,6 +302,8 @@ export const tauriEngine: Engine = {
 	testKey: () => invoke('test_key'),
 	suggest: (root, file, sentence) =>
 		invoke('suggest', { root, file, sentence }),
+	checkWording: (root, file, sentence, cited, cents) =>
+		invoke('check_wording', { root, file, sentence, cited, cents }),
 	openLink: (at) => invoke('open_link', { at }),
 	holdWindow: (isHeld) => invoke('hold_window', { isHeld }),
 };

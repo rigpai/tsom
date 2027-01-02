@@ -1,5 +1,6 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../vendor/tsom/design/index.js';
+import { type Alone, BUSY } from './asking.ts';
 import { flat } from './citing.ts';
 import type { Engine, Suggested, Suggestions } from './engine.ts';
 import { type Load, useLoad } from './load.ts';
@@ -18,51 +19,62 @@ export function useSuggestions({
 	root,
 	file,
 	sentence,
+	alone,
 	onSetUp,
 }: {
 	engine: Engine;
 	root: string;
 	file: string;
+	alone: Alone;
 	/** The sentence as the page has it now. `null` when it is gone. */
 	sentence: string | null;
 	/** Opens the notice, the consent and the key. */
 	onSetUp: () => void;
 }) {
 	const [asked, ask] = useLoad<Asked>();
-	// Each request costs the writer money, so a second click while one runs does nothing.
-	const isBusy = useRef(false);
+	const isMine = useRef(false);
+	/** Whether the last click did nothing, because the model is busy with something else. */
+	const [isBusy, setBusy] = useState(false);
 	async function suggest() {
-		if (isBusy.current || sentence === null) {
+		if (sentence === null) {
 			return;
 		}
-		isBusy.current = true;
-		await ask(async () => {
-			const setup = await engine.suggestions(root, file);
-			// When the project lets nothing be sent, the engine says why, and no key would change it.
-			if (setup.stopped === null && !(setup.is_agreed && setup.has_key)) {
-				onSetUp();
-				return { sentence, suggestions: null };
-			}
-			return {
-				sentence,
-				suggestions: await engine.suggest(root, file, sentence),
-			};
+		const hasAsked = await alone(async () => {
+			isMine.current = true;
+			setBusy(false);
+			await ask(() => request(sentence));
+			isMine.current = false;
 		});
-		isBusy.current = false;
+		// A second click while the first one's request runs does nothing.
+		setBusy(!hasAsked && !isMine.current);
 	}
-	return [asked, suggest] as const;
+	async function request(words: string): Promise<Asked> {
+		const setup = await engine.suggestions(root, file);
+		// When the project lets nothing be sent, the engine says why, and no key would change it.
+		if (setup.stopped === null && !(setup.is_agreed && setup.has_key)) {
+			onSetUp();
+			return { sentence: words, suggestions: null };
+		}
+		return {
+			sentence: words,
+			suggestions: await engine.suggest(root, file, words),
+		};
+	}
+	return [asked, suggest, isBusy] as const;
 }
 
 /** What a model suggests for the sentence in hand. It has no standing here, because yidam gives that. */
 export function SuggestPart({
 	restore,
 	asked,
+	isBusy,
 	sentence,
 	onSuggest,
 	onOpen,
 }: {
 	restore: (passage: Suggested, button: HTMLButtonElement | null) => void;
 	asked: Load<Asked>;
+	isBusy: boolean;
 	sentence: string | null;
 	onSuggest: () => void;
 	/** Opens the node that holds a passage. `null` while the panel shows another node. */
@@ -78,7 +90,9 @@ export function SuggestPart({
 					Suggest
 				</Button>
 			</div>
-			<output className="app-said">{saidOf(asked, isSame)}</output>
+			<output className="app-said">
+				{isBusy ? BUSY : saidOf(asked, isSame)}
+			</output>
 			{asked.state === 'failed' && (
 				<p role="alert" className="app-problem">
 					<Words>{`${asked.reason.charAt(0).toUpperCase()}${asked.reason.slice(1)}.`}</Words>

@@ -1,4 +1,4 @@
-import { history } from 'prosemirror-history';
+import { closeHistory, history } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
@@ -37,6 +37,7 @@ import {
 	placesIn,
 	savedPage,
 } from './page.ts';
+import { editsFor, passageInHand } from './rewording.ts';
 import { schema } from './schema.ts';
 
 /** What the editor tells the page around it. */
@@ -52,6 +53,9 @@ interface Listener {
 		change: (holes: Map<HTMLElement, number>) => Map<HTMLElement, number>,
 	) => void;
 }
+
+/** Marks an edit that the writer made from a panel. Their place on the page may be in another claim than the panel's. */
+const FROM_PANEL = 'from panel';
 
 const ROOM = { top: 128, bottom: 48, left: 0, right: 0 };
 
@@ -116,7 +120,10 @@ export class Editing {
 					this.#since?.appendMapping(tr.mapping);
 					this.#tellDirty();
 				}
-				if (tr.docChanged || tr.selectionSet) {
+				if (
+					(tr.docChanged || tr.selectionSet) &&
+					tr.getMeta(FROM_PANEL) !== true
+				) {
 					const claim = claimInHand(state, this.#kept);
 					if (claim !== null && claim !== claimsOf(state).selected) {
 						listener.onSelect(claim);
@@ -215,9 +222,30 @@ export class Editing {
 			}
 		});
 		if (isThere) {
-			this.view.dispatch(tr);
+			this.view.dispatch(tr.setMeta(FROM_PANEL, true));
 		}
 		return isThere;
+	}
+
+	/** Makes the sentence in hand into `softer`, as one edit. It says whether it could. */
+	reword(softer: string): boolean {
+		const { state } = this.view;
+		const passage = passageInHand(state);
+		const edits = passage && editsFor(state.doc, passage, softer);
+		if (edits === null) {
+			return false;
+		}
+		const { tr } = state;
+		for (const { from, to, words } of edits) {
+			if (words === '') {
+				tr.delete(from, to);
+			} else {
+				tr.replaceWith(from, to, schema.text(words));
+			}
+		}
+		// What the writer typed a moment ago is an edit of its own, so one undo takes back only this.
+		this.view.dispatch(closeHistory(tr).setMeta(FROM_PANEL, true));
+		return true;
 	}
 
 	#tellDirty() {

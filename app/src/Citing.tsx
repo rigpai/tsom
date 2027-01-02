@@ -16,6 +16,7 @@ import {
 	SearchResults,
 	Textarea,
 } from '../../vendor/tsom/design/index.js';
+import type { Alone } from './asking.ts';
 import type { Place } from './citing.ts';
 import type { Engine, NodeText, Passage, Search, Suggested } from './engine.ts';
 import { type Load, useLoad } from './load.ts';
@@ -55,6 +56,7 @@ export function CitePanel({
 	file,
 	citing,
 	sentence,
+	alone,
 	onSetUp,
 	onCite,
 	onAnswer,
@@ -67,6 +69,7 @@ export function CitePanel({
 	citing: Citing;
 	/** The words to cite as the page has them now. `null` when they are gone. */
 	sentence: string | null;
+	alone: Alone;
 	/** Opens the notice, the consent and the key. */
 	onSetUp: () => void;
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
@@ -114,6 +117,7 @@ export function CitePanel({
 					file={file}
 					words={citing.words}
 					sentence={sentence}
+					alone={alone}
 					onSetUp={onSetUp}
 					onCite={onCite}
 				/>
@@ -161,6 +165,7 @@ function Finder({
 	file,
 	words,
 	sentence,
+	alone,
 	onSetUp,
 	onCite,
 }: {
@@ -169,6 +174,7 @@ function Finder({
 	file: string;
 	words: string;
 	sentence: string | null;
+	alone: Alone;
 	onSetUp: () => void;
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 }) {
@@ -177,11 +183,12 @@ function Finder({
 	const [node, askNode, closeNode] = useLoad<NodeText>();
 	/** The passage that the open node was opened for. */
 	const [suggested, setSuggested] = useState<Suggested | null>(null);
-	const [asked, suggest] = useSuggestions({
+	const [asked, suggest, isBusy] = useSuggestions({
 		engine,
 		root,
 		file,
 		sentence,
+		alone,
 		onSetUp,
 	});
 	// A suggested passage and a search hit can lead to the same node.
@@ -217,6 +224,7 @@ function Finder({
 			<SuggestPart
 				restore={restore}
 				asked={asked}
+				isBusy={isBusy}
 				sentence={sentence}
 				onSuggest={() => void suggest()}
 				onOpen={
