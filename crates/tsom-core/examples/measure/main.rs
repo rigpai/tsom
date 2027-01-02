@@ -313,6 +313,23 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_is_about_a_work_or_about_its_own_sentences_and_never_both() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/example");
+        let place = tempfile::tempdir().unwrap();
+        let folder = Folder::open(place.path()).unwrap();
+        let refused = |work: &str| {
+            claims_of(&root, work, &folder)
+                .err()
+                .map(|one| one.to_string())
+        };
+        assert_eq!(refused("-").unwrap(), "the folder holds no claims.json");
+        let file = r#"[{"sentence": "One.", "cites": [], "rests_on": []}]"#;
+        std::fs::write(place.path().join("claims.json"), file).unwrap();
+        assert!(refused("-").is_none());
+        assert!(refused("memo").unwrap().contains("its own claims.json"));
+    }
+
+    #[test]
     fn a_limit_that_is_no_limit_is_refused() {
         for limit in ["inf", "NaN", "much"] {
             let refused = run(&["ask", ".", "work", "haiku", limit, "folder"]).unwrap_err();

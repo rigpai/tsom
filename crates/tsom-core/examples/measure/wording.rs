@@ -348,6 +348,7 @@ fn file_of(root: &Path, claim: &Claim) -> Result<String, Box<dyn Error>> {
         return Ok(claim.file.clone());
     }
     let project = tsom_core::open_project(root)?;
+    // The engine refuses a project with no work, and a work with no file. So there is a first one.
     let first = project.works.iter().flat_map(|work| &work.files).next();
     Ok(first.ok_or("tsom.toml names no file")?.file.clone())
 }
@@ -1380,6 +1381,11 @@ mod tests {
         let files = project.works.iter().flat_map(|work| &work.files);
         assert!(files.map(|one| &one.file).any(|one| *one == file), "{file}");
         assert_eq!(file_of(&root, &claim("One.")).unwrap(), "a.yml");
+        let empty = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(empty.path().join(".yidam/corpus")).unwrap();
+        std::fs::write(empty.path().join("tsom.toml"), "").unwrap();
+        let refused = file_of(empty.path(), &written().claim(1)).unwrap_err();
+        assert!(refused.to_string().contains("names no work"), "{refused}");
     }
 
     #[test]
