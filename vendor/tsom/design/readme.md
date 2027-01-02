@@ -53,7 +53,8 @@ a model, read a corpus or edit a manuscript.
 
 Open `dist/sample/cite.html` directly or choose **Find a passage** in the manuscript preview.
 Search for “landing” and use the arrow keys to compare the passages. Only **Add anchor** attaches
-the chosen words. **Back to sentence** restores focus. New anchors stay with that sentence and
+the chosen words. Adding an anchor or clearing a selection returns focus to the passage.
+Clearing the query cancels a pending search. **Back to sentence** restores manuscript focus. New anchors stay with that sentence and
 remain separate from earlier checks and pending suggestions. Reopen search to remove them.
 
 The preview uses fictional records and a short local delay. Turn on **Simulate a failed search**
