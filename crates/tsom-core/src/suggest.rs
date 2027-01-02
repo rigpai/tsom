@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use tokio::runtime::{self, Runtime};
 
 use crate::anchor::flatten;
-use crate::private::{Private, may_send};
+use crate::private::may_send;
 use crate::yidam::{self, Found, Show};
 use crate::{Error, Hit, NodeText, read_node};
 
@@ -197,9 +197,9 @@ impl Asker {
         })
     }
 
-    /// Changes how many characters a node may have to be read whole. Only the measure needs this.
-    #[must_use]
-    pub const fn longest_node(mut self, characters: usize) -> Self {
+    /// Changes how many characters a node may have to be read whole.
+    #[cfg(test)]
+    const fn longest_node(mut self, characters: usize) -> Self {
         self.longest_node = characters;
         self
     }
@@ -233,14 +233,14 @@ impl Asker {
     ) -> Result<Suggestions, Error> {
         let private = may_send(root, file)?;
         let sentence = flatten(sentence);
-        let count = CANDIDATES + without.len();
-        let found = look(root, &sentence, count)?;
-        let (found, withheld) = open_ones(found, without, &private);
+        let found = look(root, &sentence, without)?;
+        let (found, withheld): (Vec<Found>, Vec<Found>) =
+            found.into_iter().partition(|hit| !private.holds(&hit.path));
         let mut suggestions = Suggestions {
             passages: Vec::new(),
             read: Vec::new(),
             read_in_part: Vec::new(),
-            withheld,
+            withheld: withheld.into_iter().map(|hit| hit.id).collect(),
         };
         if found.is_empty() {
             return Ok(suggestions);
@@ -294,14 +294,14 @@ impl Asker {
     }
 }
 
-/// The nodes that the model would choose from, with the whole passage of each in [`Hit::snippet`]. It asks no model. The
-/// measure holds the model to this.
+/// The nodes that the model would choose from if the corpus did not hold those in `without`, with the whole passage of each
+/// in [`Hit::snippet`]. It asks no model. Only the measure needs this.
 ///
 /// # Errors
 ///
 /// Returns an error when there is no yidam, or when it gives no answer.
-pub fn candidates(root: &Path, sentence: &str) -> Result<Vec<Hit>, Error> {
-    let found = look(root, &flatten(sentence), CANDIDATES)?;
+pub fn candidates(root: &Path, sentence: &str, without: &[String]) -> Result<Vec<Hit>, Error> {
+    let found = look(root, &flatten(sentence), without)?;
     Ok(found
         .into_iter()
         .map(|hit| Hit {
@@ -312,23 +312,15 @@ pub fn candidates(root: &Path, sentence: &str) -> Result<Vec<Hit>, Error> {
         .collect())
 }
 
-fn look(root: &Path, sentence: &str, count: usize) -> Result<Vec<Found>, Error> {
+fn look(root: &Path, sentence: &str, without: &[String]) -> Result<Vec<Found>, Error> {
     let binary = yidam::find(root)?;
-    Ok(yidam::retrieve(&binary, root, sentence, count, Show::Passage)?.results)
-}
-
-/// The nodes that may be sent, and the names of those that may not.
-fn open_ones(
-    found: Vec<Found>,
-    without: &[String],
-    private: &Private,
-) -> (Vec<Found>, Vec<String>) {
-    let (open, closed): (Vec<Found>, Vec<Found>) = found
+    let count = CANDIDATES + without.len();
+    let found = yidam::retrieve(&binary, root, sentence, count, Show::Passage)?.results;
+    Ok(found
         .into_iter()
         .filter(|hit| !without.contains(&hit.id))
         .take(CANDIDATES)
-        .partition(|hit| !private.holds(&hit.path));
-    (open, closed.into_iter().map(|hit| hit.id).collect())
+        .collect())
 }
 
 fn first_request(sentence: &str, found: &[Found]) -> String {
@@ -639,6 +631,20 @@ mod tests {
         fn suggest(&self, api: &MockHttpClient) -> Result<Suggestions, Error> {
             asker(api).suggest(self.0.path(), "memo/a.md", SENTENCE)
         }
+    }
+
+    #[test]
+    fn a_nodes_file_holds_the_values_that_nobody_can_quote() {
+        let project = Project::new();
+        project.node("reach/lower", "It fell.\nvalue: '36.6'");
+        let root = project.0.path();
+        let passages = read_node(root, "reach/lower").unwrap().passages;
+        assert!(passages.iter().all(|one| one.key != "value"));
+        assert!(
+            crate::node_file(root, "reach/lower")
+                .unwrap()
+                .contains("value: '36.6'")
+        );
     }
 
     fn asker(api: &MockHttpClient) -> Asker {

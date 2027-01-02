@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 pub use adopt::{AdoptReport, AdoptedFile, adopt};
 pub use anchor::{Anchor, Answer, Claim};
 pub use check::{Admission, CheckReport, Finder, Finding, Verdict, check};
-pub use corpus::{Hit, NodeText, Passage, Piece, Search, read_node, search};
+pub use corpus::{Hit, NodeText, Passage, Piece, Search, node_file, read_node, search};
 pub use document::{AsIs, Block, Content, Document, Mark, Note, Run, Sentence, read_document};
 pub use error::Error;
 pub use evidence::{Evidence, evidence};

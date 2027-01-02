@@ -748,7 +748,7 @@ that it cites. Each piece is one pull request.
   learns only whether there is one.
 - The tests never ask a model. They read answers written by hand, and the browser example shows the same ones.
 
-**The bar for 3.1** (Status: proposed)
+**The bar for 3.1**
 
 The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar takes its place, and
 it is settled before another model is asked.
@@ -818,7 +818,7 @@ several paragraphs, the search used the first.
 - **Whole nodes are too much for ten.** Ten of them hold 98,000 characters at the median, and up to 410,000. The ten
   passages, each cut at 4,000, hold 14,000, and three whole nodes 23,000. A node above 40,000 characters is not read
   whole. The engine sends the passage that yidam found, and the panel says so. Of the 80 ledger quotations, 15 are of
-  such a node, so 3.1 also tries a higher limit.
+  such a node, and a higher limit may find more. It would change the request, so it waits until the models are judged.
 - **People quote whole sentences.** Of 144 quotations, 97 are one or more whole sentences, 43 hold part of one, and 4
   are not in the node as it is now. So a suggestion is whole sentences, and the writer can keep fewer words.
 - **What it costs, as an estimate.** Two requests were put at about 11,000 tokens, and came to 13,800 with Claude Haiku

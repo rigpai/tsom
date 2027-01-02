@@ -107,6 +107,15 @@ pub fn read_node(root: &Path, node: &str) -> Result<NodeText, Error> {
     })
 }
 
+/// A node's whole file. It holds the values of one word too, which [`read_node`] leaves out. Only the measure needs this.
+///
+/// # Errors
+///
+/// Returns an error when there is no yidam, or when it does not know the node.
+pub fn node_file(root: &Path, node: &str) -> Result<String, Error> {
+    Ok(yidam::show(&yidam::find(root)?, root, node)?.content)
+}
+
 /// The refusals whose words are in `paragraph`.
 pub(crate) fn refusals_in(refusals: &[String], paragraph: &str) -> Vec<String> {
     let paragraph = flatten(paragraph);
