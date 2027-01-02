@@ -920,7 +920,7 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   them, and was wrong about 3. It said that the node lacks something, and that stood in a part that was not sent. Of the
   47 claims whose nodes were read whole, it warned about 16, and the owner agreed with all 16.
 - **So 3.4b must settle what the check does with a node that is not read whole.** To say so in the panel is not enough
-  when such a warning is mostly wrong. This is open.
+  when such a warning is mostly wrong. "A node that is too long", below, proposes an answer.
 - **The owner's first reading agreed with all 20 warnings.** Claude then searched the whole nodes for what each warning
   called missing, and showed the owner these 3. They changed their answer to each. For two, the words had been on the
   screen. For the third, the measure had not shown them. A few of the 17 are close, so 3 may be a little low.
@@ -931,6 +931,43 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
 - **A later reading is made easier.** A sitting has at most ten items. An item shows the words to judge beside the few
   passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
   two kinds of item take turns.
+
+*A node that is too long* (Status: proposed)
+
+**The check reads every cited node whole, or it does not run.** Nothing is checked from a part.
+
+- **The limit for the check is 300,000 characters**, for all the nodes that one sentence cites. It was 40,000 for each
+  node. Every node that was counted is below it: 15,794 in 32 corpora, the longest with 219,000.
+- **Above the limit, nothing is sent.** The panel says that the cited nodes are too long to check, and names them.
+- So an answer no longer names nodes that were read in part. There are none.
+- "Suggest" keeps its limit of 40,000. It reads three nodes to find a passage, and it makes no claim about what a node
+  lacks.
+
+*Why not leave those sentences unchecked?* It is simpler, and only 20 of the 15,794 nodes are above 40,000 characters.
+But people cite the long ones more: 11 of the 58 ledger claims rest on one. They are the nodes that hold an argument, so
+a claim about one is easy to overstate.
+
+*What it costs.* Most checks cost what they did. A check with a node of 41,000 to 84,000 characters costs about 3 to 6
+cents, and with the longest one about 16. At the limit it is about 22. These are estimates, at 2.75 characters for each
+token, which is what the ledger's questions came to. The notice says that a long node costs more.
+
+*What must be shown first.* The ledger's result stands for a sentence whose nodes were sent whole, because its request
+does not change. For a long node the request does change. So it is tried on sentences that the model was not asked
+about:
+
+1. Claude drafts ten fair sentences, two for each of the five nodes of the affordability corpus above 40,000 characters.
+   Each rests on two places that stand far apart, and quotes only one. That is where the check went wrong. Claude also
+   drafts one change to each, so there are 20 questions.
+2. The owner agrees to each pair first. There are ten, in one sitting, shown in the easier form above.
+3. **The bar:** at most 1 of the 10 fair sentences gets a false warning, at least 8 of the 10 changes are found, and
+   half of the answers take less than 10 seconds.
+4. It costs about 1.50 dollars with Claude Sonnet 5.6, and stops at 3.
+
+**If it does not pass, a sentence that cites a node above 40,000 characters is not checked**, and the panel says so. The
+rest of 3.4b does not wait on the result.
+
+*What this will not show.* Ten pairs are few, and all five nodes are from one corpus. Claude drafts the sentences, and
+they are not ones that a person wrote.
 
 *What the owner does, and what it costs*
 
