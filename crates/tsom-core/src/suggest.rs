@@ -35,7 +35,7 @@ const LONGEST_PASSAGE: usize = 4_000;
 const LONGEST_NODE: usize = 40_000;
 
 /// The most characters of a reason that is kept.
-const LONGEST_REASON: usize = 300;
+pub(crate) const LONGEST_REASON: usize = 300;
 
 /// The most tokens of an answer, with what the model thinks before it. An answer needs far fewer.
 const LONGEST_ANSWER: i64 = 4_000;
@@ -169,6 +169,26 @@ pub struct Spent {
     pub output: u64,
 }
 
+/// What a model is asked to do with a request, and the form that its answer must have.
+pub(crate) struct Task {
+    pub says: &'static str,
+    pub form: Value,
+    pub effort: EffortLevel,
+    /// The most tokens of the answer, with what the model thinks before it.
+    pub longest_answer: i64,
+}
+
+impl Task {
+    const fn of_a_suggestion(says: &'static str, form: Value) -> Self {
+        Self {
+            says,
+            form,
+            effort: EffortLevel::Low,
+            longest_answer: LONGEST_ANSWER,
+        }
+    }
+}
+
 /// Asks one model, with the writer's own key. It gives the key to nobody but the provider.
 pub struct Asker {
     client: Client,
@@ -217,9 +237,13 @@ impl Asker {
 
     /// Changes how many characters a node may have to be read whole.
     #[cfg(test)]
-    const fn longest_node(mut self, characters: usize) -> Self {
+    pub(crate) const fn reading_up_to(mut self, characters: usize) -> Self {
         self.longest_node = characters;
         self
+    }
+
+    pub(crate) const fn longest_node(&self) -> usize {
+        self.longest_node
     }
 
     pub fn spent(&self) -> Spent {
@@ -276,7 +300,8 @@ impl Asker {
         if found.is_empty() {
             return Ok(suggestions);
         }
-        let Chosen { passages } = self.ask(CHOOSE, &first_request(&sentence, &found), chosen())?;
+        let task = Task::of_a_suggestion(CHOOSE, chosen());
+        let Chosen { passages } = self.ask(&task, &first_request(&sentence, &found))?;
         let mut notes = Vec::new();
         for at in known(passages, found.len())? {
             let hit = &found[at];
@@ -291,27 +316,27 @@ impl Asker {
         if places.is_empty() {
             return Ok(suggestions);
         }
-        let Picked { picks } = self.ask(PICK, &second_request(&sentence, &notes), picked())?;
+        let task = Task::of_a_suggestion(PICK, picked());
+        let Picked { picks } = self.ask(&task, &second_request(&sentence, &notes))?;
         suggestions.passages = read_picks(picks, &notes, &places)?;
         Ok(suggestions)
     }
 
     /// Sends one request, and reads the answer in its form.
-    fn ask<T: DeserializeOwned>(
+    pub(crate) fn ask<T: DeserializeOwned>(
         &self,
-        task: &str,
+        task: &Task,
         content: &str,
-        form: Value,
     ) -> Result<T, NoAnswer> {
         let output = OutputConfig::new()
-            .effort(EffortLevel::Low)
-            .format(JsonOutputFormat::new(form));
+            .effort(task.effort.clone())
+            .format(JsonOutputFormat::new(task.form.clone()));
         let params = MessageCreateParams::new(
             self.model.id(),
             [MessageParam::user(content)],
-            LONGEST_ANSWER,
+            task.longest_answer,
         )
-        .system(task)
+        .system(task.says)
         .output_config(output);
         let call = async { self.client.messages().create(&params).await };
         let answer = self.runtime.block_on(call).map_err(|error| fault(&error))?;
@@ -951,7 +976,7 @@ mod tests {
         let project = Project::new();
         let suggest = |longest: usize, answers: &[Value]| {
             let api = model(answers);
-            let asker = asker(&api).longest_node(longest);
+            let asker = asker(&api).reading_up_to(longest);
             let found = asker.suggest(project.0.path(), "memo/a.md", SENTENCE);
             (api, found)
         };

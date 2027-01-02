@@ -90,7 +90,7 @@ pub(crate) fn texts(text: &str) -> Vec<String> {
 /// What a node says in words, and the refusals that it declares.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct NodeWords {
-    /// Each text under `description` and then under `properties`, with the name of its key or its property.
+    /// Each text and number under `description` and then under `properties`, with the name of its key or its property.
     pub texts: Vec<(String, String)>,
     pub refusals: Vec<String>,
 }
@@ -106,7 +106,7 @@ pub(crate) fn node(text: &str) -> NodeWords {
     };
     let mut add = |key: &str, value: &Value| {
         let mut texts = Vec::new();
-        value.add_texts(&mut texts);
+        value.add_values(&mut texts);
         let texts = texts.into_iter().map(|text| (key.to_owned(), text));
         words.texts.extend(texts);
     };
@@ -395,8 +395,8 @@ fn read_reach(page: &mut Page, map: &Map) -> Reach {
 enum Value {
     Null,
     Text(String),
-    /// A number or a boolean. tsom reads none.
-    Other,
+    /// A number or a boolean, as it is written in words. Only [`node`] reads one.
+    Other(String),
     List(Vec<Spanned<Self>>),
     Map(Map),
 }
@@ -411,7 +411,20 @@ impl Value {
                 .0
                 .iter()
                 .for_each(|(_, item)| item.value.add_texts(texts)),
-            Self::Null | Self::Other => {}
+            Self::Null | Self::Other(_) => {}
+        }
+    }
+
+    /// The same, with each number and boolean in its place.
+    fn add_values(&self, values: &mut Vec<String>) {
+        match self {
+            Self::Other(value) => values.push(value.clone()),
+            Self::List(list) => list.iter().for_each(|item| item.value.add_values(values)),
+            Self::Map(map) => map
+                .0
+                .iter()
+                .for_each(|(_, item)| item.value.add_values(values)),
+            Self::Null | Self::Text(_) => self.add_texts(values),
         }
     }
 
@@ -423,7 +436,7 @@ impl Value {
             ("quote", "span"),
         ];
         match (self, old) {
-            (Self::Null, Self::Null) | (Self::Other, Self::Other) => true,
+            (Self::Null, Self::Null) | (Self::Other(_), Self::Other(_)) => true,
             (Self::Text(new), Self::Text(old)) => new == old,
             (Self::List(new), Self::List(old)) => {
                 new.len() == old.len()
@@ -470,7 +483,7 @@ impl Value {
         match self {
             Self::Null => true,
             Self::Text(text) => text.trim().is_empty(),
-            Self::Other => false,
+            Self::Other(_) => false,
             Self::List(list) => list.iter().all(|item| item.value.is_empty()),
             Self::Map(map) => map.0.iter().all(|(_, item)| item.value.is_empty()),
         }
@@ -592,28 +605,28 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(Value::Text(text.to_owned()))
     }
 
-    fn visit_bool<E: Error>(self, _: bool) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_bool<E: Error>(self, value: bool) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
-    fn visit_i64<E: Error>(self, _: i64) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_i64<E: Error>(self, value: i64) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
-    fn visit_u64<E: Error>(self, _: u64) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_u64<E: Error>(self, value: u64) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
-    fn visit_i128<E: Error>(self, _: i128) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_i128<E: Error>(self, value: i128) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
-    fn visit_u128<E: Error>(self, _: u128) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_u128<E: Error>(self, value: u128) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
-    fn visit_f64<E: Error>(self, _: f64) -> Result<Value, E> {
-        Ok(Value::Other)
+    fn visit_f64<E: Error>(self, value: f64) -> Result<Value, E> {
+        Ok(Value::Other(value.to_string()))
     }
 
     fn visit_unit<E: Error>(self) -> Result<Value, E> {
@@ -687,15 +700,11 @@ mod tests {
                 ("kind", "river"),
                 ("notes", "One."),
                 ("notes", "Two."),
+                ("size", "3"),
             ]
         );
         assert_eq!(words.refusals, ["Not why."]);
-        for text in [
-            "a: [",
-            "- a",
-            "",
-            "description: 3\nproperties: x\nrefuses: y",
-        ] {
+        for text in ["a: [", "- a", "", "description:\nproperties: x\nrefuses: y"] {
             assert_eq!(node(text), NodeWords::default(), "{text}");
         }
     }

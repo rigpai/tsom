@@ -709,10 +709,12 @@ that it cites. Each piece is one pull request.
 
 **How the wording is checked**
 
-- The writer asks for it, on a sentence that has an anchor. The request holds the sentence, and the paragraph around
-  each quotation that it cites, with the refusals that the node declares there.
-- The model answers that the sentence fits or that it says more, and names the words that go too far. It can offer a
-  softer sentence.
+- The writer asks for it, on a sentence whose anchor is in a footnote. The request holds the sentence, and the whole of
+  each node that it cites, with the refusals that the node declares.
+- A sentence fits when a node that it cites says as much, anywhere in it.
+- The model answers that the sentence fits or that it says more. Then it names the words that go too far, and gives one
+  short reason. It can offer a softer sentence. "The plan for 3.4", below, says what the engine drops.
+- If a cited node is private, or cannot be found, nothing is sent.
 - The writer can take the softer sentence. It is then an edit like any other: undo takes it back, and nothing is written
   until the writer saves. The anchors stay.
 - A warning is never a verdict. It is not counted with the claims that fail, it does not stay after the sentence
@@ -810,9 +812,10 @@ from 152 claims to 153, and 94 failed both before and after.
   steps work from end to end. "What Claude Sonnet 5.6 did", below, shows how often a suggestion is good.
 - It says nothing of how the panel serves a sentence that the corpus does not support.
 
-**The plan for 3.4** (Status: proposed)
+**The plan for 3.4** (Status: accepted)
 
-Nothing here is built. When the owner accepts it, "How the wording is checked", above, changes to match.
+3.4a is done: the measure passes. "What the ledger showed", below, gives the numbers, and one fault that 3.4b must
+settle first.
 
 *What changes in the design*
 
@@ -821,12 +824,16 @@ Nothing here is built. When the owner accepts it, "How the wording is checked", 
   paragraph has none of them for 16. A model that saw only the paragraph would warn about claims that are fair.
 - **A sentence fits when a node that it cites says as much, anywhere in it.** Arithmetic on the node's figures, and fair
   rounding, fit too. Whether the writer quoted the best words is another question, and 3.4 does not ask it.
+- **Short values are sent too**, each with the name of its property. Many nodes keep their figure in one, such as
+  `value: 52.4`. The engine sends only what stands under `description`, `properties` and `refuses`. It does not send the
+  label or the links.
 - A node above 40,000 characters is not read whole, as in 3.1. The engine sends the paragraph around the quotation, and
   the panel says so.
 - **If a cited node is private, or cannot be found, nothing is sent**, and the panel says why. With a part of the
   evidence missing, a warning would mean little.
 - **The model names the words that go too far, and they must be words of the sentence.** The engine drops a warning that
-  names others. The panel shows those words, and one short reason, marked as the model's.
+  names others. The panel then says that the wording was not checked, and not that the sentence fits. Otherwise it
+  shows those words, and one short reason, marked as the model's.
 - **A softer sentence holds no figure that is not in the sentence or in a cited node.** If it does, the engine drops it
   and keeps the warning.
 - "Check the wording" shows for a sentence whose anchor is in a footnote. A quotation in the flow is the node's own
@@ -845,7 +852,8 @@ Nothing here is built. When the owner accepts it, "How the wording is checked", 
 The measure uses the 58 ledger claims twice: as they are, and with one change that makes each say more than its nodes.
 
 1. **Does it find an overstated sentence?** An answer is good when it warns, and names words that the change made too
-   strong. At least three in four are good: 44 of 58.
+   strong. An answer that also names more than half of the other words is not good, because it points at nothing. At
+   least three in four are good: 44 of 58.
 2. **Does it leave a fair sentence alone?** A person reads every warning about a claim as it is. A false warning is one
    that the person does not agree with. At most 5 of the 58 claims get one, which is fewer than one in ten.
 3. **Is it quick?** Half of the answers take less than ten seconds.
@@ -875,12 +883,58 @@ least 15 say no more than the node, and still make the writer's point. If fewer 
   Claude drafts them, and the owner agrees to each. Half are fair, and they are kept in this repository. After the
   ledger is asked, nothing changes.
 - A request that is improved after that must be measured on other claims.
+- **The person judges by the nodes, and not by the quotation alone.** They see the whole of each cited node that is
+  short. Of a long one they see the quoted paragraphs, the ones beside them, and each that holds a figure of the words
+  to judge. They can open the file for the rest.
 - Claude Sonnet 5.6 goes first. If it does not pass, the owner decides whether to ask Claude Opus 5.6.
 - The claims, the changes and the marks stay out of this repository, as in 3.1.
 
+*What the trial on the example found*
+
+The owner agreed to 24 sentences about `app/example`: 12 that are fair, and three of each kind that say too much. They
+are in `app/example/wording.json`. Claude Sonnet 5.6 was asked about them once, for 10 cents.
+
+- **It found 11 of the 12, and warned about none of the 12 that are fair.** Each answer took about three seconds or
+  less.
+- In the twelfth, its reason was right, but it named most of the sentence. So the answer is not good.
+- It offered a softer sentence for 11 of the 12 that the engine could keep.
+- **The request stays as it is.** One near miss is too little to change it for.
+- The example is easier than the ledger. Its nodes are short, and Claude wrote both the sentences and the request.
+
+*What the ledger showed*
+
+Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an answer that tsom can use. The owner refused
+4 of the 58 changes at first, and agreed to all 4 when they were written again. So no claim left the first question.
+
+| | Result | The bar |
+| --- | --- | --- |
+| Finds an overstated sentence | 57 of 58 | 44 |
+| False warnings about the claims as they are | 3 of 58 | at most 5 |
+| Half of the answers take less than | 3.9 seconds | 10 seconds |
+| Good softer sentences | 20 of 20 | 15 |
+
+- **It misses little.** In the one that is not good, it named the right words, and most of the others too.
+- **It warned about 20 claims as they are, and the owner agreed with 17.** Most of these hold a figure or a comparison
+  that no cited node gives. The figure may be right, and stand in a node that the claim does not cite.
+- **All 3 false warnings are about a node that was not read whole.** 11 of the claims cite one. It warned about 4 of
+  them, and was wrong about 3. It said that the node lacks something, and that stood in a part that was not sent. Of the
+  47 claims whose nodes were read whole, it warned about 16, and the owner agreed with all 16.
+- **So 3.4b must settle what the check does with a node that is not read whole.** To say so in the panel is not enough
+  when such a warning is mostly wrong. This is open.
+- **The owner's first reading agreed with all 20 warnings.** Claude then searched the whole nodes for what each warning
+  called missing, and showed the owner these 3. They changed their answer to each. For two, the words had been on the
+  screen. For the third, the measure had not shown them. A few of the 17 are close, so 3 may be a little low.
+- **The reading was too long, and that makes the softer sentences less certain.** Each item showed up to two pages of
+  a node. The owner said that it was hard to compare the text after 10 to 20 items. The 20 warnings came first, and
+  Claude searched the nodes for each. The 20 softer sentences all came after them, and nobody has read them again. So
+  their 20 of 20 is the weakest number here.
+- **A later reading is made easier.** A sitting has at most ten items. An item shows the words to judge beside the few
+  passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
+  two kinds of item take turns.
+
 *What the owner does, and what it costs*
 
-- **They read about 110 short items:** 20 example sentences, 58 changes, the warnings about the claims as they are, and
+- **They read about 110 short items:** 24 example sentences, 58 changes, the warnings about the claims as they are, and
   20 softer sentences.
 - **The 116 questions cost about 2 dollars** with Claude Sonnet 5.6, as an estimate, and stop at 4. Trying the request
   on the example costs some cents each time. One check in the app costs 1 to 3 cents.
