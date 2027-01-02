@@ -1008,7 +1008,7 @@ checked like any other.**
 - The ledger's claims are longer than one sentence for 41 of 58. The app sends one sentence.
 - It is one corpus, with one reader. With 58 claims, a result of three in four could be some ten points off either way.
 
-**How a warning looks in the panel (3.4b)** (Status: proposed)
+**How a warning looks in the panel (3.4b)** (Status: accepted)
 
 "Check the wording" stands in the evidence panel, for the sentence in hand. It has a part of its own, below what yidam
 found and above the cited nodes. So the writer reads the warning right above the words to hold it against.
