@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::anchor::flatten;
-use crate::corpus::{node_file, paragraphs, refusals_in};
+use crate::corpus::{node_file, paragraphs};
 use crate::figures::figures;
 use crate::private::{Private, may_send};
 use crate::suggest::{LONGEST_REASON, Task};
@@ -19,6 +19,10 @@ use crate::{Asker, Error, NoAnswer, yaml, yidam};
 
 /// How many stretches of words a warning may name.
 const STRETCHES: usize = 3;
+
+/// The most characters that the nodes of one sentence may hold together. Above it nothing is sent. A model that read a
+/// part of a node would say that the rest of it is missing.
+pub(crate) const LONGEST_CITED: usize = 300_000;
 
 const CHECK: &str = "\
 A writer has written a sentence and cites notes from their own collection for it. You get the sentence, or a few \
@@ -76,10 +80,8 @@ pub struct Cited {
 pub struct Wording {
     /// `None` when the sentence says no more than its nodes.
     pub warning: Option<Warning>,
-    /// The nodes that were sent.
+    /// The nodes that were sent, each of them whole.
     pub read: Vec<String>,
-    /// Those of them that are too long to read whole. The model read only the paragraphs that the sentence quotes.
-    pub read_in_part: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -112,7 +114,7 @@ impl Asker {
             return Err(Error::NothingCited);
         }
         // All of them are read before anything is sent. A warning from a part of the evidence would mean little.
-        let notes = notes(root, &private, cited, self.longest_node())?;
+        let notes = notes(root, &private, cited, self.longest_cited())?;
         let task = Task {
             says: CHECK,
             form: form(),
@@ -123,24 +125,29 @@ impl Asker {
             .ask(&task, &request(&sentence, &notes))
             .map_err(Error::NotChecked)?;
         let warning = warning(said, &sentence, &notes).map_err(Error::NotChecked)?;
-        let in_part = notes.iter().filter(|note| !note.is_whole);
         Ok(Wording {
             warning,
-            read_in_part: in_part.map(|note| note.node.clone()).collect(),
             read: notes.into_iter().map(|note| note.node).collect(),
         })
     }
 }
 
-/// What is sent of one node.
+/// A node as it is sent.
 struct Note {
     node: String,
     /// The paragraphs, with the key that holds each.
     parts: Vec<(String, String)>,
     refusals: Vec<String>,
-    is_whole: bool,
-    /// All the words of the node, sent or not.
-    words: String,
+}
+
+impl Note {
+    fn characters(&self) -> usize {
+        let words = self.parts.iter().map(|(_, text)| text);
+        words
+            .chain(&self.refusals)
+            .map(|one| one.chars().count())
+            .sum()
+    }
 }
 
 fn notes(
@@ -162,20 +169,17 @@ fn notes(
         }
     }
     let binary = yidam::find(root)?;
-    nodes
-        .into_iter()
+    let notes = nodes
+        .iter()
         .map(|node| {
-            let spans = cited.iter().filter(|one| one.node == node);
-            let spans: Vec<String> = spans.map(|one| flatten(&one.span)).collect();
-            note(
-                node,
-                &yidam::show(&binary, root, node)?.content,
-                &spans,
-                longest,
-            )
-            .ok_or_else(|| Error::NodeNotRead(node.to_owned()))
+            let content = yidam::show(&binary, root, node)?.content;
+            note(node, &content).ok_or_else(|| Error::NodeNotRead((*node).to_owned()))
         })
-        .collect()
+        .collect::<Result<Vec<Note>, Error>>()?;
+    if notes.iter().map(Note::characters).sum::<usize>() > longest {
+        return Err(Error::NodesTooLong(nodes.join(", ")));
+    }
+    Ok(notes)
 }
 
 /// Each paragraph that a node says, and each short value, with the key that holds it. The check can send all of them.
@@ -196,33 +200,14 @@ fn parts(node: &yaml::NodeWords) -> Vec<(String, String)> {
     parts
 }
 
-/// Returns nothing when no words of the node can be sent.
-fn note(node: &str, content: &str, spans: &[String], longest: usize) -> Option<Note> {
+/// Returns nothing when the node has no words.
+fn note(node: &str, content: &str) -> Option<Note> {
     let declared = yaml::node(content);
-    let mut parts = parts(&declared);
-    let words: Vec<&str> = parts.iter().map(|(_, text)| text.as_str()).collect();
-    let words = words.join("\n");
-    let size: usize = parts.iter().map(|(_, text)| text.chars().count()).sum();
-    let is_whole = size <= longest;
-    let mut refusals: Vec<String> = declared.refusals.iter().map(|one| flatten(one)).collect();
-    if !is_whole {
-        let is_quoted = |text: &str| {
-            let mut spans = spans.iter().filter(|span| !span.is_empty());
-            spans.any(|span| text.contains(span.as_str()))
-        };
-        parts.retain(|(_, text)| is_quoted(text));
-        refusals.retain(|refusal| {
-            let refusal = std::slice::from_ref(refusal);
-            let mut texts = parts.iter();
-            texts.any(|(_, text)| !refusals_in(refusal, text).is_empty())
-        });
-    }
+    let parts = parts(&declared);
     (!parts.is_empty()).then(|| Note {
         node: node.to_owned(),
         parts,
-        refusals,
-        is_whole,
-        words,
+        refusals: declared.refusals.iter().map(|one| flatten(one)).collect(),
     })
 }
 
@@ -289,7 +274,8 @@ fn warning(said: Said, sentence: &str, notes: &[Note]) -> Result<Option<Warning>
     let softer = flatten(&said.softer);
     let known: BTreeMap<String, bool> = notes
         .iter()
-        .flat_map(|note| figures(&note.words))
+        .flat_map(|note| &note.parts)
+        .flat_map(|(_, text)| figures(text))
         .chain(figures(sentence))
         .collect();
     let is_sound = !softer.is_empty()
@@ -409,7 +395,6 @@ mod tests {
                     softer: Some("The river fell by a third, and may fall again.".to_owned()),
                 }),
                 read: vec!["reach/lower".to_owned()],
-                read_in_part: vec![],
             }
         );
     }
@@ -496,29 +481,35 @@ mod tests {
     }
 
     #[test]
-    fn of_a_node_that_is_too_long_only_the_quoted_paragraphs_are_sent() {
+    fn nodes_that_are_too_long_together_are_not_sent_at_all() {
         let project = Project::new();
-        // Its words are 35, 17, 4 and 15 characters.
-        let ask = |longest: usize, span: &str| {
+        let ask = |longest: usize, cited: &[Cited]| {
             let api = model(&fits());
             let asker = asker(&api).reading_up_to(longest);
-            let cited = [cited("reach/lower", span)];
-            let found = asker.check_wording(project.0.path(), "memo/a.md", SENTENCE, &cited);
+            let found = asker.check_wording(project.0.path(), "memo/a.md", SENTENCE, cited);
             (found, api)
         };
-        let (found, api) = ask(71, "It fell from");
-        assert!(found.unwrap().read_in_part.is_empty() && sent(&api).contains("36.6"));
-        let (found, api) = ask(70, "It fell\nfrom");
-        assert_eq!(found.unwrap().read_in_part, ["reach/lower"]);
-        let text = sent(&api);
-        assert!(text.contains("212") && !text.contains("36.6") && !text.contains("go on"));
-        // A limit goes with its paragraph.
-        assert!(sent(&ask(70, "not go on.").1).contains("<limit>"));
-        for span in ["It rose.", ""] {
-            let (found, api) = ask(70, span);
-            assert!(matches!(found, Err(Error::NodeNotRead(_))), "{span:?}");
+        // Its words are 35, 17, 4 and 15 characters, and a limit says 17 of them again. The other node has 21.
+        let (found, api) = ask(88, &lower());
+        assert!(found.is_ok() && sent(&api).contains("36.6"));
+        let both = [lower(), vec![cited("gage/outlet", "It was moved in 1968.")]].concat();
+        assert!(ask(109, &both).0.is_ok());
+        for (longest, cited, names) in [
+            (87, lower(), "reach/lower"),
+            (108, both, "reach/lower, gage/outlet"),
+        ] {
+            let (found, api) = ask(longest, &cited);
+            assert!(matches!(found, Err(Error::NodesTooLong(nodes)) if nodes == names));
             assert!(api.requests().is_empty());
         }
+    }
+
+    #[test]
+    fn a_quotation_that_has_changed_does_not_stop_the_check() {
+        let api = model(&fits());
+        let cited = [cited("reach/lower", "It rose.")];
+        assert!(Project::new().check(&api, &cited).is_ok());
+        assert!(sent(&api).contains("It fell from 212 to 148."));
     }
 
     #[test]

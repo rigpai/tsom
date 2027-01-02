@@ -195,6 +195,7 @@ pub struct Asker {
     runtime: Runtime,
     model: Model,
     longest_node: usize,
+    longest_cited: usize,
     spent: Mutex<Spent>,
 }
 
@@ -231,19 +232,21 @@ impl Asker {
             runtime,
             model,
             longest_node: LONGEST_NODE,
+            longest_cited: crate::wording::LONGEST_CITED,
             spent: Mutex::default(),
         })
     }
 
-    /// Changes how many characters a node may have to be read whole.
+    /// Changes how many characters a node may have to be read whole, and how many the cited nodes of a sentence may have.
     #[cfg(test)]
     pub(crate) const fn reading_up_to(mut self, characters: usize) -> Self {
         self.longest_node = characters;
+        self.longest_cited = characters;
         self
     }
 
-    pub(crate) const fn longest_node(&self) -> usize {
-        self.longest_node
+    pub(crate) const fn longest_cited(&self) -> usize {
+        self.longest_cited
     }
 
     pub fn spent(&self) -> Spent {

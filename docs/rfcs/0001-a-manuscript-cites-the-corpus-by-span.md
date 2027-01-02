@@ -827,8 +827,8 @@ settle first.
 - **Short values are sent too**, each with the name of its property. Many nodes keep their figure in one, such as
   `value: 52.4`. The engine sends only what stands under `description`, `properties` and `refuses`. It does not send the
   label or the links.
-- A node above 40,000 characters is not read whole, as in 3.1. The engine sends the paragraph around the quotation, and
-  the panel says so.
+- **Each cited node is read whole.** When they are too long together, nothing is sent, and the panel says so. See "A
+  node that is too long", below.
 - **If a cited node is private, or cannot be found, nothing is sent**, and the panel says why. With a part of the
   evidence missing, a warning would mean little.
 - **The model names the words that go too far, and they must be words of the sentence.** The engine drops a warning that
@@ -930,7 +930,8 @@ Claude Sonnet 5.6 was asked all 116 questions, for 1.44 dollars. Each got an ans
   their 20 of 20 is the weakest number here.
 - **A later reading is made easier.** A sitting has at most ten items. An item shows the words to judge beside the few
   passages of the node that bear on them, with the words that match marked. The rest of the node is one key away. The
-  two kinds of item take turns.
+  two kinds of item take turns. It was tried on the 3 warnings that the owner first agreed with and then did not. For
+  each, the passage that settles it is now on the first page.
 
 *A node that is too long* (Status: accepted)
 
@@ -967,14 +968,14 @@ about:
 rest of 3.4b does not wait on the result.
 
 *What this will not show.* Ten pairs are few, and all five nodes are from one corpus. Claude drafts the sentences, and
-they are not ones that a person wrote.
+they are not ones that a person wrote. Three of them use a figure that a ledger claim uses too.
 
 *What the owner does, and what it costs*
 
 - **They read about 110 short items:** 24 example sentences, 58 changes, the warnings about the claims as they are, and
   20 softer sentences.
 - **The 116 questions cost about 2 dollars** with Claude Sonnet 5.6, as an estimate, and stop at 4. Trying the request
-  on the example costs some cents each time. One check in the app costs 1 to 3 cents.
+  on the example costs some cents each time. One check in the app costs 1 to 3 cents, and more with a long node.
 
 *What this will not show*
 
@@ -1072,7 +1073,8 @@ several paragraphs, the search used the first.
   of 68 claims, in the first five for 54 and in the first ten for 59. Twenty results give 62.
 - **The passage that yidam returns is often not the one that was quoted.** In the ledger, 49 claims had a cited node in
   the first ten. For only 22 of these did yidam's passage hold a quotation that the claim uses. The others quote a
-  property of the node, such as `counter_account`. This is why the second request reads whole nodes.
+  property of the node, such as `counter_account`. This is why the second request reads whole nodes. yidam searches the
+  whole node, and without an index it always shows the `description` (`rigpai/yidam#3478`).
 - **Whole nodes are too much for ten.** Ten of them hold 98,000 characters at the median, and up to 410,000. The ten
   passages, each cut at 4,000, hold 14,000, and three whole nodes 23,000. A node above 40,000 characters is not read
   whole. The engine sends the passage that yidam found, and the panel says so. Of the 80 ledger quotations, 15 are of
