@@ -14,10 +14,10 @@ const SIDE_BY_SIDE: usize = 90;
 /// About how many characters of one passage are shown.
 const SHOWN: usize = 500;
 
-/// Words that tell nothing, of four letters or more. A shorter word tells nothing either, unless it is a figure.
-const COMMON: &str = "about after also although always among another around because been before being between both but \
+/// Words that tell nothing, of four letters or more. "Notes" is what the request calls the nodes. A shorter word tells nothing either, unless it is a figure.
+const COMMON: &str = "about after alone also although always among another around because been before being between both but \
      came could does done down during each either else even ever every from give goes going have having here however \
-     into itself just less like made make many more most much must near never next none only other ours over same says \
+     into itself just less like made make many more most much must near never next none note notes only other ours over same says \
      shall should since some still such than that their them then there these they this those though through under \
      until upon very well were what when where whether which while whose will with within without would your";
 
@@ -198,8 +198,9 @@ pub fn bearing(
     for word in held.iter().flatten() {
         *counts.entry(word).or_default() += 1;
     }
-    // Whole numbers are enough to put them in order.
-    let weight = |at: usize| -> usize { held[at].iter().map(|word| 10_000 / counts[word]).sum() };
+    // One rare word tells more than several common ones. Whole numbers are enough to put them in order.
+    let worth = |word: &String| 1_000_000 / counts[word].pow(2);
+    let weight = |at: usize| -> usize { held[at].iter().map(worth).sum() };
     let mut others: Vec<usize> = (0..node.len())
         .filter(|at| !seen.contains(at) && !held[*at].is_empty())
         .collect();
@@ -355,6 +356,18 @@ mod tests {
         // Three paragraphs hold "river", and one holds "ferry".
         assert_eq!(found[1].0, "ELSEWHERE, in note");
         assert!(found[1].1.contains("ferry"));
+    }
+
+    #[test]
+    fn one_rare_word_tells_more_than_several_common_ones() {
+        let node = [
+            part("a", "The river and the bridge and the ferry."),
+            part("b", "The river and the bridge and the ferry closed."),
+            part("c", "It is a forecast."),
+        ];
+        let words = Words::of("river bridge ferry forecast");
+        let found = bearing(&node, &[], 1, &words);
+        assert_eq!(found, [part("ELSEWHERE, in c", "It is a forecast.")]);
     }
 
     #[test]

@@ -499,12 +499,14 @@ pub fn read(
             };
             let mut judged = vec![("SENTENCE".to_owned(), said.asked().to_owned())];
             let mut sought = words.clone();
+            let mut because = String::new();
             let question = match of {
                 What::Warning => {
                     judged.push(("SAID TO GO TOO FAR".to_owned(), words.clone()));
                     let reason = said.warning.as_ref().map(|one| one.reason.clone());
                     let reason = reason.unwrap_or_default();
                     sought = format!("{sought} {reason}");
+                    because.clone_from(&reason);
                     judged.push(("BECAUSE".to_owned(), reason));
                     "Do these words say more than the nodes?"
                 }
@@ -513,11 +515,13 @@ pub fn read(
                     "Does the softer one say no more than the nodes, and still make the point?"
                 }
             };
-            let mut pointed_at: Vec<Part> = under("THE SENTENCE QUOTES", &said.evidence).collect();
             let of_trial = written
                 .iter()
                 .flatten()
                 .find(|one| one.sentence == said.sentence);
+            // The paragraph can be too long to show. Then the words themselves say which part to show.
+            let quotes = of_trial.map_or(&said.evidence, |claim| &claim.quotes);
+            let mut pointed_at: Vec<Part> = under("THE SENTENCE QUOTES", quotes).collect();
             if let Some(claim) = of_trial {
                 pointed_at.extend(under("THE NODE ALSO SAYS", &claim.rests_on));
             }
@@ -529,14 +533,21 @@ pub fn read(
             let cited: Vec<String> = cited.into_iter().collect();
             judged.push(("IT CITES".to_owned(), cited.join(", ")));
             let sought = Words::of(&sought);
-            // The reason is what the model found, so it does not choose what the person sees.
-            let (passages, rest) = sides(
+            // What the person sees is chosen by the words to judge. The reason adds one passage and takes none away.
+            let (mut passages, rest) = sides(
                 &cited,
                 &nodes,
                 &pointed_at,
                 OTHERS_TO_READ,
                 &Words::of(words),
             );
+            let near = layout::bearing(&rest, &[], rest.len(), &Words::of(&because));
+            let near = near.into_iter().find(|(_, text)| {
+                let is_shown = |(_, shown): &Part| shown == text;
+                !passages.iter().any(is_shown)
+            });
+            passages
+                .extend(near.map(|(at, text)| (at.replace("ELSEWHERE", "NEAR THE REASON"), text)));
             Some(Card {
                 left: open.len(),
                 judged,
@@ -1284,6 +1295,39 @@ mod tests {
         assert_eq!(items(&[all], false).len(), 3);
     }
 
+    #[test]
+    fn a_person_sees_the_quoted_words_and_a_place_to_check_the_reason_against() {
+        let (place, folder) = folder();
+        // Twenty of these fill an excerpt, so one without the quoted words is as good unless they are asked for.
+        let long = "Nothing is said of that. ".repeat(40);
+        let paragraph = format!("{long}It fell. {long}");
+        let mut one = written();
+        one.cites[0].span = "It fell.".to_owned();
+        let file = serde_json::to_string(&[one]).unwrap();
+        std::fs::write(place.path().join("claims.json"), file).unwrap();
+        let mut warned = said("One.", false, &["One"], None);
+        warned.evidence[0].1.clone_from(&paragraph);
+        if let Some(warning) = &mut warned.warning {
+            warning.reason = "The ferry was full.".to_owned();
+        }
+        folder.keep_checked(&checked(vec![warned])).unwrap();
+        let parts = |_: &str| {
+            let parts = [
+                ("description", paragraph.as_str()),
+                ("value", "36.6"),
+                ("note", "A ferry ran."),
+            ];
+            Ok(parts
+                .map(|(key, words)| (key.to_owned(), words.to_owned()))
+                .to_vec())
+        };
+        let mut desk = desk("q\n");
+        read(&folder, &parts, &mut desk).unwrap();
+        let seen = desk.seen();
+        assert!(seen.contains("It fell."), "{seen}");
+        assert!(seen.contains("NEAR THE REASON, in note") && seen.contains("A *ferry* ran."));
+    }
+
     fn written() -> Written {
         let cited = |node: &str, span: &str| Cited {
             node: node.to_owned(),
@@ -1375,6 +1419,7 @@ mod tests {
             .unwrap();
         let seen = typed(&folder, "y\ny\n");
         assert!(seen.contains("THE NODE ALSO SAYS") && seen.contains("36.6"));
+        assert!(!seen.contains("NEAR THE REASON"));
         assert!(!seen.contains("Softer.") && seen.contains("nothing left"));
     }
 
