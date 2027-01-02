@@ -801,6 +801,14 @@ it.
 - The browser example reads its suggestions from `app/example/suggestions.json`, which a person wrote. A test holds them
   to the engine's form, and to the words of the example's nodes.
 
+**What came of 3.3.** On 2 January 2027 the owner cited one sentence this way, in the macOS app, with their own key and
+Claude Sonnet 5.6. They worked on a copy of the affordability corpus. yidam 0.39.0 passed the new claim. The copy went
+from 152 claims to 153, and 94 failed both before and after.
+
+- The sentence was written for the trial, about something that the corpus was known to hold. So this shows that the
+  steps work from end to end. "What Claude Sonnet 5.6 did", below, shows how often a suggestion is good.
+- It says nothing of how the panel serves a sentence that the corpus does not support.
+
 **The bar for 3.1**
 
 The first bar misjudged some good answers. "What Claude Haiku 5.5 did", below, says how. This bar took its place, and
