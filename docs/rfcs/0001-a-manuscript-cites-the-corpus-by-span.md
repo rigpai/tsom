@@ -814,7 +814,8 @@ from 152 claims to 153, and 94 failed both before and after.
 
 **The plan for 3.4** (Status: accepted)
 
-The code of 3.4a is built. The measure is not run yet, so 3.4a is not done.
+The code of 3.4a is built, and the request is tried on the example. The ledger is not asked about yet, so 3.4a is not
+done.
 
 *What changes in the design*
 
@@ -884,6 +885,18 @@ least 15 say no more than the node, and still make the writer's point. If fewer 
 - A request that is improved after that must be measured on other claims.
 - Claude Sonnet 5.6 goes first. If it does not pass, the owner decides whether to ask Claude Opus 5.6.
 - The claims, the changes and the marks stay out of this repository, as in 3.1.
+
+*What the trial on the example found*
+
+The owner agreed to 24 sentences about `app/example`: 12 that are fair, and three of each kind that say too much. They
+are in `app/example/wording.json`. Claude Sonnet 5.6 was asked about them once, for 10 cents.
+
+- **It found 11 of the 12, and warned about none of the 12 that are fair.** Each answer took about three seconds or
+  less.
+- In the twelfth, its reason was right, but it named most of the sentence. So the answer is not good.
+- It offered a softer sentence for 11 of the 12 that the engine could keep.
+- **The request stays as it is.** One near miss is too little to change it for.
+- The example is easier than the ledger. Its nodes are short, and Claude wrote both the sentences and the request.
 
 *What the owner does, and what it costs*
 
