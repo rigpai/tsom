@@ -48,6 +48,7 @@ export function CitePanel({
 	onCite,
 	onAnswer,
 	onClose,
+	children,
 }: {
 	engine: Engine;
 	root: string;
@@ -55,6 +56,8 @@ export function CitePanel({
 	onCite: (chosen: Chosen, isQuoted: boolean) => void;
 	onAnswer: OnAnswer;
 	onClose: () => void;
+	/** What the check says of the anchor, once it is in the file. */
+	children?: ReactNode;
 }) {
 	const heading = useId();
 	const isSearching = citing.kind === 'searching';
@@ -93,11 +96,13 @@ export function CitePanel({
 				/>
 			) : (
 				<>
-					<output className="app-said">
-						{citing.isSaved
-							? 'The anchor is in the file.'
-							: 'The anchor is on the page. Save, and yidam checks it.'}
-					</output>
+					<div className="ds-stack" aria-live="polite">
+						{citing.isSaved ? (
+							children
+						) : (
+							<p>The anchor is on the page. Save, and yidam checks it.</p>
+						)}
+					</div>
 					<section className="app-part">
 						<div className="app-node">{citing.node}</div>
 						<EvidenceQuote>{citing.span}</EvidenceQuote>

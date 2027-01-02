@@ -241,6 +241,38 @@ function Standing({ verdict }: { verdict: Verdict }) {
 	);
 }
 
+/** What yidam says of an anchor that the writer has just saved, while they may still be typing an answer. */
+export function SavedAnchor({
+	verdict,
+	isChecking,
+}: {
+	/** `undefined` when the check gave none for this text. */
+	verdict: Verdict | undefined;
+	isChecking: boolean;
+}) {
+	if (verdict === undefined) {
+		return (
+			<p>The anchor is in the file.{isChecking && ' yidam is checking it.'}</p>
+		);
+	}
+	// The refusal and the place for its answer stand just below, so yidam's long message about them can wait.
+	const others = verdict.findings.filter(({ check }) => check !== UNANSWERED);
+	const isAsked = others.length < verdict.findings.length;
+	return (
+		<>
+			<p>
+				The anchor is in the file.
+				{isAsked && ' yidam asks for an answer to the refusal below.'}
+				{others.length > 0 && ' yidam found this:'}
+				{verdict.findings.length === 0 && ' yidam found nothing wrong.'}
+			</p>
+			{others.map((finding, at) => (
+				<FindingView key={at} finding={finding} />
+			))}
+		</>
+	);
+}
+
 /** The bundle's finding looks the same for each severity, so the app tints an error. */
 export function FindingView({ finding }: { finding: Finding }) {
 	const { severity, finder, check, message } = finding;

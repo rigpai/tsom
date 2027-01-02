@@ -4,7 +4,7 @@ import logoDark from '../../vendor/tsom/design/assets/logo-dark.svg?no-inline';
 import { Button, Dialog, Toast } from '../../vendor/tsom/design/index.js';
 import { CitePanel, type Citing, type OnAnswer } from './Citing.tsx';
 import { Editor, type Writing } from './Editor.tsx';
-import { EvidencePanel, FindingView } from './EvidencePanel.tsx';
+import { EvidencePanel, FindingView, SavedAnchor } from './EvidencePanel.tsx';
 import type {
 	CheckReport,
 	Engine,
@@ -287,7 +287,19 @@ export function App({ engine }: { engine: Engine }) {
 							writing.current?.stopCiting();
 							setCiting(null);
 						}}
-					/>
+					>
+						<SavedAnchor
+							verdict={
+								verdicts?.[
+									text?.claims.findIndex(
+										({ label }) =>
+											citing.kind === 'added' && label === citing.place.label,
+									) ?? -1
+								]
+							}
+							isChecking={isChecking(report)}
+						/>
+					</CitePanel>
 				)}
 				<Outline
 					project={project}
